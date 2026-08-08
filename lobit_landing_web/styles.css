@@ -546,6 +546,49 @@ img { display: block; max-width: 100%; }
 .trust-item strong { font-family: var(--serif); font-size: 1.8rem; font-weight: 700; }
 .trust-item > span:last-child { font-size: 0.8rem; color: var(--ink-2); }
 
+/* ═══════════════ 출시 준비 중 상태 ═══════════════ */
+.btn.is-pending {
+  cursor: default;
+  opacity: 0.45;
+  filter: grayscale(0.35);
+}
+.btn.is-pending:hover, .btn.is-pending:active { transform: none; box-shadow: none; }
+.pending-note {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 14px;
+  font-size: 0.78rem; font-weight: 500;
+  color: var(--accent);
+}
+.pending-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+.trust-note {
+  padding-top: 0; padding-bottom: 24px;
+  font-size: 0.74rem; color: var(--ink-2);
+}
+
+/* 법적 문서 — 배포 전 경고 배너 */
+.legal-warning {
+  display: flex; gap: 14px;
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-card);
+  padding: 20px 24px;
+  margin-bottom: 32px;
+}
+.legal-warning-icon {
+  flex-shrink: 0;
+  width: 24px; height: 24px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--accent); color: #fff;
+  font-size: 0.8rem; font-weight: 700;
+}
+.legal-warning b { display: block; font-size: 0.92rem; margin-bottom: 4px; }
+.legal-warning p { font-size: 0.82rem; line-height: 1.7; color: #7a4a3a; word-break: keep-all; }
+
 /* ═══════════════ PRODUCT INTRO ═══════════════ */
 .intro { padding: 104px 0 8px; }
 .intro-inner { max-width: 880px; text-align: center; }
@@ -809,8 +852,11 @@ img { display: block; max-width: 100%; }
   display: grid; align-content: center; gap: 6px;
 }
 .score-num { font-family: var(--serif); font-size: 3.2rem; font-weight: 700; line-height: 1; }
+.score-lead { font-family: var(--serif); font-size: 1.5rem; font-weight: 700; line-height: 1.45; }
 .score-stars { color: #ffd86f; font-size: 0.95rem; letter-spacing: 2px; }
-.score-sub { font-size: 0.74rem; color: rgba(255, 255, 255, 0.65); }
+.score-sub { font-size: 0.76rem; line-height: 1.7; color: rgba(255, 255, 255, 0.66); margin-top: 8px; }
+.review-card p b { display: block; margin-bottom: 6px; font-size: 0.92rem; }
+.rv-ava { font-size: 0.72rem; letter-spacing: 0.02em; }
 .review-card {
   background: var(--white);
   border: 1px solid var(--line-card);
@@ -1135,3 +1181,8 @@ img { display: block; max-width: 100%; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 법적 고지 안내 박스 */
+.legal-notice { margin: 14px 0 22px; padding: 14px 16px; border-radius: 12px;
+  border: 1px solid var(--line, #e6e1d8); background: rgba(214, 152, 74, .08);
+  font-size: 14px; line-height: 1.75; }

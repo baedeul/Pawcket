@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>개인정보 처리방침 — LoBit</title>
+  <meta name="description" content="LoBit 개인정보 처리방침. 처리 목적·항목·보유기간·위탁·정보주체 권리 안내." />
+  <link rel="canonical" href="https://lobitapp.com/privacy.html" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=6" />
+  <!--
+    스토어 심사·법정 공개용 독립 페이지.
+    JS 없이 전체 내용이 렌더링되도록 애니메이션 클래스(.anim)를 주입하지 않는다.
+    [확정 필요] 노란 표시는 사업자 정보·연락처 확정 후 교체해야 하며, 배포 전 법률 검토가 필요하다.
+  -->
+</head>
+<body>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <g id="paw">
+        <path d="M12 13.2c-2.6 0-5.6 1.9-5.6 4.3 0 1.5 1.1 2.4 2.7 2.4 1 0 1.9-.4 2.9-.4s1.9.4 2.9.4c1.6 0 2.7-.9 2.7-2.4 0-2.4-3-4.3-5.6-4.3Zm-5.1-2c1.1-.3 1.7-1.6 1.4-3S6.9 5.9 5.8 6.2 4.1 7.8 4.4 9.2s1.4 2.3 2.5 2Zm3.9-1.6c1.2 0 2.1-1.2 2.1-2.7S11.9 4.2 10.8 4.2 8.7 5.4 8.7 6.9s.9 2.7 2.1 2.7Zm-8 4.6c.9-.5 1.1-1.9.5-3s-1.9-1.7-2.8-1.2-1.1 1.9-.5 3 1.9 1.7 2.8 1.2Zm14.3-3c-.3 1.4.3 2.7 1.4 3s2.2-.6 2.5-2-.3-2.7-1.4-3-2.2.6-2.5 2Zm-2.9-1.6c1.2 0 2.1-1.2 2.1-2.7s-.9-2.7-2.1-2.7-2.1 1.2-2.1 2.7.9 2.7 2.1 2.7Z" />
+      </g>
+    </defs>
+  </svg>
+
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html" aria-label="LoBit 홈">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><use href="#paw"/></svg></span>
+        LoBit
+      </a>
+      <nav class="nav-links" aria-label="법적 고지 메뉴">
+        <a href="privacy.html">개인정보 처리방침</a>
+        <a href="terms.html">이용약관</a>
+        <a href="account-deletion.html">계정 삭제</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-dark btn-sm" href="support.html#contact">문의하기</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="subpage-head">
+      <div class="container">
+        <p class="pill">PRIVACY</p>
+        <h1 class="feature-title">개인정보 처리방침</h1>
+        <p class="subpage-sub">LoBit이 어떤 정보를, 왜, 얼마나 보관하는지 안내합니다.</p>
+      </div>
+    </section>
+
+    <div class="container">
+      <article class="legal-doc">
+        <span class="legal-draft">DRAFT v0.2 · 법무 검토 전</span>
+        <div class="legal-warning" role="note">
+          <span class="legal-warning-icon" aria-hidden="true">!</span>
+          <div>
+            <b>이 문서는 초안이며 아직 법적 효력이 없습니다.</b>
+            <p>LoBit은 출시 준비 중인 서비스입니다. 본 문서는 법률 검토를 받지 않은 초안이고, 상호·사업자등록번호·주소·개인정보 보호책임자 등 사업자 정보가 확정되지 않았습니다. 정식 약관은 서비스 출시 시점에 사업자 정보와 함께 다시 게시됩니다.</p>
+          </div>
+        </div>
+
+        <p>BAE DEUL(이하 "운영자")은 「개인정보 보호법」 제30조에 따라 정보주체의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리할 수 있도록 다음과 같이 개인정보 처리방침을 수립·공개합니다. 본 방침은 모바일 애플리케이션 "LoBit"과 본 웹사이트에 적용됩니다.</p>
+
+        <div class="legal-summary">
+          <h4>주요 처리 내용 요약</h4>
+          <ul>
+            <li><strong>처리 항목</strong> — 로그인 식별자·이메일, 닉네임, 생년월일(연령 확인), 업로드한 사진, 기기·이용 기록</li>
+            <li><strong>처리 목적</strong> — 회원 관리, 돌봄 기록·가족 공유·피드 제공, 안전·신고 처리, 서비스 개선</li>
+            <li><strong>제3자 제공</strong> — 없음. 향후 동물 구조·치료 목적의 협력 기관 제공은 별도 동의를 받은 경우에만</li>
+            <li><strong>처리 위탁</strong> — 클라우드 인프라(국내 서울 리전), 푸시 알림·인앱결제 (제5조 참조)</li>
+            <li><strong>정보주체 권리</strong> — 열람·정정·삭제·처리정지·전송 요구 (앱 내 설정 또는 이메일)</li>
+            <li><strong>고충 처리</strong> — <a href="mailto:privacy@lobitapp.com">privacy@lobitapp.com</a></li>
+          </ul>
+        </div>
+
+        <h3>제1조 (개인정보의 처리 목적)</h3>
+        <p>운영자는 다음의 목적을 위하여 개인정보를 처리하며, 목적이 변경되는 경우 「개인정보 보호법」 제18조에 따라 별도의 동의를 받는 등 필요한 조치를 이행합니다.</p>
+        <ul>
+          <li><strong>회원 가입·관리</strong> — 이메일 및 간편 로그인(Apple·카카오·Google)에 따른 회원 식별, 만 14세 미만 가입 차단을 위한 연령 확인, 중복 계정 연결 안내, 부정 이용 방지, 고지사항 전달</li>
+          <li><strong>서비스 제공</strong> — 반려동물 프로필·돌봄 루틴 기록, 가족·펫시터와의 기록 공유, 피드 게시·좋아요·댓글·저장, 포인트 적립·조회, 건강 일정 관리</li>
+          <li><strong>안전·커뮤니티 운영</strong> — 신고 접수·처리, 금지 콘텐츠 조치, 이용제한 이력 관리, 분쟁 조정</li>
+          <li><strong>서비스 개선</strong> — 오류·품질 진단, 이용 통계 분석(비식별 처리), 신규 기능 개발</li>
+          <li><strong>AI 릴스 제작 (기능 개방 시, 선택 동의)</strong> — 사진·영상의 장면 추천·자막 생성·렌더링</li>
+          <li><strong>유료 서비스 (기능 개방 시)</strong> — 구독·크레딧 결제 확인, 이용 내역 관리, 환불 처리</li>
+          <li><strong>마케팅 (선택 동의 시)</strong> — 이벤트·혜택 정보 안내</li>
+        </ul>
+
+        <h3>제2조 (처리하는 개인정보의 항목)</h3>
+        <h4>필수 항목</h4>
+        <ul>
+          <li>계정 정보 — 이메일 또는 소셜 로그인 식별자(Apple·카카오·Google), 닉네임(표시 이름), 핸들</li>
+          <li>생년월일 — 만 14세 미만 가입 차단 및 청소년 기능 제한을 위한 연령 확인 목적</li>
+          <li>동의 내역 — 동의 유형별 동의 여부, 동의 일시, 약관 버전 (법정 증빙)</li>
+        </ul>
+        <h4>선택 항목</h4>
+        <ul>
+          <li>업로드하는 사진 및 게시물 본문</li>
+          <li>사진·영상의 서버 전송 및 AI 분석 정보 — 별도의 선택 동의를 받으며, 동의하지 않아도 AI 추천 기능 외의 서비스 이용에는 제한이 없습니다</li>
+          <li>마케팅 수신 여부</li>
+        </ul>
+        <h4>자동 수집 항목</h4>
+        <ul>
+          <li>기기 정보(OS·기기 모델·앱 버전), 서비스 이용 기록, 접속 로그·IP 주소, 오류(크래시) 기록</li>
+          <li>푸시 알림 토큰 — 알림 권한에 동의한 경우에만 수집하며, 60일 이상 갱신되지 않은 토큰은 자동 삭제합니다</li>
+          <li>운영자는 <strong>맞춤형 광고를 운영하지 않으며, 광고 목적의 광고식별자(ADID/IDFA)와 행태정보를 수집하지 않습니다.</strong> 도입 시 본 방침을 개정하고 사전 고지합니다.</li>
+        </ul>
+        <h4>참고</h4>
+        <ul>
+          <li>반려동물 정보(이름·종·사진·돌봄 기록 등)는 동물에 관한 정보이나 회원 계정과 결합되어 관리되므로 본 방침에 준하여 보호합니다.</li>
+          <li>지역 돌봄 기능의 개인위치정보는 「위치정보의 보호 및 이용 등에 관한 법률」에 따라 별도의 <a href="location-terms.html">위치기반서비스 이용약관</a>과 분리 동의로 처리하며, 해당 기능 개방 전까지 위치정보를 수집하지 않습니다.</li>
+          <li>운영자는 민감정보와 고유식별정보(주민등록번호·여권번호·운전면허번호·외국인등록번호)를 수집하지 않으며, <strong>가명정보를 처리하지 않습니다.</strong></li>
+        </ul>
+
+        <h3>제3조 (개인정보의 처리 및 보유 기간)</h3>
+        <p>운영자는 법령에 따른 보유 기간 또는 수집 시 동의받은 보유 기간 내에서 개인정보를 처리·보유하며, 회원 탈퇴 시 지체 없이 파기합니다. 다만 다음의 경우 명시한 기간 동안 보존합니다.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>보존 항목</th><th>보유 기간</th><th>근거</th></tr></thead>
+            <tbody>
+              <tr><td>계약 또는 청약철회 등에 관한 기록</td><td>5년</td><td>전자상거래법</td></tr>
+              <tr><td>대금 결제 및 재화 등의 공급에 관한 기록</td><td>5년</td><td>전자상거래법</td></tr>
+              <tr><td>소비자 불만 또는 분쟁 처리에 관한 기록</td><td>3년</td><td>전자상거래법</td></tr>
+              <tr><td>표시·광고에 관한 기록</td><td>6개월</td><td>전자상거래법</td></tr>
+              <tr><td>서비스 접속 기록(로그)</td><td>3개월</td><td>통신비밀보호법</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h4>서비스 특성에 따른 데이터 수명주기</h4>
+        <ul>
+          <li><strong>미사용 원본 미디어</strong> — 릴스 제작 과정에서 서버에 업로드되었으나 최종 사용되지 않은 원본은 처리 완료 후 24시간 내 삭제</li>
+          <li><strong>공동 돌봄 기록</strong> — 가족·돌봄팀과 함께 생성한 돌봄·의료 기록은 탈퇴 시 작성자 식별 정보만 익명 처리하고, 기록 자체는 다른 참여자와 동물 보호를 위해 유지</li>
+          <li><strong>이용 제한 이력</strong> — 부정 이용 재발 방지를 위해 필요한 최소 정보를 분리 보관</li>
+          <li><strong>길동물 정확 위치 원본</strong> — (지역 돌봄 기능 개방 시) 임시 등록 만료 후 90일이 지나면 흐린 그리드 값만 남기고 파기</li>
+        </ul>
+
+        <h3>제4조 (개인정보의 제3자 제공)</h3>
+        <p>운영자는 정보주체의 개인정보를 제1조에서 명시한 범위 내에서만 처리하며, <strong>현재 제3자에게 제공하고 있지 않습니다.</strong> 정보주체의 별도 동의 또는 법률의 특별한 규정 등 「개인정보 보호법」 제17조·제18조에 해당하는 경우에만 제공하며, 이 경우 다음을 따릅니다.</p>
+        <ul>
+          <li>동물 구조·치료 목적으로 협력 NGO·동물보호소·동물병원에 관련 기록을 제공하는 경우, 제공받는 자·제공 항목·이용 목적·보유 기간을 특정하여 별도 동의를 받으며, 회원은 제공 내역을 앱 내에서 확인할 수 있습니다.</li>
+          <li>수사기관 등의 요청에는 법령이 정한 적법한 절차에 따른 경우에만 응합니다.</li>
+        </ul>
+
+        <h3>제5조 (개인정보 처리의 위탁 및 국외 이전)</h3>
+        <p>운영자는 서비스 제공을 위해 다음과 같이 개인정보 처리업무를 위탁하며, 위탁계약 시 「개인정보 보호법」 제26조에 따라 수탁자의 안전한 처리를 관리·감독합니다.</p>
+        <h4>현재 위탁 중인 업무</h4>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>수탁자</th><th>위탁 업무</th><th>데이터 저장 위치</th><th>보유 기간</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>Supabase, Inc. (미국)</td>
+                <td>데이터베이스·인증·파일 저장소 등 클라우드 인프라 운영</td>
+                <td><strong>대한민국(서울 리전)</strong> · 기술지원 과정에서 국외 접근이 발생할 수 있음 · support@supabase.io</td>
+                <td>위탁 계약 종료 시까지</td>
+              </tr>
+              <tr>
+                <td>Apple Inc. / Google LLC (미국)</td>
+                <td>푸시 알림 발송(APNs·FCM), 인앱 결제 처리</td>
+                <td>미국 · 각사 개인정보 문의 채널</td>
+                <td>위탁 계약 종료 시까지</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h4>도입 예정 (적용 시 본 방침 개정·고지)</h4>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>수탁자</th><th>위탁 업무</th><th>이전 국가</th></tr></thead>
+            <tbody>
+              <tr><td>PostHog, Inc.</td><td>서비스 이용 통계 분석</td><td><span class="legal-tbd">[US/EU 클라우드 확정 후 기재]</span></td></tr>
+              <tr><td>Functional Software, Inc. (Sentry)</td><td>오류·성능 모니터링</td><td>미국</td></tr>
+              <tr><td><span class="legal-tbd">[AI 자막 생성 API 제공사 확정 후 기재]</span></td><td>릴스 자막 문구 생성</td><td><span class="legal-tbd">[확정 후 기재]</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>국외로 개인정보가 이전되는 경우 「개인정보 보호법」 제28조의8에 따라 이전받는 자, 이전 국가·일시·방법, 이전 항목, 이용 목적과 보유 기간을 사전에 고지하고 동의를 받습니다.</p>
+
+        <h3>제6조 (개인정보의 파기 절차 및 방법)</h3>
+        <p>운영자는 보유 기간의 경과, 처리 목적 달성 등 개인정보가 불필요하게 되었을 때에는 지체 없이 파기합니다.</p>
+        <ul>
+          <li><strong>파기 절차</strong> — 파기 사유가 발생한 개인정보를 선정하고, 개인정보 보호책임자의 확인을 거쳐 파기합니다.</li>
+          <li><strong>파기 방법</strong> — 전자적 파일 형태의 정보는 복구·재생이 불가능한 방법으로 영구 삭제하며, 출력물은 분쇄하거나 소각합니다.</li>
+          <li><strong>분리 보관</strong> — 법령에 따라 보존해야 하는 정보는 다른 개인정보와 분리하여 별도의 저장소에 보관하고, 보존 목적 외의 용도로 이용하지 않습니다.</li>
+          <li><strong>Apple 계정 연동 해지</strong> — Apple 계정으로 가입한 회원이 탈퇴하는 경우 Sign in with Apple 토큰 철회(revoke)를 함께 수행합니다.</li>
+        </ul>
+
+        <h3>제7조 (정보주체와 법정대리인의 권리·의무 및 행사 방법)</h3>
+        <p>정보주체는 운영자에 대해 언제든지 개인정보 <strong>열람·정정·삭제·처리정지 및 전송</strong>을 요구할 수 있으며, 운영자는 지체 없이 조치합니다. 운영자는 만 14세 미만 아동의 가입을 허용하지 않으므로 아동의 개인정보를 수집하지 않으며, 법정대리인의 권리 행사가 필요한 경우 아래 연락처로 문의할 수 있습니다.</p>
+        <ul>
+          <li><strong>행사 방법</strong> — 앱 내 [프로필 &gt; 동의 관리] 메뉴, 또는 이메일 <a href="mailto:privacy@lobitapp.com">privacy@lobitapp.com</a>로 요청. 요청 시 본인 확인을 거친 후 10일 이내에 처리하고 결과를 통지합니다.</li>
+          <li><strong>계정·데이터 삭제</strong> — 앱 내 [프로필 &gt; 계정 삭제]에서 직접 삭제할 수 있으며, 앱을 이용할 수 없는 경우 <a href="account-deletion.html">계정 삭제 요청 페이지</a>를 통해 요청할 수 있습니다.</li>
+          <li><strong>동의 철회</strong> — 선택 동의(사진 AI 분석, 마케팅 수신 등)는 앱 내 동의 관리 화면에서 언제든지 철회할 수 있습니다. 필수 동의는 서비스 제공에 필수적이므로 철회를 원하는 경우 계정 삭제로 처리됩니다.</li>
+          <li><strong>전송요구권</strong> — 「개인정보 보호법」 제35조의2에 따라 본인의 개인정보를 본인 또는 다른 개인정보처리자에게 전송하도록 요구할 수 있습니다. 위 행사 방법으로 요청하면 기계 판독이 가능한 형식(JSON)으로 제공하며, 전송 요구의 처리 현황과 전송 내역은 요청하신 채널로 안내합니다.</li>
+          <li>정보주체는 대리인을 통해 위 권리를 행사할 수 있으며, 이 경우 위임장을 제출해야 합니다.</li>
+        </ul>
+
+        <h3>제8조 (자동 수집 장치의 설치·운영 및 거부 방법)</h3>
+        <p>모바일 앱은 쿠키를 사용하지 않으며, 광고 목적의 행태정보를 수집하지 않습니다. 본 웹사이트는 서비스 제공에 필요한 최소한의 기술적 정보만 사용합니다. 이용자는 다음 방법으로 추적·쿠키를 통제할 수 있습니다.</p>
+        <h4>모바일 광고 식별자 통제</h4>
+        <ul>
+          <li>iOS — 설정 &gt; 개인정보 보호 및 보안 &gt; 추적 &gt; "앱이 추적을 요청하도록 허용" 해제</li>
+          <li>Android — 설정 &gt; 개인정보 보호 &gt; 광고 &gt; 광고 ID 삭제 또는 재설정</li>
+        </ul>
+        <h4>웹 브라우저 쿠키 통제</h4>
+        <ul>
+          <li>Chrome — 설정 &gt; 개인정보 보호 및 보안 &gt; 서드 파티 쿠키 / 인터넷 사용 기록 삭제</li>
+          <li>Safari — 설정(환경설정) &gt; 개인정보 보호 &gt; 쿠키 및 웹사이트 데이터 관리</li>
+          <li>Edge — 설정 &gt; 쿠키 및 사이트 권한 &gt; 쿠키 및 사이트 데이터 관리</li>
+          <li>Firefox — 설정 &gt; 개인 정보 및 보안 &gt; 쿠키와 사이트 데이터</li>
+          <li>시크릿·사생활 보호 모드를 이용하면 방문 기록과 쿠키가 저장되지 않습니다.</li>
+          <li>모든 쿠키를 차단하면 일부 기능 이용에 제약이 발생할 수 있습니다.</li>
+        </ul>
+
+        <h3>제9조 (개인정보의 안전성 확보 조치)</h3>
+        <ul>
+          <li><strong>관리적 조치</strong> — 내부관리계획 수립·시행, 개인정보 취급자 최소화, 정기적 자체 점검</li>
+          <li><strong>기술적 조치</strong> — 데이터베이스 행 수준 보안 정책(RLS) 전면 적용, 전송 구간 암호화(HTTPS), 접근권한 통제와 접속기록 보관, 보안 취약점 정기 점검</li>
+          <li><strong>물리적 조치</strong> — 클라우드 사업자의 데이터센터 물리적 보안 체계 활용</li>
+          <li><strong>서비스 특화 조치</strong>
+            <ul>
+              <li>업로드되는 모든 사진의 EXIF·GPS 등 촬영 메타데이터를 서버에서 자동 제거 (클라이언트 제거를 신뢰하지 않고 서버에서 재인코딩)</li>
+              <li>신고·초대·업로드에 대한 요청 빈도 제한으로 남용 차단</li>
+              <li>(지역 돌봄 기능) 정확한 좌표의 분리 저장, 접근권한 통제, 위치 열람 기록 보관, 남용 감지 시 접근 자동 동결</li>
+            </ul>
+          </li>
+        </ul>
+
+        <h3>제10조 (개인정보 보호책임자 및 고충처리·열람청구 부서)</h3>
+        <ul>
+          <li><strong>개인정보 보호책임자</strong> — 성명: BAE DEUL · 직책: 운영자(서비스 총괄) · 이메일: <a href="mailto:privacy@lobitapp.com">privacy@lobitapp.com</a></li>
+          <li><strong>고충처리 및 개인정보 열람청구 접수·처리</strong> — 위 개인정보 보호책임자가 담당하며, 동일한 연락처로 접수합니다.</li>
+        </ul>
+        <p>정보주체는 서비스를 이용하며 발생한 모든 개인정보 보호 관련 문의, 불만처리, 피해구제 등에 관한 사항을 개인정보 보호책임자에게 문의할 수 있으며, 운영자는 지체 없이 답변·처리합니다.</p>
+        <p>2026년 9월 11일 시행 개정 「개인정보 보호법」 제30조의3에 따라 운영자는 개인정보 보호에 관한 최종 책임을 부담하며, 보호 활동에 필요한 자원을 확보합니다.</p>
+
+        <h3>제11조 (자동화된 처리에 관한 안내)</h3>
+        <p>운영자는 다음의 자동화된 기능을 운영합니다. 이 기능들은 콘텐츠 제작 보조 및 안전 조치를 목적으로 하며, <strong>정보주체의 권리·의무에 중대한 영향을 미치는 완전 자동화된 결정은 운영하지 않습니다.</strong></p>
+        <ul>
+          <li><strong>신고에 따른 자동 임시조치</strong> — 기준: 동물 학대 진행·위치 노출·독극물 유도 등 긴급 신고 사유 / 절차: 신고 접수 즉시 해당 콘텐츠 임시 숨김 / 방식: 사유 코드 기반 규칙. 임시조치 이후 <strong>반드시 운영자의 인적 검토</strong>를 거쳐 확정하며, 회원은 이의를 제기할 수 있습니다.</li>
+          <li><strong>릴스 미디어 추천·자막 생성 (기능 개방 시)</strong> — 기준: 사진 속 반려동물 인식 여부, 화질·구도 등 품질 지표 / 절차: 기기 내 1차 분석 후 회원이 선택한 미디어만 서버에서 분석 / 방식: 규칙 기반 및 기계학습 모델. 결과는 회원이 승인·수정한 후에만 적용됩니다.</li>
+          <li><strong>길동물 중복 후보 안내 (기능 개방 시)</strong> — 등록 위치·외형 정보로 중복 후보를 제시할 뿐이며, 동일 개체 여부의 판정은 항상 사람이 수행합니다.</li>
+        </ul>
+        <p>정보주체는 자동화된 처리에 대한 설명을 요구하거나 이의를 제기할 수 있으며, 위 문의처로 요청 시 15일 이내에 회신합니다. <strong>운영자는 회원의 사진·영상을 회원의 동의 없이 AI 모델 학습에 사용하지 않습니다.</strong></p>
+
+        <h3>제12조 (권익침해 구제 방법)</h3>
+        <p>정보주체는 개인정보 침해로 인한 구제를 받기 위하여 다음 기관에 분쟁 해결이나 상담을 신청할 수 있습니다.</p>
+        <ul>
+          <li>개인정보분쟁조정위원회 — (국번없이) 1833-6972 · www.kopico.go.kr</li>
+          <li>개인정보침해신고센터 — (국번없이) 118 · privacy.kisa.or.kr</li>
+          <li>대검찰청 — (국번없이) 1301 · www.spo.go.kr</li>
+          <li>경찰청 — (국번없이) 182 · ecrm.police.go.kr</li>
+        </ul>
+        <p>「개인정보 보호법」 제35조(열람), 제36조(정정·삭제), 제37조(처리정지)에 따른 요구에 대하여 운영자가 한 처분 또는 부작위로 인해 권리·이익을 침해받은 경우 「행정심판법」에 따라 행정심판을 청구할 수 있습니다.</p>
+
+        <h3>제13조 (처리방침의 변경)</h3>
+        <p>본 방침의 내용이 추가·삭제·수정되는 경우 시행 7일 전부터(정보주체에게 불리한 변경은 30일 전부터) 앱 공지사항과 본 페이지를 통해 고지하며, 개정 이력을 함께 공개합니다.</p>
+        <ul>
+          <li>2026-08-09 — v0.2 독립 페이지 분리, 클라우드 저장 리전(서울) 명시, 행태정보 거부 방법 상세화, 개인정보처리자·보호책임자 기재 (법무 검토 전)</li>
+          <li>2026-08-08 — v0.1 초안 작성</li>
+        </ul>
+
+        <div class="legal-meta">
+          개인정보처리자: BAE DEUL · 개인정보 보호책임자: BAE DEUL<br />
+          공고일: 2026-08-09 (초안) · 시행일: <span class="legal-tbd">[정식 출시일 확정 후 기재]</span><br />
+          문의: <a href="mailto:privacy@lobitapp.com">privacy@lobitapp.com</a> · <a href="support.html#contact">고객지원</a><br />
+          관련 문서: <a href="terms.html">서비스 이용약관</a> · <a href="location-terms.html">위치기반서비스 이용약관</a> · <a href="account-deletion.html">계정 삭제 안내</a>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand brand--light" href="index.html">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><use href="#paw"/></svg></span>
+          LoBit
+        </a>
+        <p>돌봄이 기록이 되고,<br />그 기록이 다른 동물을 돕습니다.</p>
+      </div>
+      <nav class="footer-col" aria-label="Support">
+        <h4>SUPPORT</h4>
+        <a href="support.html">고객지원</a>
+        <a href="support.html#faq">FAQ</a>
+        <a href="support.html#contact">문의하기</a>
+      </nav>
+      <nav class="footer-col" aria-label="Legal">
+        <h4>LEGAL</h4>
+        <a href="privacy.html">개인정보 처리방침</a>
+        <a href="terms.html">이용약관</a>
+        <a href="location-terms.html">위치정보 이용약관</a>
+        <a href="account-deletion.html">계정 삭제</a>
+      </nav>
+    </div>
+    <div class="container footer-bottom">
+      <p>© 2026 LoBit. All rights reserved. · 만 14세 이상 이용 가능</p>
+    </div>
+  </footer>
+
+</body>
+</html>

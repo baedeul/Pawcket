@@ -11,3 +11,6 @@ supabase/.temp/
 coverage/
 ios/
 android/
+
+# 법적 문서 전용 사이트 빌드 산출물 (build-legal-site.py)
+lobit_landing_web/legal-dist/
