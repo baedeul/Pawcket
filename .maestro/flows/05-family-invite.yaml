@@ -1,0 +1,27 @@
+# 흐름 5 — 가족 초대 코드 발급 (FR-04, PRD 7.4)
+#
+# 시작 상태: 로그인 + pet 1마리 이상.
+# 종료 상태: guardian_invites 행 1건 추가. 화면 상태는 시작과 동일.
+#
+# 반복 실행 주의: invite_guardian은 1일 5회로 제한된다 (0010 레이트리밋).
+#   하루 6회 이상 돌리면 RATE_LIMITED로 실패하며, 이는 결함이 아니라 정상 동작이다.
+#   반복 회귀에 쓰려면 README의 초기화 절차로 rate_limit_events를 비운다.
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- tapOn:
+    id: 'tab-profile'
+- assertVisible:
+    id: 'pet-row-0'
+- tapOn:
+    id: 'pet-row-0-invite'
+
+# 발급된 코드는 네이티브 Alert로 표시된다 (제목만 고정 문구, 코드 자체는 매 실행 달라짐)
+- assertVisible: '초대 코드'
+- tapOn: 'OK'
+
+# 종료 상태 복귀 확인
+- assertVisible:
+    id: 'pet-row-0'
+- assertVisible:
+    id: 'profile-point-balance'

@@ -8,6 +8,7 @@ import {
   settingsService,
   type ConsentType,
 } from '../services/settings-service';
+import { Screen } from '@/components/Screen';
 import { colors, fonts, radius } from '@/theme';
 
 const CONSENT_LABELS: Record<ConsentType, string> = {
@@ -47,8 +48,9 @@ export function ConsentSettingsScreen({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>동의 관리</Text>
+    <Screen withBottom>
+      <ScrollView contentContainerStyle={styles.container} testID="consent-settings">
+        <Text style={styles.title}>동의 관리</Text>
       <Text style={styles.subtitle}>
         선택 동의는 언제든 바꿀 수 있어요. 변경 이력은 안전하게 보관돼요.
       </Text>
@@ -67,21 +69,24 @@ export function ConsentSettingsScreen({ onClose }: { onClose: () => void }) {
               value={grantedMap.get(type) ?? false}
               disabled={required}
               onValueChange={(next) => void toggle(type, next)}
+              testID={`consent-switch-${type}`}
+              accessibilityLabel={CONSENT_LABELS[type]}
             />
           </View>
         );
       })}
 
-      <View style={styles.footer}>
-        <Button title="닫기" onPress={onClose} />
-      </View>
-    </ScrollView>
+        <View style={styles.footer}>
+          <Button testID="consent-close" title="닫기" onPress={onClose} />
+        </View>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   container: { padding: 24, backgroundColor: colors.bg, flexGrow: 1 },
-  title: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 24 },
+  title: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 8 },
   subtitle: {
     fontSize: 13,
     fontFamily: fonts.regular,

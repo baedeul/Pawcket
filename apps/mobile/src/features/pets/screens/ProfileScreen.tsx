@@ -16,6 +16,7 @@ import { petService, type Pet } from '../services/pet-service';
 import { authService } from '@/features/auth/services/auth-service';
 import { pointService } from '@/features/points/services/point-service';
 import { ConsentSettingsScreen } from '@/features/settings/screens/ConsentSettingsScreen';
+import { Screen } from '@/components/Screen';
 import { colors, fonts } from '@/theme';
 
 export function ProfileScreen() {
@@ -47,15 +48,19 @@ export function ProfileScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <Screen style={styles.container}>
       <FlatList
         data={petsQuery.data ?? []}
         keyExtractor={(p) => p.id}
-        renderItem={({ item }) => <PetRow pet={item} onChanged={refresh} />}
+        renderItem={({ item, index }) => (
+          <PetRow pet={item} index={index} onChanged={refresh} />
+        )}
         ListHeaderComponent={
           <>
             <View style={styles.pointCard}>
-              <Text style={styles.pointBalance}>{pointsQuery.data?.balance ?? 0}P</Text>
+              <Text style={styles.pointBalance} testID="profile-point-balance">
+                {pointsQuery.data?.balance ?? 0}P
+              </Text>
               <Text style={styles.pointLabel}>보유 포인트</Text>
               {(pointsQuery.data?.recent ?? []).slice(0, 5).map((t) => (
                 <Text key={t.id} style={styles.pointRow}>
@@ -75,12 +80,16 @@ export function ProfileScreen() {
                 placeholder="이름"
                 value={newPetName}
                 onChangeText={setNewPetName}
+                testID="profile-new-pet-name-input"
+                accessibilityLabel="추가할 반려동물 이름"
               />
               <Button
+                testID="profile-add-dog"
                 title="강아지 추가"
                 onPress={() => addPet(newPetName, 'dog', refresh, setNewPetName)}
               />
               <Button
+                testID="profile-add-cat"
                 title="고양이 추가"
                 onPress={() => addPet(newPetName, 'cat', refresh, setNewPetName)}
               />
@@ -94,8 +103,11 @@ export function ProfileScreen() {
                 autoCapitalize="none"
                 value={inviteCode}
                 onChangeText={setInviteCode}
+                testID="profile-invite-code-input"
+                accessibilityLabel="전달받은 가족 초대 코드"
               />
               <Button
+                testID="profile-invite-accept"
                 title="수락"
                 onPress={async () => {
                   const result = await petService.acceptInvite(inviteCode);
@@ -111,9 +123,10 @@ export function ProfileScreen() {
             </View>
 
             <Text style={styles.section}>계정</Text>
-            <Button title="동의 관리" onPress={() => setShowConsents(true)} />
-            <Button title="로그아웃" onPress={() => authService.signOut()} />
+            <Button testID="profile-open-consents" title="동의 관리" onPress={() => setShowConsents(true)} />
+            <Button testID="profile-signout" title="로그아웃" onPress={() => authService.signOut()} />
             <Button
+              testID="profile-delete-account"
               title="계정 삭제"
               color="#c0392b"
               onPress={() =>
@@ -142,13 +155,22 @@ export function ProfileScreen() {
       <Modal visible={showConsents} animationType="slide" onRequestClose={() => setShowConsents(false)}>
         <ConsentSettingsScreen onClose={() => setShowConsents(false)} />
       </Modal>
-    </View>
+    </Screen>
   );
 }
 
 async function deleteAccount(keepPosts: boolean) {
   const result = await authService.deleteAccount(keepPosts);
-  if (!result.ok) Alert.alert('삭제 실패', result.error.message);
+  if (result.ok) return;
+  // 재인증 요구는 실패가 아니라 다음 단계 안내다 — 로그아웃시켜 재로그인 경로로 보낸다 (Design §6.1)
+  if (result.error.code === 'AUTH_REVERIFY') {
+    Alert.alert('다시 로그인이 필요해요', result.error.message, [
+      { text: '취소', style: 'cancel' },
+      { text: '다시 로그인', onPress: () => void authService.signOut() },
+    ]);
+    return;
+  }
+  Alert.alert('삭제 실패', result.error.message);
 }
 
 async function addPet(
@@ -176,17 +198,26 @@ async function addPet(
   }
 }
 
-function PetRow({ pet, onChanged }: { pet: Pet; onChanged: () => void }) {
+function PetRow({
+  pet,
+  index,
+  onChanged,
+}: {
+  pet: Pet;
+  index: number;
+  onChanged: () => void;
+}) {
   const isMemorial = pet.status === 'memorial';
   return (
-    <View style={styles.petRow}>
-      <Text style={styles.petName}>
+    <View style={styles.petRow} testID={`pet-row-${index}`}>
+      <Text style={styles.petName} testID={`pet-row-${index}-name`}>
         {pet.name} {isMemorial ? '🕊 (추모)' : ''}
       </Text>
       <View style={styles.petActions}>
         {!isMemorial && (
           <>
             <Button
+              testID={`pet-row-${index}-invite`}
               title="가족 초대"
               onPress={async () => {
                 const result = await petService.inviteGuardian(pet.id);
@@ -195,6 +226,7 @@ function PetRow({ pet, onChanged }: { pet: Pet; onChanged: () => void }) {
               }}
             />
             <Button
+              testID={`pet-row-${index}-memorial`}
               title="추모"
               onPress={() =>
                 Alert.alert(
@@ -218,6 +250,7 @@ function PetRow({ pet, onChanged }: { pet: Pet; onChanged: () => void }) {
         )}
         {isMemorial && (
           <Button
+            testID={`pet-row-${index}-undo-memorial`}
             title="되돌리기"
             onPress={async () => {
               const result = await petService.undoMemorial(pet);

@@ -1,0 +1,36 @@
+# 흐름 2 — 루틴 완료 → 완료 취소 (FR-05·FR-06, PRD 7.2 핵심 루프)
+#
+# 시작 상태: 로그인 + pet 1마리 + 루틴 미완료 상태의 오늘 탭.
+# 종료 상태: 시작 상태와 동일 (완료를 취소해 되돌린다) → 데이터 초기화 없이 반복 실행 가능.
+#
+# 검증 대상: 낙관적 UI 반영, complete_routine RPC 왕복, undo_routine 왕복,
+#            그리고 pgTAP이 덮지 못하는 "탭 → 서버 → 화면 재반영" 경로.
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- tapOn:
+    id: 'tab-today'
+
+# ── 시작 상태 고정: 첫 카드가 미완료여야 한다
+- assertVisible:
+    id: 'routine-card-0'
+    checked: false
+
+# ── 완료
+- tapOn:
+    id: 'routine-card-0'
+- assertVisible:
+    id: 'routine-card-0'
+    checked: true
+- assertVisible:
+    text: '완료 · 탭해서 취소' # 보조 assertion — RoutineCard의 고정 문구
+
+# ── 완료 취소 (네이티브 Alert 경유 — OS 다이얼로그라 testID 부여 불가, README 참조)
+- tapOn:
+    id: 'routine-card-0'
+- tapOn: '취소하기'
+
+# ── 종료 상태: 시작 상태로 복원
+- assertVisible:
+    id: 'routine-card-0'
+    checked: false

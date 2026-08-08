@@ -1,0 +1,44 @@
+# 흐름 3 — 선택 동의 철회·재동의 (PRD 7.5, PIPA 동의 철회권)
+#
+# 시작 상태: 로그인 상태. 마케팅 동의는 온보딩에서 켜지 않았으므로 off.
+# 종료 상태: 시작 상태와 동일 (켰다가 다시 끈다) → 반복 실행 가능.
+#
+# 검증 대상: consents UPDATE → 이력 트리거(tg_consents_history) 왕복,
+#            필수 동의가 UI에서 비활성으로 잠기는지 (철회는 계정 삭제 경유).
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- tapOn:
+    id: 'tab-profile'
+- tapOn:
+    id: 'profile-open-consents'
+- assertVisible:
+    id: 'consent-settings'
+
+# ── 필수 동의는 잠겨 있어야 한다
+- assertVisible:
+    id: 'consent-switch-tos'
+    enabled: false
+- assertVisible:
+    id: 'consent-switch-privacy'
+    enabled: false
+
+# ── 선택 동의 on → off
+- assertVisible:
+    id: 'consent-switch-marketing'
+    checked: false
+- tapOn:
+    id: 'consent-switch-marketing'
+- assertVisible:
+    id: 'consent-switch-marketing'
+    checked: true
+- tapOn:
+    id: 'consent-switch-marketing'
+- assertVisible:
+    id: 'consent-switch-marketing'
+    checked: false
+
+- tapOn:
+    id: 'consent-close'
+- assertVisible:
+    id: 'profile-point-balance'

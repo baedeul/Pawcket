@@ -8,6 +8,7 @@ import { routineService } from '../services/routine-service-instance';
 import type { Routine } from '../services/routine-service';
 import { RoutineCard } from '../components/RoutineCard';
 import { Center } from '@/components/Center';
+import { Screen } from '@/components/Screen';
 import { petService, type Pet } from '@/features/pets/services/pet-service';
 import { careService } from '@/features/pets/services/care-service';
 import { settingsService } from '@/features/settings/services/settings-service';
@@ -218,7 +219,7 @@ export function TodayScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <Screen>
       <FlatList
         data={routines}
         keyExtractor={(r) => r.id}
@@ -249,14 +250,16 @@ export function TodayScreen() {
                 <Text style={styles.avatarFace}>•ᴥ•</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.petName}>{pet.name}</Text>
+                <Text style={styles.petName} testID="today-pet-name">
+                  {pet.name}
+                </Text>
                 <Text style={styles.petMeta}>
                   {pet.species === 'dog' ? '강아지' : '고양이'}
                   {activePets.length > 1 ? ' · 탭해서 전환' : ''}
                 </Text>
               </View>
               <View style={styles.progressBox}>
-                <Text style={styles.progressText}>
+                <Text style={styles.progressText} testID="today-progress">
                   {done} / {total} 완료
                 </Text>
                 <View style={styles.progressTrack}>
@@ -270,7 +273,7 @@ export function TodayScreen() {
             </View>
           </>
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const slot = safeSlot(item);
           const isDone = isDoneKey(slot.key);
           return (
@@ -279,6 +282,7 @@ export function TodayScreen() {
               isDone={isDone}
               timeLabel={slot.timeLabel}
               onPress={() => (isDone ? onUndo(item, slot.key) : onComplete(item))}
+              testID={`routine-card-${index}`}
             />
           );
         }}
@@ -316,7 +320,7 @@ export function TodayScreen() {
           </>
         }
       />
-    </View>
+    </Screen>
   );
 }
 

@@ -15,6 +15,7 @@ import {
 
 import { authService, isOldEnough, type ConsentInput } from '../services/auth-service';
 import { petService } from '@/features/pets/services/pet-service';
+import { Screen } from '@/components/Screen';
 import { colors, fonts, radius } from '@/theme';
 
 const CONSENT_DOC_VERSION = 'v1';
@@ -30,19 +31,24 @@ export function OnboardingScreen({ signedIn, onProfileCreated }: Props) {
   const [step, setStep] = useState<Step>('profile');
   const [petName, setPetName] = useState<string | null>(null);
 
-  if (!signedIn) return <LoginStep />;
-  if (step === 'profile') return <ProfileStep onDone={() => setStep('pet')} />;
-  if (step === 'pet') {
-    return (
-      <PetStep
-        onDone={(name) => {
-          setPetName(name);
-          setStep('ready');
-        }}
-      />
-    );
-  }
-  return <ReadyStep petName={petName} onStart={onProfileCreated} />;
+  return (
+    <Screen>
+      {!signedIn ? (
+        <LoginStep />
+      ) : step === 'profile' ? (
+        <ProfileStep onDone={() => setStep('pet')} />
+      ) : step === 'pet' ? (
+        <PetStep
+          onDone={(name) => {
+            setPetName(name);
+            setStep('ready');
+          }}
+        />
+      ) : (
+        <ReadyStep petName={petName} onStart={onProfileCreated} />
+      )}
+    </Screen>
+  );
 }
 
 function LoginStep() {
@@ -62,6 +68,8 @@ function LoginStep() {
         keyboardType="email-address"
         value={email}
         onChangeText={setEmail}
+        testID="onboarding-email-input"
+        accessibilityLabel="이메일 주소"
       />
       {otpSent && (
         <TextInput
@@ -70,9 +78,12 @@ function LoginStep() {
           keyboardType="number-pad"
           value={otp}
           onChangeText={setOtp}
+          testID="onboarding-otp-input"
+          accessibilityLabel="인증 코드"
         />
       )}
       <Button
+        testID="onboarding-login-submit"
         title={otpSent ? '인증하기' : '이메일로 계속하기'}
         onPress={async () => {
           if (!otpSent) {
@@ -109,6 +120,8 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
         placeholder="2000-01-01"
         value={birthdate}
         onChangeText={setBirthdate}
+        testID="onboarding-birthdate-input"
+        accessibilityLabel="생년월일"
       />
       <Text style={styles.label}>핸들</Text>
       <TextInput
@@ -117,29 +130,58 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
         autoCapitalize="none"
         value={handle}
         onChangeText={setHandle}
+        testID="onboarding-handle-input"
+        accessibilityLabel="핸들"
       />
       <Text style={styles.label}>표시 이름</Text>
-      <TextInput style={styles.input} value={displayName} onChangeText={setDisplayName} />
+      <TextInput
+        style={styles.input}
+        value={displayName}
+        onChangeText={setDisplayName}
+        testID="onboarding-displayname-input"
+        accessibilityLabel="표시 이름"
+      />
 
       <View style={styles.consentRow}>
         <Text style={styles.consentText}>[필수] 서비스 이용약관 동의</Text>
-        <Switch value={agreeTos} onValueChange={setAgreeTos} />
+        <Switch
+          value={agreeTos}
+          onValueChange={setAgreeTos}
+          testID="onboarding-consent-tos"
+          accessibilityLabel="서비스 이용약관 동의 (필수)"
+        />
       </View>
       <View style={styles.consentRow}>
         <Text style={styles.consentText}>[필수] 개인정보 수집·이용 동의</Text>
-        <Switch value={agreePrivacy} onValueChange={setAgreePrivacy} />
+        <Switch
+          value={agreePrivacy}
+          onValueChange={setAgreePrivacy}
+          testID="onboarding-consent-privacy"
+          accessibilityLabel="개인정보 수집·이용 동의 (필수)"
+        />
       </View>
       <View style={styles.consentRow}>
         <Text style={styles.consentText}>[선택] 사진·영상의 서버 전송 및 AI 분석</Text>
-        <Switch value={consentMediaAi} onValueChange={setConsentMediaAi} />
+        <Switch
+          value={consentMediaAi}
+          onValueChange={setConsentMediaAi}
+          testID="onboarding-consent-media-ai"
+          accessibilityLabel="사진·영상의 서버 전송 및 AI 분석 동의 (선택)"
+        />
       </View>
       <View style={styles.consentRow}>
         <Text style={styles.consentText}>[선택] 마케팅 정보 수신</Text>
-        <Switch value={consentMarketing} onValueChange={setConsentMarketing} />
+        <Switch
+          value={consentMarketing}
+          onValueChange={setConsentMarketing}
+          testID="onboarding-consent-marketing"
+          accessibilityLabel="마케팅 정보 수신 동의 (선택)"
+        />
       </View>
       <Text style={styles.hint}>위치 관련 동의는 지역 돌봄 기능을 사용할 때 별도로 받아요.</Text>
 
       <Button
+        testID="onboarding-profile-submit"
         title="다음"
         onPress={async () => {
           const parsed = new Date(birthdate);
@@ -188,7 +230,14 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
       <Text style={styles.subtitle}>등록하면 종에 맞는 기본 돌봄 루틴이 준비돼요.</Text>
 
       <Text style={styles.label}>이름</Text>
-      <TextInput style={styles.input} placeholder="몽이" value={name} onChangeText={setName} />
+      <TextInput
+        style={styles.input}
+        placeholder="몽이"
+        value={name}
+        onChangeText={setName}
+        testID="onboarding-pet-name-input"
+        accessibilityLabel="반려동물 이름"
+      />
 
       <View style={styles.speciesRow}>
         {(['dog', 'cat'] as const).map((s) => (
@@ -196,6 +245,10 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
             key={s}
             style={[styles.speciesChip, species === s && styles.speciesChipActive]}
             onPress={() => setSpecies(s)}
+            testID={`onboarding-species-${s}`}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: species === s }}
+            accessibilityLabel={s === 'dog' ? '강아지' : '고양이'}
           >
             <Text
               style={[styles.speciesText, species === s && styles.speciesTextActive]}
@@ -207,6 +260,7 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
       </View>
 
       <Button
+        testID="onboarding-pet-submit"
         title={busy ? '등록 중…' : '등록하고 다음'}
         disabled={busy}
         onPress={async () => {
@@ -227,7 +281,12 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
           else Alert.alert('등록 실패', result.error.message);
         }}
       />
-      <Pressable onPress={() => onDone(null)}>
+      <Pressable
+        onPress={() => onDone(null)}
+        testID="onboarding-pet-skip"
+        accessibilityRole="button"
+        accessibilityLabel="반려동물 등록 건너뛰기"
+      >
         <Text style={styles.skip}>나중에 등록할게요</Text>
       </Pressable>
     </ScrollView>
@@ -236,7 +295,7 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
 
 function ReadyStep({ petName, onStart }: { petName: string | null; onStart: () => void }) {
   return (
-    <View style={[styles.container, styles.readyContainer]}>
+    <View style={[styles.container, styles.readyContainer]} testID="onboarding-ready">
       <Text style={styles.stepBadge}>3 / 3</Text>
       <Text style={styles.readyEmoji}>🐾</Text>
       <Text style={styles.title}>준비 완료!</Text>
@@ -245,7 +304,7 @@ function ReadyStep({ petName, onStart }: { petName: string | null; onStart: () =
           ? `${petName}의 기본 루틴이 오늘 탭에 준비됐어요.\n첫 돌봄을 완료하고 포인트를 받아보세요.`
           : '오늘 탭에서 반려동물을 등록하면\n맞춤 루틴이 준비돼요.'}
       </Text>
-      <Button title="시작하기" onPress={onStart} />
+      <Button testID="onboarding-ready-start" title="시작하기" onPress={onStart} />
     </View>
   );
 }
@@ -257,7 +316,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: fonts.bold,
     color: colors.primary,
-    marginTop: 32,
+    marginTop: 8,
   },
   title: { fontSize: 28, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 4 },
   subtitle: {

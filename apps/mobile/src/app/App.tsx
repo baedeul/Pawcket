@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import {
@@ -64,17 +65,19 @@ export default function App() {
   if (!fontsLoaded) return null; // 폰트 로드 전 스플래시 유지 (수 ms 수준)
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <NavigationContainer>
-        {onboarding ? (
-          <OnboardingScreen
-            signedIn={session != null}
-            onProfileCreated={() => setHasProfile(true)}
-          />
-        ) : (
-          <MainTabs />
-        )}
-      </NavigationContainer>
-    </QueryClientProvider>
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <NavigationContainer>
+          {onboarding ? (
+            <OnboardingScreen
+              signedIn={session != null}
+              onProfileCreated={() => setHasProfile(true)}
+            />
+          ) : (
+            <MainTabs />
+          )}
+        </NavigationContainer>
+      </QueryClientProvider>
+    </SafeAreaProvider>
   );
 }

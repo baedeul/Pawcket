@@ -16,6 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { feedService, type Post } from '../services/feed-service';
 import { CommentsModal } from '../components/CommentsModal';
+import { Screen } from '@/components/Screen';
 import { REPORT_REASON_LABELS, type ReportReason } from '@/domain/report-tiers';
 import { colors, fonts, radius } from '@/theme';
 
@@ -59,7 +60,7 @@ export function FeedScreen() {
   };
 
   return (
-    <>
+    <Screen>
       <FlatList
         style={styles.list}
         data={feedQuery.data ?? []}
@@ -89,7 +90,7 @@ export function FeedScreen() {
         onClose={() => setCommentsPost(null)}
         onChanged={refresh}
       />
-    </>
+    </Screen>
   );
 }
 

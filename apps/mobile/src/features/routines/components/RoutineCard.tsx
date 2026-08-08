@@ -9,11 +9,20 @@ interface Props {
   isDone: boolean;
   timeLabel: string | null;
   onPress: () => void;
+  /** E2E 선택자 (.maestro/flows). 완료 여부는 accessibilityState.checked로 읽는다 */
+  testID?: string;
 }
 
-export function RoutineCard({ routine, isDone, timeLabel, onPress }: Props) {
+export function RoutineCard({ routine, isDone, timeLabel, onPress, testID }: Props) {
   return (
-    <Pressable style={[styles.card, isDone && styles.cardDone]} onPress={onPress}>
+    <Pressable
+      style={[styles.card, isDone && styles.cardDone]}
+      onPress={onPress}
+      testID={testID}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: isDone }}
+      accessibilityLabel={routine.label ?? routine.type}
+    >
       <View style={[styles.check, isDone && styles.checkDone]}>
         <Text style={[styles.checkGlyph, isDone && styles.checkGlyphDone]}>
           {isDone ? '✓' : '○'}

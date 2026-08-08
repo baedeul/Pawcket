@@ -54,17 +54,50 @@ const USER_FACING: ReadonlySet<AppErrorCode> = new Set([
 
 const isUserFacing = (code: AppErrorCode): boolean => USER_FACING.has(code);
 
+/**
+ * 서버(RPC hint / Edge Function 응답 본문)가 보낼 수 있는 코드.
+ * NETWORK·UNKNOWN은 클라이언트가 자체 판단하므로 제외한다.
+ */
+const SERVER_CODES: readonly AppErrorCode[] = [
+  'AGE_RESTRICTED',
+  'DUPLICATE_SLOT',
+  'GUARDIAN_LIMIT',
+  'RATE_LIMITED',
+  'INVALID_TRANSITION',
+  'MEDIA_REJECTED',
+  'CONSENT_REQUIRED',
+  'AUTH_REVERIFY',
+  'FORBIDDEN',
+  'NOT_FOUND',
+];
+
+const asServerCode = (value: unknown): AppErrorCode =>
+  typeof value === 'string' && (SERVER_CODES as string[]).includes(value)
+    ? (value as AppErrorCode)
+    : 'UNKNOWN';
+
 /** Supabase RPC의 raise exception hint → AppErrorCode 매핑 (Design §4 에러 규약) */
 export function codeFromRpcHint(hint: string | undefined): AppErrorCode {
-  const known: AppErrorCode[] = [
-    'AGE_RESTRICTED',
-    'GUARDIAN_LIMIT',
-    'RATE_LIMITED',
-    'INVALID_TRANSITION',
-    'CONSENT_REQUIRED',
-    'AUTH_REVERIFY',
-    'FORBIDDEN',
-    'NOT_FOUND',
-  ];
-  return (known as string[]).includes(hint ?? '') ? (hint as AppErrorCode) : 'UNKNOWN';
+  return asServerCode(hint);
+}
+
+/**
+ * Edge Function 응답 본문 `{ error: { code, message } }` → AppErrorCode 매핑.
+ * RPC hint와 달리 EF는 HTTP 상태 + JSON 본문으로 코드를 전달하므로 별도 경로가 필요하다.
+ * (Design §6.1 — 계정 삭제 재인증 AUTH_REVERIFY가 이 경로로 온다)
+ */
+export function codeFromErrorBody(body: unknown): AppErrorCode {
+  if (typeof body !== 'object' || body === null) return 'UNKNOWN';
+  const envelope = (body as { error?: unknown }).error;
+  if (typeof envelope !== 'object' || envelope === null) return 'UNKNOWN';
+  return asServerCode((envelope as { code?: unknown }).code);
+}
+
+/** Edge Function 응답 본문에 담긴 사용자용 메시지 (없으면 undefined) */
+export function messageFromErrorBody(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null) return undefined;
+  const envelope = (body as { error?: unknown }).error;
+  if (typeof envelope !== 'object' || envelope === null) return undefined;
+  const message = (envelope as { message?: unknown }).message;
+  return typeof message === 'string' ? message : undefined;
 }

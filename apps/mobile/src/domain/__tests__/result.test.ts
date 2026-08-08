@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { codeFromRpcHint, err, ok } from '../result';
+import { codeFromErrorBody, codeFromRpcHint, err, messageFromErrorBody, ok } from '../result';
 
 describe('codeFromRpcHint — RPC hint → AppErrorCode 매핑 (Design §4 에러 규약)', () => {
   it.each([
     'AGE_RESTRICTED',
+    'DUPLICATE_SLOT',
     'GUARDIAN_LIMIT',
     'RATE_LIMITED',
     'INVALID_TRANSITION',
+    'MEDIA_REJECTED',
     'CONSENT_REQUIRED',
     'AUTH_REVERIFY',
     'FORBIDDEN',
@@ -19,6 +21,41 @@ describe('codeFromRpcHint — RPC hint → AppErrorCode 매핑 (Design §4 에�
     expect(codeFromRpcHint('SOMETHING_ELSE')).toBe('UNKNOWN');
     expect(codeFromRpcHint(undefined)).toBe('UNKNOWN');
     expect(codeFromRpcHint('')).toBe('UNKNOWN');
+  });
+
+  it('클라이언트 전용 코드는 서버에서 오더라도 받지 않는다', () => {
+    expect(codeFromRpcHint('NETWORK')).toBe('UNKNOWN');
+    expect(codeFromRpcHint('UNKNOWN')).toBe('UNKNOWN');
+  });
+});
+
+describe('codeFromErrorBody — EF 응답 본문 → AppErrorCode (Design §6.1)', () => {
+  it('계정 삭제 재인증 응답을 AUTH_REVERIFY로 인식', () => {
+    // account-delete EF가 401과 함께 보내는 실제 형태
+    const body = { error: { code: 'AUTH_REVERIFY', message: 'recent sign-in required' } };
+    expect(codeFromErrorBody(body)).toBe('AUTH_REVERIFY');
+    expect(messageFromErrorBody(body)).toBe('recent sign-in required');
+  });
+
+  it('media-ingest 거부도 매핑', () => {
+    expect(codeFromErrorBody({ error: { code: 'MEDIA_REJECTED' } })).toBe('MEDIA_REJECTED');
+    expect(codeFromErrorBody({ error: { code: 'RATE_LIMITED' } })).toBe('RATE_LIMITED');
+  });
+
+  it('형식이 어긋나면 UNKNOWN', () => {
+    expect(codeFromErrorBody(undefined)).toBe('UNKNOWN');
+    expect(codeFromErrorBody(null)).toBe('UNKNOWN');
+    expect(codeFromErrorBody('AUTH_REVERIFY')).toBe('UNKNOWN');
+    expect(codeFromErrorBody({})).toBe('UNKNOWN');
+    expect(codeFromErrorBody({ error: null })).toBe('UNKNOWN');
+    expect(codeFromErrorBody({ error: { code: 'NOPE' } })).toBe('UNKNOWN');
+    expect(codeFromErrorBody({ code: 'AUTH_REVERIFY' })).toBe('UNKNOWN');
+  });
+
+  it('메시지가 없거나 문자열이 아니면 undefined', () => {
+    expect(messageFromErrorBody({ error: { code: 'NOT_FOUND' } })).toBeUndefined();
+    expect(messageFromErrorBody({ error: { code: 'NOT_FOUND', message: 42 } })).toBeUndefined();
+    expect(messageFromErrorBody(null)).toBeUndefined();
   });
 });
 

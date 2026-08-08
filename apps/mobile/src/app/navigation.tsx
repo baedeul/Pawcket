@@ -33,12 +33,22 @@ const TAB_ICONS: Record<string, FC<SvgProps>> = {
   프로필: TabProfileIcon,
 };
 
+/** E2E 선택자 (.maestro/flows) — 라우트 표시명이 바뀌어도 흐름이 깨지지 않도록 코드로 고정한다 */
+const TAB_TEST_IDS: Record<string, string> = {
+  피드: 'tab-feed',
+  오늘: 'tab-today',
+  릴스: 'tab-reels',
+  돌봄: 'tab-care',
+  프로필: 'tab-profile',
+};
+
 export function MainTabs() {
   return (
     <Tab.Navigator
       initialRouteName="오늘"
       screenOptions={({ route }) => ({
         headerShown: false,
+        tabBarTestID: TAB_TEST_IDS[route.name],
         tabBarStyle: {
           backgroundColor: colors.tabBar,
           borderTopColor: colors.tabBorder,

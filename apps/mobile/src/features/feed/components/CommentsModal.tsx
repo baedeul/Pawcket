@@ -14,6 +14,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { feedService } from '../services/feed-service';
 import { Center } from '@/components/Center';
+import { Screen } from '@/components/Screen';
 import { colors, fonts, radius } from '@/theme';
 
 interface Props {
@@ -50,7 +51,7 @@ export function CommentsModal({ postId, onClose, onChanged }: Props) {
 
   return (
     <Modal visible={postId != null} animationType="slide" onRequestClose={onClose}>
-      <View style={styles.container}>
+      <Screen withBottom style={styles.container}>
         <Text style={styles.title}>댓글</Text>
         <FlatList
           data={commentsQuery.data ?? []}
@@ -76,13 +77,13 @@ export function CommentsModal({ postId, onClose, onChanged }: Props) {
           <Button title="등록" onPress={submit} />
         </View>
         <Button title="닫기" onPress={onClose} />
-      </View>
+      </Screen>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg, padding: 20, paddingTop: 48 },
+  container: { padding: 20 },
   title: { fontSize: 20, fontFamily: fonts.bold, color: colors.textPrimary, marginBottom: 12 },
   commentRow: {
     backgroundColor: colors.card,

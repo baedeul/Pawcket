@@ -1,6 +1,13 @@
 // Application: 인증·온보딩 서비스 (Design §4 signup_complete, PRD 5.3·8.3)
 import { supabase } from '@/lib/supabase';
-import { codeFromRpcHint, err, ok, type Result } from '@/domain/result';
+import {
+  codeFromErrorBody,
+  codeFromRpcHint,
+  err,
+  messageFromErrorBody,
+  ok,
+  type Result,
+} from '@/domain/result';
 import { identify, track } from '@/services/analytics';
 import { reported } from '@/services/error-reporter';
 
@@ -90,9 +97,35 @@ export const authService = {
     const { error } = await supabase.functions.invoke('account-delete', {
       body: { keep_posts: keepPosts },
     });
-    if (error) return reported(err('UNKNOWN', error.message, { report: true }));
+    if (error) {
+      // functions.invoke는 비정상 응답을 FunctionsHttpError로 감싸고 본문을 context(Response)에 담는다.
+      // 본문을 읽지 않으면 EF가 보낸 AUTH_REVERIFY가 UNKNOWN으로 뭉개져 재로그인 안내가 사라진다.
+      const body = await readFunctionErrorBody(error);
+      const code = codeFromErrorBody(body);
+      if (code === 'AUTH_REVERIFY') {
+        return err(
+          code,
+          messageFromErrorBody(body) ?? '보안을 위해 다시 로그인한 뒤 삭제해 주세요.',
+        );
+      }
+      return reported(
+        err(code, messageFromErrorBody(body) ?? error.message, { cause: error, report: true }),
+      );
+    }
     track('account_delete_completed');
     await supabase.auth.signOut();
     return ok(undefined);
   },
 };
+
+/** FunctionsHttpError.context(Response)에서 JSON 본문을 꺼낸다. 실패하면 undefined. */
+async function readFunctionErrorBody(error: unknown): Promise<unknown> {
+  const context = (error as { context?: unknown }).context;
+  const asResponse = context as { json?: () => Promise<unknown> } | undefined;
+  if (typeof asResponse?.json !== 'function') return undefined;
+  try {
+    return await asResponse.json();
+  } catch {
+    return undefined;
+  }
+}
