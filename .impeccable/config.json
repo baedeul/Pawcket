@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "layout-transition",
+        "value": "*",
+        "files": [
+          "lobit_landing_web/styles.css"
+        ],
+        "createdAt": "2026-08-08T12:15:16.511Z",
+        "reason": "Active carousel pagination dot intentionally morphs from a 7px circle to a 22px pill"
+      }
+    ]
+  }
+}

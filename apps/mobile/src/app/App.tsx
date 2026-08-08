@@ -1,0 +1,80 @@
+// Presentation: 앱 루트 — 폰트·Sentry·오프라인 큐 flush + 세션에 따라 온보딩 ↔ 메인 탭
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { Session } from '@supabase/supabase-js';
+import {
+  NotoSansKR_400Regular,
+  NotoSansKR_500Medium,
+  NotoSansKR_700Bold,
+  useFonts,
+} from '@expo-google-fonts/noto-sans-kr';
+
+import { initAnalytics } from '@/services/analytics';
+import { initSentry } from '@/lib/sentry';
+import { authService } from '@/features/auth/services/auth-service';
+import { routineService } from '@/features/routines/services/routine-service-instance';
+import { OnboardingScreen } from '@/features/auth/screens/OnboardingScreen';
+import { MainTabs } from './navigation';
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
+});
+
+export default function App() {
+  const [fontsLoaded] = useFonts({
+    NotoSansKR_400Regular,
+    NotoSansKR_500Medium,
+    NotoSansKR_700Bold,
+  });
+  const [session, setSession] = useState<Session | null>(null);
+  const [hasProfile, setHasProfile] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    initSentry();
+    initAnalytics();
+    authService.getSession().then(({ data }) => setSession(data.session));
+    const { data: sub } = authService.onAuthStateChange(async (_event, next) => {
+      setSession(next);
+    });
+
+    // 오프라인 큐: 포그라운드 복귀 시 재전송 (멱등키가 중복 흡수 — Design §2.2)
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void routineService.flush();
+    });
+    void routineService.flush();
+
+    return () => {
+      sub.subscription.unsubscribe();
+      appStateSub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!session) {
+      setHasProfile(null);
+      return;
+    }
+    authService.hasProfile().then(setHasProfile);
+  }, [session]);
+
+  const onboarding = !session || hasProfile === false;
+
+  if (!fontsLoaded) return null; // 폰트 로드 전 스플래시 유지 (수 ms 수준)
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <NavigationContainer>
+        {onboarding ? (
+          <OnboardingScreen
+            signedIn={session != null}
+            onProfileCreated={() => setHasProfile(true)}
+          />
+        ) : (
+          <MainTabs />
+        )}
+      </NavigationContainer>
+    </QueryClientProvider>
+  );
+}

@@ -1,0 +1,61 @@
+# lobit CI — Plan §4.2 (typecheck·lint 0건·테스트) + Design §7 (시크릿 스캔·DB lint·pgTAP) 게이트
+# 참고: Supabase advisor(원격 프로젝트 보안 진단)는 프로젝트 링크 후 별도 잡으로 추가 예정
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - name: Typecheck
+        run: npx tsc -p apps/mobile --noEmit
+      - name: Lint
+        run: npx eslint apps/mobile/src
+      - name: Unit tests
+        run: npx vitest run
+      - name: Secret scan (service role key must not reach client bundle)
+        run: |
+          ! grep -RIn "SUPABASE_SERVICE_ROLE_KEY" apps/mobile/src
+
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+      - name: Start local Supabase and run migrations + pgTAP
+        run: |
+          supabase start
+          supabase test db
+      - name: EXIF integration (media-ingest — FR-12, skip 방지)
+        run: |
+          npm ci --legacy-peer-deps
+          supabase functions serve media-ingest > functions.log 2>&1 &
+          sleep 8
+          STATUS=$(supabase status --output json)
+          API_URL=$(echo "$STATUS" | jq -r '.API_URL')
+          ANON_KEY=$(echo "$STATUS" | jq -r '.ANON_KEY')
+          TOKEN=$(curl -s -X POST "$API_URL/auth/v1/signup" \
+            -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
+            -d '{"email":"exif-ci@test.local","password":"test-password-123"}' \
+            | jq -r '.access_token')
+          test -n "$TOKEN" && test "$TOKEN" != "null"
+          MEDIA_INGEST_URL="$API_URL/functions/v1/media-ingest" \
+          MEDIA_INGEST_TOKEN="$TOKEN" \
+          SUPABASE_URL="$API_URL" \
+          npx vitest run apps/mobile/src/lib/__tests__/media-ingest-exif.integration.test.ts
+      - name: DB lint (advisory)
+        continue-on-error: true
+        run: supabase db lint --level error

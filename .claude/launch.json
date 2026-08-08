@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "landing",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "python3 -m http.server \"${PORT:-4173}\" -d lobit_landing_web"],
+      "port": 4173,
+      "autoPort": true
+    }
+  ]
+}

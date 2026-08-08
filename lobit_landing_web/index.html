@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoBit — 돌보는 하루가 더 오래 기억되도록</title>
+  <meta name="description" content="반려동물의 하루를 가볍게 관리하고, 실제 사진과 영상으로 추억을 만들고, 필요한 지역 돌봄까지 안전하게 연결합니다. LoBit을 iOS와 Android에서 만나보세요." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=6" />
+  <script>
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('anim');
+    }
+  </script>
+</head>
+<body>
+
+  <!-- 공용 아이콘 -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <path id="ic-heart" d="M12 20.3 4.9 13a4.8 4.8 0 0 1 0-6.8 4.7 4.7 0 0 1 6.7 0l.4.4.4-.4a4.7 4.7 0 0 1 6.7 0 4.8 4.8 0 0 1 0 6.8Z" />
+      <path id="ic-comment" d="M12 3.5c-5 0-9 3.4-9 7.7 0 2.5 1.4 4.7 3.5 6.1L5.6 21l4-1.6c.8.2 1.6.3 2.4.3 5 0 9-3.4 9-7.7s-4-8.5-9-8.5Z" />
+      <path id="ic-bookmark" d="M7 3.8h10c.6 0 1 .4 1 1v15.4l-6-3.6-6 3.6V4.8c0-.6.4-1 1-1Z" />
+      <g id="paw">
+        <path d="M12 13.2c-2.6 0-5.6 1.9-5.6 4.3 0 1.5 1.1 2.4 2.7 2.4 1 0 1.9-.4 2.9-.4s1.9.4 2.9.4c1.6 0 2.7-.9 2.7-2.4 0-2.4-3-4.3-5.6-4.3Zm-5.1-2c1.1-.3 1.7-1.6 1.4-3S6.9 5.9 5.8 6.2 4.1 7.8 4.4 9.2s1.4 2.3 2.5 2Zm3.9-1.6c1.2 0 2.1-1.2 2.1-2.7S11.9 4.2 10.8 4.2 8.7 5.4 8.7 6.9s.9 2.7 2.1 2.7Zm-8 4.6c.9-.5 1.1-1.9.5-3s-1.9-1.7-2.8-1.2-1.1 1.9-.5 3 1.9 1.7 2.8 1.2Zm14.3-3c-.3 1.4.3 2.7 1.4 3s2.2-.6 2.5-2-.3-2.7-1.4-3-2.2.6-2.5 2Zm-2.9-1.6c1.2 0 2.1-1.2 2.1-2.7s-.9-2.7-2.1-2.7-2.1 1.2-2.1 2.7.9 2.7 2.1 2.7Z" />
+      </g>
+    </defs>
+  </svg>
+
+  <!-- ═══════════════ HEADER ═══════════════ -->
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="LoBit 홈">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><use href="#paw"/></svg></span>
+        LoBit
+      </a>
+      <nav class="nav-links" aria-label="주요 메뉴">
+        <a href="#daily-care">기능</a>
+        <a href="#ai-reels">AI 릴스</a>
+        <a href="#community-care">지역 돌봄</a>
+        <a href="#impact">임팩트</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-dark btn-sm" href="#download" data-analytics="secondary_cta_click" data-section="nav">다운로드</a>
+        <button class="menu-btn" id="menuBtn" aria-label="전체 메뉴 열기" aria-expanded="false">
+          <!-- griddyicons · AlignTextJustifyAll · 24grid / 1.5 stroke / size 32 -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M3.5 5.25h17M3.5 9.75h17M3.5 14.25h17M3.5 18.75h17"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="drawer" id="drawer" hidden>
+    <button class="drawer-backdrop" data-drawer-close aria-label="메뉴 닫기"></button>
+    <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="전체 메뉴">
+      <div class="drawer-head">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><use href="#paw"/></svg></span>
+          LoBit
+        </a>
+        <button class="menu-btn" data-drawer-close aria-label="메뉴 닫기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="drawer-group">
+        <h5>PRODUCT</h5>
+        <a href="#daily-care">기능 · 데일리 케어</a>
+        <a href="#ai-reels">AI 릴스</a>
+        <a href="#community-care">지역 돌봄</a>
+        <a href="#impact">임팩트</a>
+        <a href="#screens">앱 화면</a>
+      </div>
+      <div class="drawer-group">
+        <h5>SUPPORT</h5>
+        <a href="support.html">고객지원</a>
+        <a href="support.html#faq">자주 묻는 질문</a>
+        <a href="support.html#contact">문의하기</a>
+      </div>
+      <div class="drawer-group">
+        <h5>LEGAL</h5>
+        <a href="legal.html#terms">서비스 이용약관</a>
+        <a href="legal.html#privacy">개인정보 처리방침</a>
+        <a href="legal.html#location">위치기반서비스 이용약관</a>
+      </div>
+      <a class="btn btn-dark drawer-cta" href="#download">앱 다운로드</a>
+    </aside>
+  </div>
+
+  <main id="top">
+    <!-- ═══════════════ HERO ═══════════════ -->
+    <section class="hero" data-analytics-view="section_view" data-section="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="pill" data-reveal>CARE · CREATE · CONNECT</p>
+          <h1 class="hero-title" id="heroTitle">
+            <span class="line">돌보는 하루가</span>
+            <span class="line">더 오래 기억되도록.</span>
+          </h1>
+          <p class="hero-desc" data-reveal>
+            반려동물의 하루를 가볍게 관리하고, 실제 사진과 영상으로
+            추억을 만들고, 필요한 지역 돌봄까지 안전하게 연결합니다.
+          </p>
+          <div class="btn-row" data-reveal>
+            <a class="btn btn-dark" href="#download" data-analytics="store_badge_click" data-platform="app_store" data-section="hero">App Store</a>
+            <a class="btn btn-light" href="#download" data-analytics="store_badge_click" data-platform="google_play" data-section="hero">Google Play</a>
+          </div>
+          <p class="hero-caption" data-reveal>반려동물과 지역 동물을 함께 돌보는 사람들을 위한 하나의 기록.</p>
+        </div>
+
+        <div class="hero-visual" id="heroVisual">
+          <figure class="hero-photo" data-photo>
+            <img src="assets/hero-dog.jpg" alt="거실 소파 앞에 앉아 있는 강아지 몽이" />
+          </figure>
+
+          <!-- 보조 폰 · Today -->
+          <div class="phone phone--hero-sub" id="phoneToday" aria-label="LoBit 오늘 화면">
+            <div class="screen scr scr-today">
+              <div class="scr-status"><span>9:41</span><span class="scr-status-ic">●●</span></div>
+              <header class="scr-today-head">
+                <span class="scr-ava"><img src="assets/reel-3.jpg" alt="" /></span>
+                <div class="scr-head-txt"><b>몽이</b><i>오늘도 잘 돌보고 있어요.</i></div>
+              </header>
+              <div class="scr-today-stats">
+                <div><b>4 / 5</b><i>오늘 완료</i></div>
+                <div><b>7일</b><i>연속 기록</i></div>
+                <div><b>+40P</b><i>오늘 획득</i></div>
+              </div>
+              <ul class="scr-routines">
+                <li class="done"><span class="rt-check">✓</span><b>아침 사료</b><i>07:30</i></li>
+                <li class="done"><span class="rt-check">✓</span><b>물 교체</b><i>07:32</i></li>
+                <li class="done"><span class="rt-check">✓</span><b>산책 30분</b><i>18:10</i></li>
+                <li><span class="rt-check"></span><b>양치</b><i>21:00</i></li>
+                <li><span class="rt-check"></span><b>저녁 약</b><i>21:30</i></li>
+              </ul>
+              <div class="scr-today-cta">오늘 기록으로 릴스 만들기 <span>→</span></div>
+              <div class="scr-today-foot">
+                <span class="scr-fam"><em>배</em><em>지</em></span>
+                <i>가족과 공유 중</i>
+              </div>
+            </div>
+          </div>
+
+          <!-- 메인 폰 · Reels -->
+          <div class="phone phone--hero-main" id="phoneReels" aria-label="LoBit 릴스 화면">
+            <div class="screen scr scr-reels">
+              <img class="scr-reels-bg" src="assets/reel-1.jpg" alt="" />
+              <div class="scr-reels-scrim" aria-hidden="true"></div>
+              <div class="scr-status scr-status--light"><span>9:41</span><span class="scr-status-ic">●●</span></div>
+              <div class="scr-reels-top">
+                <span class="scr-ava"><img src="assets/reel-3.jpg" alt="" /></span>
+                <div class="scr-head-txt"><b>몽이</b><i>@mongi.daily</i></div>
+                <span class="scr-template">13초 · 7 cuts</span>
+              </div>
+              <div class="scr-reels-rail">
+                <span><svg viewBox="0 0 24 24"><use href="#ic-heart"/></svg><i>1.2K</i></span>
+                <span><svg viewBox="0 0 24 24"><use href="#ic-comment"/></svg><i>84</i></span>
+                <span><svg viewBox="0 0 24 24"><use href="#ic-bookmark"/></svg><i>저장</i></span>
+              </div>
+              <div class="scr-reels-bottom">
+                <p class="scr-reels-caption">산책이라는 말을 들었을 때</p>
+                <p class="scr-reels-meta">Reaction template · 원본 소리</p>
+                <div class="scr-reels-cta">이 스타일로 만들기</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-note" id="heroNote">
+            <span class="hero-note-label">오늘의 돌봄</span>
+            <b>4 / 5 완료 <em>+20P</em></b>
+          </div>
+        </div>
+      </div>
+
+      <div class="container principle" data-reveal>
+        <p class="principle-quote">“사진은 콘텐츠, 앱 UI는 제품, 일러스트는 브랜드 장식.”</p>
+        <p class="principle-label">LOBIT VISUAL PRINCIPLE</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════ TRUST STRIP ═══════════════ -->
+    <section class="trust" data-analytics-view="section_view" data-section="trust">
+      <div class="container trust-grid">
+        <div class="trust-item" data-reveal><strong><span data-count="7" data-suffix="일">0일</span></strong><span>평균 연속 돌봄</span></div>
+        <div class="trust-item" data-reveal><strong><span data-count="20" data-suffix="초">0초</span></strong><span>릴스 제작 흐름</span></div>
+        <div class="trust-item" data-reveal><strong><span data-count="500" data-suffix="m">0m</span></strong><span>위치 보호 범위</span></div>
+        <div class="trust-item" data-reveal><strong><span data-count="100" data-suffix="%">0%</span></strong><span>기부 결과 공개</span></div>
+      </div>
+    </section>
+
+    <!-- ═══════════════ PRODUCT INTRO ═══════════════ -->
+    <section class="intro" id="product-intro" data-analytics-view="section_view" data-section="product_intro">
+      <div class="container intro-inner">
+        <p class="pill" data-reveal>ONE APP · THREE EXPERIENCES</p>
+        <h2 class="feature-title" data-reveal>기록이 추억이 되고,<br />추억이 다른 동물의 돌봄으로 이어집니다.</h2>
+        <p class="intro-desc" data-reveal>
+          LoBit은 반려동물의 하루를 기록하는 앱입니다. 매일의 루틴을 남기면 실제 사진과
+          영상이 한 편의 릴스가 되고, 그 활동은 우리 동네 길동물 돌봄으로 이어집니다.
+          이용자의 결제액이 곧 기부금이 되는 구조가 아닙니다. 기부금은 회사가 자사 매출에서
+          집행하며, 앱에는 이용자의 활동과 연결된 기부액이 표시됩니다.
+        </p>
+        <ol class="intro-flow">
+          <li data-reveal><span class="intro-num">01</span><b>기록</b><i>오늘의 돌봄을 가볍게 체크</i></li>
+          <li data-reveal><span class="intro-num">02</span><b>추억</b><i>실제 사진이 AI 릴스로</i></li>
+          <li data-reveal><span class="intro-num">03</span><b>기여</b><i>활동과 연결된 회사 기부</i></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ═══════════════ FEATURE 01 · DAILY CARE ═══════════════ -->
+    <section class="feature" id="daily-care" data-analytics-view="section_view" data-section="daily_care">
+      <div class="container feature-grid">
+        <div class="feature-visual daily-visual" data-reveal>
+          <figure class="photo-slot" data-photo>
+            <img src="assets/daily-bowls.jpg" alt="거실에서 밥그릇 앞에 서 있는 몽이" />
+          </figure>
+          <!-- 핵심 폰 · Today -->
+          <div class="phone phone--overlay" id="screenTodayDaily" aria-label="LoBit 오늘 화면">
+            <div class="screen scr scr-today">
+              <div class="scr-status"><span>9:41</span><span class="scr-status-ic">●●</span></div>
+              <header class="scr-today-head">
+                <span class="scr-ava"><img src="assets/reel-3.jpg" alt="" /></span>
+                <div class="scr-head-txt"><b>몽이</b><i>오늘도 잘 돌보고 있어요.</i></div>
+              </header>
+              <div class="scr-today-stats">
+                <div><b>4 / 5</b><i>오늘 완료</i></div>
+                <div><b>7일</b><i>연속 기록</i></div>
+                <div><b>+40P</b><i>오늘 획득</i></div>
+              </div>
+              <ul class="scr-routines">
+                <li class="done"><span class="rt-check">✓</span><b>아침 사료</b><i>07:30</i></li>
+                <li class="done"><span class="rt-check">✓</span><b>물 교체</b><i>07:32</i></li>
+                <li class="done"><span class="rt-check">✓</span><b>산책 30분</b><i>18:10</i></li>
+                <li><span class="rt-check"></span><b>양치</b><i>21:00</i></li>
+                <li><span class="rt-check"></span><b>저녁 약</b><i>21:30</i></li>
+              </ul>
+              <div class="scr-today-cta">오늘 기록으로 릴스 만들기 <span>→</span></div>
+              <div class="scr-today-foot">
+                <span class="scr-fam"><em>배</em><em>지</em></span>
+                <i>가족과 공유 중</i>
+              </div>
+            </div>
+          </div>
+          <div class="photo-caption">
+            <span class="caption-label">MONGI · 08:12</span>
+            <strong>산책 준비 완료</strong>
+          </div>
+        </div>
+        <div class="feature-copy">
+          <p class="pill" data-reveal>01 · DAILY CARE</p>
+          <h2 class="feature-title" data-reveal>매일 해야 할 일을<br />가볍게, 기록은 자연스럽게.</h2>
+          <p class="feature-desc" data-reveal>
+            식사, 물, 산책, 양치와 같은 작은 루틴을 한눈에 확인하고 가족과
+            상태를 공유합니다. 완료 기록은 추억과 포인트로 이어집니다.
+          </p>
+          <ul class="benefit-list">
+            <li class="benefit-card" data-reveal>
+              <span class="check" aria-hidden="true">✓</span>
+              <div><strong>반려동물 맞춤 루틴</strong><span>종·나이·생활 방식에 맞춘 체크리스트</span></div>
+            </li>
+            <li class="benefit-card" data-reveal>
+              <span class="check" aria-hidden="true">✓</span>
+              <div><strong>가족과 돌봄 상태 공유</strong><span>누가 무엇을 했는지 중복 없이 확인</span></div>
+            </li>
+            <li class="benefit-card" data-reveal>
+              <span class="check" aria-hidden="true">✓</span>
+              <div><strong>연속 기록과 포인트</strong><span>습관이 성취감과 임팩트로 이어지도록</span></div>
+            </li>
+          </ul>
+          <div class="feature-note" data-reveal>
+            <p class="note-label">TODAY / DAILY CARE</p>
+            <p class="note-text">작은 돌봄을 거창하게 만들지 않습니다.<br />매일 필요한 것만 가장 먼저 보여줍니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════ FEATURE 02 · AI REELS (다크) ═══════════════ -->
+    <section class="feature feature--dark" id="ai-reels" data-analytics-view="section_view" data-section="ai_reels">
+      <div class="container feature-grid">
+        <div class="feature-copy">
+          <p class="pill pill--dark" data-reveal>02 · AI REELS</p>
+          <h2 class="feature-title" data-reveal>유행을 복사하지 않고,<br />우리 아이의 진짜 순간을<br />가장 좋은 이야기로.</h2>
+          <p class="feature-desc" data-reveal>
+            LoBit은 사용자가 촬영한 실제 사진과 영상을 중심으로 좋은 장면을
+            고르고, 스토리·자막·컷 타이밍을 정리해 릴스로 완성합니다.
+          </p>
+          <ol class="step-list">
+            <li class="step-card" data-reveal>
+              <span class="step-num">01</span>
+              <div><strong>좋은 장면 선택</strong><span>흔들림과 중복을 걸러 베스트 컷만</span></div>
+            </li>
+            <li class="step-card" data-reveal>
+              <span class="step-num">02</span>
+              <div><strong>스토리보드 생성</strong><span>길이·컷·후킹 구조를 자동으로 구성</span></div>
+            </li>
+            <li class="step-card" data-reveal>
+              <span class="step-num">03</span>
+              <div><strong>자막과 음악 완성</strong><span>실제 원본을 바꾸지 않는 편집 중심</span></div>
+            </li>
+          </ol>
+        </div>
+        <div class="feature-visual reels-visual" data-reveal>
+          <div class="reel-strip" id="reelStrip" aria-label="몽이의 실제 순간들">
+            <figure><img src="assets/reel-1.jpg" alt="몽이 클로즈업" /><figcaption>HOOK</figcaption></figure>
+            <figure><img src="assets/reel-2.jpg" alt="문 앞에서 기다리는 몽이" /><figcaption>LOOK</figcaption></figure>
+            <figure><img src="assets/reel-5.jpg" alt="달리는 몽이" /><figcaption>MOVE</figcaption></figure>
+            <figure><img src="assets/reel-4.jpg" alt="인형을 무는 몽이" /><figcaption>PLAY</figcaption></figure>
+            <figure><img src="assets/reel-3.jpg" alt="쉬고 있는 몽이" /><figcaption>REST</figcaption></figure>
+          </div>
+          <div class="reels-panel">
+            <!-- 핵심 폰 · Reels -->
+            <div class="phone phone--panel" id="screenReelsPanel" aria-label="LoBit 릴스 화면">
+              <div class="screen scr scr-reels">
+                <img class="scr-reels-bg" src="assets/reel-1.jpg" alt="" />
+                <div class="scr-reels-scrim" aria-hidden="true"></div>
+                <div class="scr-status scr-status--light"><span>9:41</span><span class="scr-status-ic">●●</span></div>
+                <div class="scr-reels-top">
+                  <span class="scr-ava"><img src="assets/reel-3.jpg" alt="" /></span>
+                  <div class="scr-head-txt"><b>몽이</b><i>@mongi.daily</i></div>
+                  <span class="scr-template">13초 · 7 cuts</span>
+                </div>
+                <div class="scr-reels-rail">
+                  <span><svg viewBox="0 0 24 24"><use href="#ic-heart"/></svg><i>1.2K</i></span>
+                  <span><svg viewBox="0 0 24 24"><use href="#ic-comment"/></svg><i>84</i></span>
+                  <span><svg viewBox="0 0 24 24"><use href="#ic-bookmark"/></svg><i>저장</i></span>
+                </div>
+                <div class="scr-reels-bottom">
+                  <p class="scr-reels-caption">산책이라는 말을 들었을 때</p>
+                  <p class="scr-reels-meta">Reaction template · 원본 소리</p>
+                  <div class="scr-reels-cta">이 스타일로 만들기</div>
+                </div>
+              </div>
+            </div>
+            <div class="reels-flow">
+              <span>실제 사진/영상</span><em>→</em><span>자동 컷</span><em>→</em><span>미리보기</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════ FEATURE 03 · FEED & MEMORIES ═══════════════ -->
+    <section class="feature" id="feed-memories" data-analytics-view="section_view" data-section="feed_memories">
+      <div class="container feature-grid">
+        <div class="feature-visual feed-gallery" data-reveal>
+          <figure class="gallery-photo gallery-photo--a" data-photo>
+            <img src="assets/feed-cafe.jpg" alt="카페 테라스에 앉아 있는 몽이" />
+          </figure>
+          <!-- 핵심 폰 · Feed -->
+          <div class="phone phone--gallery" id="screenFeed" aria-label="LoBit 피드 화면">
+            <div class="screen scr scr-feed">
+              <div class="scr-status"><span>9:41</span><span class="scr-status-ic">●●</span></div>
+              <header class="scr-feed-head"><b>LoBit</b><span>피드</span></header>
+              <article class="scr-post">
+                <div class="scr-post-top">
+                  <span class="scr-ava scr-ava--sm"><img src="assets/reel-3.jpg" alt="" /></span>
+                  <div class="scr-head-txt"><b>몽이</b><i>오늘 저녁 산책</i></div>
+                </div>
+                <span class="scr-post-img"><img src="assets/feed-cafe.jpg" alt="" /></span>
+                <div class="scr-post-actions">
+                  <span><svg viewBox="0 0 24 24"><use href="#ic-heart"/></svg>328</span>
+                  <span><svg viewBox="0 0 24 24"><use href="#ic-comment"/></svg>17</span>
+                  <span class="scr-save"><svg viewBox="0 0 24 24"><use href="#ic-bookmark"/></svg></span>
+                </div>
+              </article>
+              <div class="scr-cert">
+                <span class="scr-cert-check">✓</span>
+                <div class="scr-head-txt"><b>오늘의 돌봄</b><i>4 / 5 완료</i></div>
+                <em>+40P</em>
+              </div>
+              <article class="scr-post scr-post--peek">
+                <div class="scr-post-top">
+                  <span class="scr-ava scr-ava--sm"><img src="assets/care-cat.jpg" alt="" /></span>
+                  <div class="scr-head-txt"><b>성수 돌봄팀</b><i>치즈 근황 · 돌봄 인증</i></div>
+                </div>
+                <span class="scr-post-img scr-post-img--peek"><img src="assets/care-cat.jpg" alt="" /></span>
+              </article>
+            </div>
+          </div>
+          <div class="gallery-card">
+            <span class="caption-label">TODAY · 18:42</span>
+            <strong>산책 완료 +20P</strong>
+          </div>
+        </div>
+        <div class="feature-copy">
+          <p class="pill" data-reveal>03 · FEED &amp; MEMORIES</p>
+          <h2 class="feature-title" data-reveal>돌본 하루도,<br />웃긴 순간도,<br />오래 남을 기록으로.</h2>
+          <p class="feature-desc" data-reveal>
+            반려동물 사진, AI 릴스, 돌봄 인증과 구조 소식이 한곳에 모입니다.
+            피드는 인기보다 관계와 기록이 먼저 보이도록 설계합니다.
+          </p>
+          <ul class="index-list">
+            <li data-reveal><strong>반려동물 사진</strong><span>실제 생활 순간 중심</span></li>
+            <li data-reveal><strong>AI 릴스</strong><span>같은 스타일로 바로 만들기</span></li>
+            <li data-reveal><strong>돌봄 인증</strong><span>오늘의 기록을 자연스럽게 공유</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════ FEATURE 04 · COMMUNITY CARE ═══════════════ -->
+    <section class="feature feature--warm" id="community-care" data-analytics-view="section_view" data-section="community_care">
+      <div class="container feature-grid">
+        <div class="feature-copy">
+          <p class="pill pill--on-warm" data-reveal>04 · COMMUNITY CARE</p>
+          <h2 class="feature-title" data-reveal>정확한 위치는 숨기고,<br />필요한 돌봄만 안전하게.</h2>
+          <p class="feature-desc" data-reveal>
+            길고양이와 발견 동물을 개인이 소유하는 방식이 아니라,
+            지역 돌봄팀이 공동으로 확인하고 기록합니다.
+          </p>
+          <ul class="benefit-list">
+            <li class="benefit-card" data-reveal>
+              <span class="check" aria-hidden="true">✓</span>
+              <div><strong>위치 범위 보호</strong><span>일반 사용자에게는 약 300~500m 범위만 표시</span></div>
+            </li>
+            <li class="benefit-card" data-reveal>
+              <span class="check" aria-hidden="true">✓</span>
+              <div><strong>공동 프로필과 돌봄팀</strong><span>목격·건강·중성화·일정 기록을 함께 관리</span></div>
+            </li>
+            <li class="benefit-card" data-reveal>
+              <span class="check" aria-hidden="true">✓</span>
+              <div><strong>구조·병원 이동 연결</strong><span>필요할 때만 승인된 사람과 상세 정보 공유</span></div>
+            </li>
+          </ul>
+          <blockquote class="quote-card" data-reveal>
+            “길동물은 누구의 소유물이 아니라<br />지역의 공동 돌봄 대상입니다.”
+          </blockquote>
+        </div>
+        <div class="feature-visual care-visual" data-reveal>
+          <figure class="photo-slot photo-slot--tall" data-photo>
+            <img src="assets/care-cat.jpg" alt="골목에서 밥그릇 앞에 앉은 길고양이 치즈" />
+          </figure>
+          <!-- 핵심 폰 · Community Care -->
+          <div class="phone phone--overlay phone--care" id="screenCare" aria-label="LoBit 지역 돌봄 화면">
+            <div class="screen scr scr-care">
+              <div class="scr-status"><span>9:41</span><span class="scr-status-ic">●●</span></div>
+              <header class="scr-care-head">
+                <div class="scr-head-txt"><b>성수 B구역</b><i>오늘 돌봄이 필요한 동물 3</i></div>
+                <span class="scr-team">돌봄팀 8</span>
+              </header>
+              <div class="scr-animal">
+                <span class="scr-animal-photo"><img src="assets/care-cat.jpg" alt="" /></span>
+                <div class="scr-animal-body">
+                  <div class="scr-head-txt"><b>치즈</b><i>오늘 07:20 확인</i></div>
+                  <div class="scr-chips">
+                    <span class="ok">중성화 완료</span>
+                    <span class="warn">물 보충 필요</span>
+                    <span>건강 안정</span>
+                  </div>
+                </div>
+              </div>
+              <div class="scr-zone" id="zoneCircle">
+                <span class="ring"></span>
+                <span class="ring"></span>
+                <span class="scr-zone-core"><b>A 지역</b><i>약 500m 범위</i></span>
+              </div>
+              <p class="scr-note">정확한 위치는 인증된 돌봄팀에게만 공개됩니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════ FEATURE 05 · IMPACT ═══════════════ -->
+    <section class="feature" id="impact" data-analytics-view="section_view" data-section="impact">
+      <div class="container feature-grid">
+        <div class="feature-visual impact-visual" data-reveal>
+          <!-- 핵심 폰 · Profile / Impact -->
+          <div class="phone phone--impact" id="screenProfile" aria-label="LoBit 프로필·임팩트 화면">
+            <div class="screen scr scr-profile">
+              <div class="scr-status"><span>9:41</span><span class="scr-status-ic">●●</span></div>
+              <header class="scr-prof-head">
+                <span class="scr-ava scr-ava--user">배</span>
+                <div class="scr-head-txt"><b>배들</b><i>몽이와 함께 · 성수동</i></div>
+              </header>
+              <div class="scr-prof-stats">
+                <span><b>24</b><i>게시물</i></span>
+                <span><b>8</b><i>릴스</i></span>
+                <span><b>18회</b><i>돌봄 기록</i></span>
+              </div>
+              <p class="scr-label">이번 달 활동</p>
+              <div class="scr-impact-grid">
+                <div><b>18회</b><i>돌봄 완료</i></div>
+                <div class="hl"><b>₩12,600</b><i>내 활동으로 연결된 기부액</i></div>
+                <div><b>3마리</b><i>지원 연결</i></div>
+              </div>
+              <p class="scr-label">지원 결과</p>
+              <ul class="scr-results">
+                <li><span class="dot"></span><b>치즈</b><i>중성화 완료</i></li>
+                <li><span class="dot"></span><b>콩이</b><i>치료 지원</i></li>
+                <li><span class="dot"></span><b>루루</b><i>임시보호 연결</i></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="feature-copy">
+          <p class="pill" data-reveal>05 · POINTS / RANKING / IMPACT</p>
+          <h2 class="feature-title" data-reveal>매일의 작은 행동이<br />다른 생명을 돕는 힘이 됩니다.</h2>
+          <p class="feature-desc" data-reveal>
+            루틴을 완료하면 포인트가 쌓이고 친구와 건강하게 경쟁할 수
+            있습니다. 이용자의 결제액이 곧 기부금이 되는 구조가 아닙니다.
+            기부금은 회사가 자사 매출에서 집행하며, 앱에는 이용자의 활동과
+            연결된 기부액이 표시됩니다.
+          </p>
+          <div class="impact-note" data-reveal>
+            <p class="note-label">콘텐츠 인기 ≠ 돌봄 신뢰도</p>
+            <p class="impact-note-sub">조회수와 실제 돌봄 권한을 분리해 동물복지를 경쟁보다 우선합니다.</p>
+          </div>
+          <div class="impact-stats" data-reveal>
+            <div><strong><span data-count="18" data-suffix="회">0회</span></strong><span>돌봄 완료</span></div>
+            <div><strong><span data-count="12600" data-prefix="₩" data-format="comma">₩0</span></strong><span>내 활동으로 연결된 기부액</span></div>
+            <div><strong><span data-count="3" data-suffix="마리">0마리</span></strong><span>지원 연결</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════ SCREENSHOT CAROUSEL ═══════════════ -->
+    <section class="screens feature--warm" id="screens" data-analytics-view="section_view" data-section="carousel">
+      <div class="container screens-head">
+        <p class="pill pill--on-warm" data-reveal>APP SCREENS</p>
+        <h2 class="feature-title" data-reveal>앱을 열면, 바로 필요한 것이 보여요.</h2>
+        <p class="screens-sub" data-reveal>피드부터 오늘의 돌봄, 릴스, 지역 돌봄, 임팩트까지 한 흐름으로.</p>
+      </div>
+      <div class="carousel" id="carousel" role="region" aria-label="앱 스크린샷 캐러셀">
+        <div class="car-track" id="carTrack" data-analytics="carousel_interact" data-method="drag">
+          <figure class="car-slide" data-title="Feed" data-clone="screenFeed"><figcaption>Feed</figcaption></figure>
+          <figure class="car-slide" data-title="Today" data-clone="screenTodayDaily"><figcaption>Today</figcaption></figure>
+          <figure class="car-slide" data-title="Reels" data-clone="screenReelsPanel"><figcaption>Reels</figcaption></figure>
+          <figure class="car-slide" data-title="Community Care" data-clone="screenCare"><figcaption>Community Care</figcaption></figure>
+          <figure class="car-slide" data-title="Profile" data-clone="screenProfile"><figcaption>Profile</figcaption></figure>
+        </div>
+        <div class="car-controls">
+          <button class="car-btn" id="carPrev" aria-label="이전 스크린샷" data-analytics="carousel_interact" data-method="arrow">‹</button>
+          <div class="car-dots" id="carDots" role="tablist" aria-label="스크린샷 선택"></div>
+          <button class="car-btn" id="carNext" aria-label="다음 스크린샷" data-analytics="carousel_interact" data-method="arrow">›</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════ REVIEWS ═══════════════ -->
+    <section class="reviews" id="reviews" data-analytics-view="section_view" data-section="reviews">
+      <div class="container reviews-head">
+        <p class="pill" data-reveal>REVIEWS</p>
+        <h2 class="feature-title" data-reveal>함께 오래 쓰게 됐다는 말.</h2>
+        <p class="screens-sub" data-reveal>기능 설명보다 실제 보호자와 돌봄자의 경험을 짧고 담백하게.</p>
+      </div>
+      <div class="container reviews-grid" data-analytics="review_scroll">
+        <div class="score-card" data-reveal>
+          <strong class="score-num"><span data-count="4.9" data-decimals="1">0</span></strong>
+          <span class="score-stars" aria-label="5점 만점에 4.9점">★★★★★</span>
+          <span class="score-sub">앱 마켓 평균 평점</span>
+        </div>
+        <blockquote class="review-card" data-reveal>
+          <p>“가족 단톡에 ‘밥 줬어?’ 묻는 일이 사라졌어요. 체크 한 번이면 끝이에요.”</p>
+          <footer><span class="rv-ava">지</span><div><b>지수</b><i>몽이 보호자</i></div></footer>
+        </blockquote>
+        <blockquote class="review-card" data-reveal>
+          <p>“사진 몇 장 골랐을 뿐인데 릴스가 완성돼요. 편집을 몰라도 괜찮아요.”</p>
+          <footer><span class="rv-ava">서</span><div><b>서연</b><i>고양이 보호자</i></div></footer>
+        </blockquote>
+        <blockquote class="review-card" data-reveal>
+          <p>“급식 시간이 겹치지 않게 팀에서 나눠요. 위치가 흐리게만 보여서 안심돼요.”</p>
+          <footer><span class="rv-ava">민</span><div><b>민재</b><i>지역 돌봄자</i></div></footer>
+        </blockquote>
+      </div>
+    </section>
+
+    <!-- ═══════════════ FINAL CTA ═══════════════ -->
+    <section class="cta" id="download" data-analytics-view="section_view" data-section="final_cta">
+      <div class="container feature-grid">
+        <div class="feature-copy">
+          <p class="pill pill--white" data-reveal>START WITH LOBIT</p>
+          <h2 class="feature-title" data-reveal>오늘의 돌봄부터<br />첫 번째 추억을 시작하세요.</h2>
+          <p class="feature-desc" data-reveal>
+            LoBit은 반려동물의 관리와 기록, 지역의 필요한 돌봄을
+            하나의 앱으로 연결합니다.
+          </p>
+          <div class="btn-row" data-reveal>
+            <a class="btn btn-dark" href="#" data-analytics="store_badge_click" data-platform="app_store" data-section="final_cta">App Store</a>
+            <a class="btn btn-white" href="#" data-analytics="store_badge_click" data-platform="google_play" data-section="final_cta">Google Play</a>
+          </div>
+        </div>
+        <div class="feature-visual cta-visual" data-reveal>
+          <p class="cta-flow">REAL LIFE → CARE → MEMORY → IMPACT</p>
+          <div class="cta-photos">
+            <figure class="cta-photo cta-photo--a" data-photo data-mascot="dog"><img src="assets/hero-dog.jpg" alt="집에서 쉬고 있는 몽이" /></figure>
+            <figure class="cta-photo cta-photo--b" data-photo data-mascot="cat"><img src="assets/cta-cat.jpg" alt="담요 위의 고양이" /></figure>
+            <div class="cta-chip">
+              <span>이번 달 지원 연결</span>
+              <strong>3마리</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ═══════════════ FOOTER ═══════════════ -->
+  <footer class="footer" id="support">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand brand--light" href="#top">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><use href="#paw"/></svg></span>
+          LoBit
+        </a>
+        <p>돌봄이 기록이 되고,<br />그 기록이 다른 동물을 돕습니다.</p>
+      </div>
+      <nav class="footer-col" aria-label="Product">
+        <h4>PRODUCT</h4>
+        <a href="#daily-care">기능</a>
+        <a href="#ai-reels">AI 릴스</a>
+        <a href="#community-care">지역 돌봄</a>
+        <a href="#impact">임팩트</a>
+      </nav>
+      <nav class="footer-col" aria-label="Support">
+        <h4>SUPPORT</h4>
+        <a href="support.html">고객지원</a>
+        <a href="support.html#faq">FAQ</a>
+        <a href="support.html#contact">문의하기</a>
+      </nav>
+      <nav class="footer-col" aria-label="Legal">
+        <h4>LEGAL</h4>
+        <a href="legal.html#privacy">개인정보처리방침</a>
+        <a href="legal.html#terms">이용약관</a>
+        <a href="legal.html#location">위치정보 이용약관</a>
+      </nav>
+      <nav class="footer-col" aria-label="Partners">
+        <h4>PARTNERS</h4>
+        <a href="support.html#contact">NGO / 보호소</a>
+        <a href="support.html#contact">동물병원</a>
+        <a href="support.html#contact">브랜드 제휴</a>
+      </nav>
+    </div>
+    <div class="container footer-bottom">
+      <p>© 2026 LoBit. All rights reserved. · 만 14세 이상 이용 가능</p>
+      <p class="footer-social">Instagram&ensp;TikTok&ensp;YouTube</p>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/animejs@4/dist/bundles/anime.umd.min.js"></script>
+  <script src="app.js?v=6"></script>
+</body>
+</html>

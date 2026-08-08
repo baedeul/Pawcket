@@ -1,0 +1,410 @@
+// Presentation: 오늘 탭 — Figma 4:5 "Today Content" (PRD 7.2, Design §5.2)
+// Act-1: 서비스 경유 조회(레이어 준수), 낙관적 UI, 완료자 이름, 추모 분리 섹션, 오프라인 배지
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { routineService } from '../services/routine-service-instance';
+import type { Routine } from '../services/routine-service';
+import { RoutineCard } from '../components/RoutineCard';
+import { Center } from '@/components/Center';
+import { petService, type Pet } from '@/features/pets/services/pet-service';
+import { careService } from '@/features/pets/services/care-service';
+import { settingsService } from '@/features/settings/services/settings-service';
+import { pushService } from '@/services/push';
+import { slotFor } from '@/domain/routine-slots';
+import { colors, fonts, radius } from '@/theme';
+
+const TZ = 'Asia/Seoul';
+
+/** 슬롯 키 안전 계산 — slots 결측 per_time 루틴이 있어도 렌더가 throw하지 않는다 (Act-2) */
+function safeSlot(r: Routine): { key: string; timeLabel: string | null } {
+  try {
+    const slot = slotFor(r.slot_scheme, r.slots, new Date(), TZ);
+    return {
+      key: `${r.id}:${slot.slotDate}:${slot.slotKey}`, // slotDate 포함 — 자정 경계에 낙관적 키 무효화
+      timeLabel:
+        r.slot_scheme === 'daily' ? null : slot.slotKey.replace('per_time:', '') + ' 예정',
+    };
+  } catch {
+    return { key: `${r.id}:invalid`, timeLabel: '설정 오류' };
+  }
+}
+
+let pushPromptShown = false;
+
+const greeting = (): string => {
+  const h = new Date().getHours();
+  if (h < 5) return '늦은 밤이에요';
+  if (h < 12) return '좋은 아침이에요';
+  if (h < 18) return '좋은 오후예요';
+  return '좋은 저녁이에요';
+};
+
+export function TodayScreen() {
+  const queryClient = useQueryClient();
+  const [petIndex, setPetIndex] = useState(0);
+  const [optimistic, setOptimistic] = useState<Set<string>>(new Set());
+
+  // 알림 권한: 필요성 설명 후 요청 (PRD 8.4). 노출 여부는 user_settings에 영구 저장 —
+  // 거절한 사용자에게 재노출하지 않는다 (Act-3, 설계 §5.1 프롬프트 1회 원칙)
+  useEffect(() => {
+    if (pushPromptShown) return;
+    pushPromptShown = true;
+    (async () => {
+      const status = await pushService.permissionStatus();
+      if (status === 'granted') {
+        void pushService.requestAndRegister(); // 토큰 갱신
+        return;
+      }
+      if (status !== 'undetermined') return;
+      if (await settingsService.pushPromptSeen()) return;
+      Alert.alert(
+        '루틴 알림을 켤까요?',
+        '식사·산책 시간을 잊지 않게 알려드려요. 가족이 완료하면 중복 알림은 가지 않아요.',
+        [
+          {
+            text: '나중에',
+            style: 'cancel',
+            onPress: () => void settingsService.markPushPromptSeen(),
+          },
+          {
+            text: '알림 켜기',
+            onPress: () => {
+              void settingsService.markPushPromptSeen();
+              void pushService.requestAndRegister();
+            },
+          },
+        ],
+      );
+    })();
+  }, []);
+
+  const petsQuery = useQuery({
+    queryKey: ['pets'],
+    queryFn: async () => {
+      const result = await petService.listMyPets();
+      if (!result.ok) throw new Error(result.error.message);
+      return result.value;
+    },
+  });
+  const activePets = useMemo(
+    () => (petsQuery.data ?? []).filter((p) => p.status === 'active'),
+    [petsQuery.data],
+  );
+  const memorialPets = useMemo(
+    () => (petsQuery.data ?? []).filter((p) => p.status === 'memorial'),
+    [petsQuery.data],
+  );
+  const pet: Pet | undefined = activePets[petIndex % Math.max(activePets.length, 1)];
+
+  const routinesQuery = useQuery({
+    queryKey: ['routines', pet?.id],
+    enabled: pet != null,
+    queryFn: async () => {
+      const result = await routineService.listRoutines(pet!.id);
+      if (!result.ok) throw new Error(result.error.message);
+      return result.value;
+    },
+  });
+
+  const logsQuery = useQuery({
+    queryKey: ['routine-logs', pet?.id],
+    enabled: pet != null,
+    queryFn: async () => {
+      const result = await routineService.listTodayLogs(pet!.id);
+      if (!result.ok) throw new Error(result.error.message);
+      return result.value;
+    },
+  });
+
+  const guardiansQuery = useQuery({
+    queryKey: ['guardian-profiles', pet?.id],
+    enabled: pet != null,
+    queryFn: async () => {
+      const result = await petService.listGuardianProfiles(pet!.id);
+      return result.ok ? result.value : [];
+    },
+  });
+
+  const pendingQuery = useQuery({
+    queryKey: ['queue-pending'],
+    queryFn: () => routineService.pendingCount(),
+    refetchInterval: 15_000,
+  });
+
+  const upcomingQuery = useQuery({
+    queryKey: ['care-upcoming', activePets.map((p) => p.id).join(',')],
+    enabled: activePets.length > 0,
+    queryFn: async () => {
+      const result = await careService.listUpcoming(activePets.map((p) => p.id));
+      return result.ok ? result.value : [];
+    },
+  });
+
+  const logByKey = useMemo(() => {
+    const today = slotFor('daily', null, new Date(), TZ).slotDate;
+    const map = new Map<string, { logId: string; completedBy: string | null }>();
+    for (const l of logsQuery.data ?? []) {
+      map.set(`${l.routine_id}:${today}:${l.slot_key}`, {
+        logId: l.id,
+        completedBy: l.completed_by,
+      });
+    }
+    return map;
+  }, [logsQuery.data]);
+
+  const isDoneKey = (key: string): boolean => logByKey.has(key) || optimistic.has(key);
+
+  const nameOf = (userId: string): string =>
+    guardiansQuery.data?.find((g) => g.user_id === userId)?.display_name ?? '다른 가족';
+
+  if (petsQuery.isLoading) return <Center text="불러오는 중…" />;
+  if (!pet) return <Center text="반려동물을 먼저 등록해 주세요 (프로필 탭)" />;
+
+  const routines = routinesQuery.data ?? [];
+  const total = routines.length;
+  const done = routines.filter((r) => isDoneKey(safeSlot(r).key)).length;
+  const progress = total > 0 ? done / total : 0;
+
+  const onComplete = async (item: Routine) => {
+    const key = safeSlot(item).key;
+    setOptimistic((prev) => new Set(prev).add(key)); // 낙관적 즉시 표시 (Design §5.2)
+    const result = await routineService.complete({
+      petId: pet.id,
+      routineId: item.id,
+      type: item.type,
+      slotScheme: item.slot_scheme,
+      slots: item.slots,
+    });
+    if (!result.ok) {
+      setOptimistic((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+      Alert.alert('오류', result.error.message);
+    } else if (!result.value.isNew && result.value.completedBy !== 'me') {
+      Alert.alert('이미 완료됐어요', `${nameOf(result.value.completedBy)}님이 먼저 완료했어요.`);
+    }
+    queryClient.invalidateQueries({ queryKey: ['routine-logs', pet.id] });
+    queryClient.invalidateQueries({ queryKey: ['queue-pending'] });
+  };
+
+  // 완료 취소 — 본인 기록·24h 창은 서버가 강제, UI는 확인만 (Act-4 결정: 게이트 1 포함)
+  const onUndo = (item: Routine, key: string) => {
+    const log = logByKey.get(key);
+    if (!log) {
+      Alert.alert('잠시 후 취소할 수 있어요', '기록이 서버와 동기화된 뒤 취소할 수 있어요.');
+      return;
+    }
+    Alert.alert(`${item.label ?? item.type} 완료를 취소할까요?`, '적립된 포인트도 회수돼요.', [
+      { text: '닫기', style: 'cancel' },
+      {
+        text: '취소하기',
+        style: 'destructive',
+        onPress: async () => {
+          const result = await routineService.undo(log.logId);
+          if (!result.ok) Alert.alert('취소 실패', result.error.message);
+          setOptimistic((prev) => {
+            const next = new Set(prev);
+            next.delete(key);
+            return next;
+          });
+          queryClient.invalidateQueries({ queryKey: ['routine-logs', pet.id] });
+        },
+      },
+    ]);
+  };
+
+  return (
+    <View style={styles.container}>
+      <FlatList
+        data={routines}
+        keyExtractor={(r) => r.id}
+        contentContainerStyle={styles.content}
+        ListHeaderComponent={
+          <>
+            {(pendingQuery.data ?? 0) > 0 && (
+              <View style={styles.offlineBadge}>
+                <Text style={styles.offlineText}>
+                  오프라인 기록 {pendingQuery.data}건 — 연결되면 자동 전송돼요
+                </Text>
+              </View>
+            )}
+            <View style={styles.greetingRow}>
+              <View>
+                <Text style={styles.greetingTitle}>{greeting()}</Text>
+                <Text style={styles.greetingSub}>{pet.name}와 오늘도 건강한 하루를 시작해요</Text>
+              </View>
+            </View>
+
+            <Pressable
+              style={styles.petSummary}
+              onPress={() =>
+                activePets.length > 1 && setPetIndex((i) => (i + 1) % activePets.length)
+              }
+            >
+              <View style={styles.avatar}>
+                <Text style={styles.avatarFace}>•ᴥ•</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.petName}>{pet.name}</Text>
+                <Text style={styles.petMeta}>
+                  {pet.species === 'dog' ? '강아지' : '고양이'}
+                  {activePets.length > 1 ? ' · 탭해서 전환' : ''}
+                </Text>
+              </View>
+              <View style={styles.progressBox}>
+                <Text style={styles.progressText}>
+                  {done} / {total} 완료
+                </Text>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
+                </View>
+              </View>
+            </Pressable>
+
+            <View style={styles.sectionRow}>
+              <Text style={styles.sectionTitle}>오늘의 돌봄</Text>
+            </View>
+          </>
+        }
+        renderItem={({ item }) => {
+          const slot = safeSlot(item);
+          const isDone = isDoneKey(slot.key);
+          return (
+            <RoutineCard
+              routine={item}
+              isDone={isDone}
+              timeLabel={slot.timeLabel}
+              onPress={() => (isDone ? onUndo(item, slot.key) : onComplete(item))}
+            />
+          );
+        }}
+        ListEmptyComponent={<Center text="루틴이 없어요. 반려동물을 새로 등록하면 기본 루틴이 생겨요." />}
+        ListFooterComponent={
+          <>
+            {(upcomingQuery.data?.length ?? 0) > 0 && (
+              <View style={styles.upcomingSection}>
+                <Text style={styles.sectionTitle}>다가오는 일정</Text>
+                {upcomingQuery.data!.map((s) => (
+                  <View key={s.id} style={styles.upcomingRow}>
+                    <View style={styles.upcomingDate}>
+                      <Text style={styles.upcomingDateText}>
+                        {s.due_at.slice(5, 10).replace('-', '.')}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.upcomingTitle}>{s.title}</Text>
+                      <Text style={styles.upcomingSub}>{dDayLabel(s.due_at)}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+            {memorialPets.length > 0 && (
+              <View style={styles.memorialSection}>
+                <Text style={styles.memorialTitle}>추모</Text>
+                {memorialPets.map((p) => (
+                  <Text key={p.id} style={styles.memorialName}>
+                    🕊 {p.name} — 기록은 프로필에서 볼 수 있어요
+                  </Text>
+                ))}
+              </View>
+            )}
+          </>
+        }
+      />
+    </View>
+  );
+}
+
+function dDayLabel(dueAt: string): string {
+  const days = Math.ceil((new Date(dueAt).getTime() - Date.now()) / (24 * 3600 * 1000));
+  if (days <= 0) return '오늘';
+  return `${days}일 후`;
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: 20, paddingBottom: 48 },
+  offlineBadge: {
+    backgroundColor: colors.streakBg,
+    borderRadius: radius.pill,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+  },
+  offlineText: { color: colors.streakText, fontSize: 12, fontFamily: fonts.medium },
+  greetingRow: { marginBottom: 16 },
+  greetingTitle: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary },
+  greetingSub: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 4 },
+  petSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.cardLg,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    padding: 14,
+    gap: 12,
+  },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: colors.primaryDeep,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarFace: { color: colors.creamOverlay, fontSize: 16 },
+  petName: { fontSize: 17, fontFamily: fonts.bold, color: colors.textPrimary },
+  petMeta: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
+  progressBox: { alignItems: 'flex-end', gap: 6 },
+  progressText: { fontSize: 12, fontFamily: fonts.medium, color: colors.textSecondary },
+  progressTrack: {
+    width: 86,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.progressTrack,
+    overflow: 'hidden',
+  },
+  progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 3 },
+  sectionRow: { marginTop: 20, marginBottom: 10 },
+  sectionTitle: { fontSize: 16, fontFamily: fonts.bold, color: colors.textPrimary },
+  upcomingSection: { marginTop: 20 },
+  upcomingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    padding: 12,
+    marginBottom: 8,
+    gap: 12,
+  },
+  upcomingDate: {
+    backgroundColor: colors.surfaceGreen,
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  upcomingDateText: { fontSize: 12, fontFamily: fonts.bold, color: colors.primaryDeep },
+  upcomingTitle: { fontSize: 14, fontFamily: fonts.medium, color: colors.textPrimary },
+  upcomingSub: { fontSize: 11, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
+  memorialSection: {
+    marginTop: 24,
+    padding: 14,
+    backgroundColor: colors.surfaceGreen,
+    borderRadius: radius.card,
+  },
+  memorialTitle: { fontSize: 13, fontFamily: fonts.bold, color: colors.textPrimary },
+  memorialName: {
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    color: colors.textSecondary,
+    marginTop: 6,
+  },
+});

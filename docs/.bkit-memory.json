@@ -1,0 +1,45 @@
+{
+  "sessionCount": 44,
+  "lastSession": {
+    "startedAt": "2026-08-08T11:56:27.553Z",
+    "platform": "claude",
+    "level": "Dynamic"
+  },
+  "pdca": {
+    "feature": "lobit-landing",
+    "phase": "completed",
+    "planDoc": "docs/01-plan/features/lobit-landing.plan.md",
+    "designDoc": "docs/02-design/features/lobit-landing.design.md",
+    "baseline": "Figma RMwjucJ1ldvC6rRKnr4iW6 node 99:3 (신규 랜딩 디자인) + docs/lobit-PRD-v1.1.md",
+    "updatedAt": "2026-08-08T12:45:00.000Z",
+    "matchRate": 96.1,
+    "matchRateAdjusted": 71.6,
+    "iterationCount": 2,
+    "analysisDoc": "docs/03-analysis/lobit-landing.analysis.md",
+    "gapSummary": {
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "remainingPreLaunch": 2
+    },
+    "matchRateHistory": [
+      60.3,
+      95.0,
+      96.1
+    ],
+    "reportDoc": "docs/04-report/features/lobit-landing.report.md"
+  },
+  "pdcaHistory": [
+    {
+      "feature": "lobit",
+      "phase": "check",
+      "matchRate": 90,
+      "iterationCount": 6,
+      "analysisDoc": "docs/03-analysis/lobit.analysis.md",
+      "planDoc": "docs/01-plan/features/lobit.plan.md",
+      "designDoc": "docs/02-design/features/lobit.design.md",
+      "baseline": "docs/lobit-PRD-v1.1.md",
+      "updatedAt": "2026-08-08T06:05:35.506Z"
+    }
+  ]
+}

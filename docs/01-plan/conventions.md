@@ -1,0 +1,47 @@
+# lobit Coding Conventions
+
+> Design 문서 §10에서 분리. 모든 PR은 이 규칙을 따른다.
+
+## 네이밍
+
+| 대상 | 규칙 | 예시 |
+|---|---|---|
+| React 컴포넌트 파일 | PascalCase.tsx | `RoutineCard.tsx` |
+| 유틸/서비스/훅 파일 | kebab-case.ts | `routine-service.ts`, `use-routines.ts` |
+| 폴더 | kebab-case | `features/pet-profile/` |
+| 함수 | camelCase | `slotKeyFor()` |
+| 상수 | UPPER_SNAKE_CASE | `MEMORIAL_UNDO_WINDOW_DAYS` |
+| 타입/인터페이스 | PascalCase | `PetStatus`, `AppError` |
+| DB 테이블·컬럼 | snake_case | `routine_logs.slot_date` |
+| 계측 이벤트 | snake_case `대상_행동` | `routine_completed` |
+
+## 레이어 규칙 (Dynamic — ESLint boundary로 강제 예정)
+
+```
+Presentation(features/*/screens,components) → Application(features/*/services, services/) → Domain(domain/) ← Infrastructure(lib/)
+```
+
+- `src/domain/`은 **어떤 외부 패키지도 import하지 않는다** (supabase-js 금지, react 금지).
+- 컴포넌트에서 `lib/supabase` 직접 import 금지 — 반드시 서비스 경유.
+- 서비스는 throw하지 않고 `Result<T, AppError>`를 반환한다. throw는 `lib/` 내부에서만 허용.
+
+## Import 순서
+
+1. 외부 라이브러리 → 2. 절대 경로(`@/`) → 3. 상대 경로 → 4. `import type` → 5. 스타일
+
+## 환경 변수
+
+| 접두사 | 범위 |
+|---|---|
+| `EXPO_PUBLIC_*` | 클라이언트 노출 허용값만 (URL, anon key, PostHog key) |
+| 무접두사 | 서버 전용 (service role, Sentry auth 등) — 클라이언트 번들 유입 시 CI 실패 처리 예정 |
+
+## DB 마이그레이션
+
+- `supabase/migrations/` 번호순, 롤백 불가 전제로 forward-only 작성.
+- 모든 신규 테이블은 같은 마이그레이션 안에서 RLS enable + 정책까지 작성한다 (RLS 없는 테이블 금지).
+- 상태 변경(수명주기·신고 처리)은 트리거/RPC로만 — 자유 UPDATE를 정책으로 차단.
+
+## 계측
+
+- 기능 코드와 이벤트 발행은 같은 PR에서 작성한다. 이벤트 목록: Design §10 태소노미.
