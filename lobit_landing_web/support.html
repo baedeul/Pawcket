@@ -180,7 +180,10 @@
       <!-- ── 문의하기 ── -->
       <section class="tab-panel" id="panel-contact" role="tabpanel" hidden>
         <div class="contact-grid">
-          <form class="contact-form" id="contactForm">
+          <!-- 전송 대상은 아래 action의 Formspree 폼 ID 한 곳에서만 관리한다.
+               자리표시자 상태면 app.js가 메일 앱 방식으로 대체 동작한다. -->
+          <form class="contact-form" id="contactForm"
+                action="https://formspree.io/f/mppaqkov" method="POST">
             <label>이름
               <input type="text" name="name" placeholder="이름을 입력해 주세요" required />
             </label>
@@ -198,9 +201,17 @@
               </select>
             </label>
             <label>내용
-              <textarea name="body" placeholder="문의 내용을 자세히 적어주실수록 빠르게 도와드릴 수 있어요." required></textarea>
+              <textarea name="message" placeholder="문의 내용을 자세히 적어주실수록 빠르게 도와드릴 수 있어요." required></textarea>
             </label>
-            <button class="btn btn-dark" type="submit">이메일로 보내기</button>
+            <input type="hidden" name="_subject" value="[LoBit 문의] 고객지원 페이지" />
+            <p class="form-hp" aria-hidden="true">
+              <label>이 칸은 비워 두세요
+                <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" />
+              </label>
+            </p>
+            <button class="btn btn-dark" type="submit">문의 보내기</button>
+            <p class="form-status" id="contactStatus" role="status" aria-live="polite"></p>
+            <p class="form-note">보내주신 이름·이메일·문의 내용은 답변 목적으로만 사용하고, 처리가 끝나면 지체 없이 파기합니다. 자세한 내용은 <a href="privacy.html">개인정보처리방침</a>을 확인해 주세요.</p>
           </form>
           <aside class="contact-aside">
             <div>
@@ -212,8 +223,8 @@
               <p>학대·위치 노출 등 긴급 사안은 이메일보다 앱 내 신고가 가장 빠릅니다. 접수 즉시 임시 조치 후 검토됩니다.</p>
             </div>
             <div>
-              <b>보내기 버튼이 동작하지 않나요?</b>
-              <p>버튼은 기본 메일 앱을 엽니다. 메일 앱이 없다면 <a href="mailto:support@lobitapp.com">support@lobitapp.com</a>으로 직접 보내주세요.</p>
+              <b>전송이 되지 않나요?</b>
+              <p>네트워크 문제로 전송에 실패하면 폼 아래에 안내가 표시됩니다. 그럴 때는 <a href="mailto:support@lobitapp.com">support@lobitapp.com</a>으로 직접 보내주셔도 동일하게 접수됩니다.</p>
             </div>
           </aside>
         </div>

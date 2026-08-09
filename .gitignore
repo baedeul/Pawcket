@@ -17,3 +17,7 @@ lobit_landing_web/legal-dist/
 
 # 디자인 훅 캐시 (로컬 전용)
 .impeccable/hook.cache.json
+
+# Apple 서명 키 임시 파일 (supabase secrets set 입력용 — 등록 후 삭제)
+apple.env
+*.p8

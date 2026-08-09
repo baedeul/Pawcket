@@ -403,16 +403,94 @@
     });
   }
 
-  /* ═══════════════ 문의 폼 → 메일 앱 연결 ═══════════════ */
+  /* ═══════════════ 문의 폼 (Formspree) ═══════════════ */
+  // 전송 대상은 support.html의 <form action="…"> 한 곳에서만 관리한다.
+  // action이 아직 자리표시자면 Formspree 미개통으로 보고 메일 앱 방식으로 되돌린다.
+  var FORM_PLACEHOLDER = 'FORMSPREE_FORM_ID';
+  var SUPPORT_EMAIL = 'support@lobitapp.com';
+
+  function contactSubject(d) {
+    return '[LoBit 문의] ' + d.get('type') + ' — ' + d.get('name');
+  }
+
+  function contactMailto(d) {
+    var body = '이름: ' + d.get('name')
+      + '\n이메일: ' + d.get('email')
+      + '\n유형: ' + d.get('type')
+      + '\n\n' + d.get('message');
+    return 'mailto:' + SUPPORT_EMAIL
+      + '?subject=' + encodeURIComponent(contactSubject(d))
+      + '&body=' + encodeURIComponent(body);
+  }
+
+  function firstError(json) {
+    if (json && json.errors && json.errors.length && json.errors[0].message) {
+      return json.errors[0].message;
+    }
+    return '전송에 실패했습니다.';
+  }
+
   function initContact() {
     var form = $('#contactForm');
     if (!form) return;
+
+    var status = $('#contactStatus');
+    var btn = form.querySelector('button[type="submit"]');
+    var endpoint = form.getAttribute('action') || '';
+    var configured = endpoint && endpoint.indexOf(FORM_PLACEHOLDER) === -1;
+
+    function setStatus(msg, kind) {
+      if (!status) return;
+      status.textContent = msg;
+      status.className = 'form-status' + (kind ? ' is-' + kind : '');
+    }
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var d = new FormData(form);
-      var subject = '[LoBit 문의] ' + d.get('type') + ' — ' + d.get('name');
-      var body = '이름: ' + d.get('name') + '\n이메일: ' + d.get('email') + '\n유형: ' + d.get('type') + '\n\n' + d.get('body');
-      location.href = 'mailto:support@lobit.app?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+
+      if (!configured) { location.href = contactMailto(d); return; }
+      if (d.get('_gotcha')) return; // 봇이 채운 허니팟 — 조용히 무시
+
+      d.set('_subject', contactSubject(d));
+
+      var label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '보내는 중…';
+      setStatus('문의를 전송하고 있습니다…');
+
+      fetch(endpoint, {
+        method: 'POST',
+        body: d,
+        headers: { Accept: 'application/json' }
+      })
+        .then(function (res) {
+          return res.json()
+            .catch(function () { return {}; })
+            .then(function (json) {
+              if (!res.ok) {
+                var err = new Error(firstError(json));
+                err.fromServer = true; // 서버가 알려준 사유는 그대로 보여준다
+                throw err;
+              }
+              return json;
+            });
+        })
+        .then(function () {
+          form.reset();
+          setStatus('문의가 접수되었습니다. 영업일 기준 1~2일 안에 답변 메일을 보내드릴게요.', 'ok');
+        })
+        .catch(function (err) {
+          // 네트워크 단계 실패는 브라우저 원문 대신 안내 문구로 대체한다
+          var reason = (err && err.fromServer && err.message)
+            ? err.message
+            : '네트워크 문제로 전송하지 못했습니다.';
+          setStatus(reason + ' ' + SUPPORT_EMAIL + '으로 직접 보내주시면 동일하게 접수됩니다.', 'error');
+        })
+        .then(function () {
+          btn.disabled = false;
+          btn.textContent = label;
+        });
     });
   }
 

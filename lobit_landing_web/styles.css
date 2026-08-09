@@ -1129,6 +1129,15 @@ img { display: block; max-width: 100%; }
 .contact-form input:focus, .contact-form select:focus, .contact-form textarea:focus { border-color: var(--accent); }
 .contact-form textarea { min-height: 150px; resize: vertical; }
 .contact-form .btn { justify-self: start; border: none; cursor: pointer; }
+.contact-form .btn[disabled] { opacity: 0.55; cursor: progress; }
+/* 봇 유인용 허니팟 — 사람에게는 보이지 않는다 */
+.form-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.form-status { font-size: 0.82rem; line-height: 1.7; color: var(--ink-2); word-break: keep-all; }
+.form-status:empty { display: none; }
+.form-status.is-ok { color: var(--ink); font-weight: 700; }
+.form-status.is-error { color: var(--accent); font-weight: 700; }
+.form-note { font-size: 0.75rem; line-height: 1.7; color: var(--ink-2); word-break: keep-all; }
+.form-note a { color: var(--ink-2); text-decoration: underline; }
 .contact-aside { display: grid; gap: 16px; }
 .contact-aside > div {
   background: var(--white);

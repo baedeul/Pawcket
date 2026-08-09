@@ -1,7 +1,7 @@
 {
-  "sessionCount": 52,
+  "sessionCount": 63,
   "lastSession": {
-    "startedAt": "2026-08-08T18:49:22.227Z",
+    "startedAt": "2026-08-09T09:00:26.141Z",
     "platform": "claude",
     "level": "Dynamic"
   },
@@ -10,21 +10,23 @@
     {
       "feature": "lobit",
       "phase": "check",
-      "matchRate": 82.2,
+      "matchRate": 85.1,
       "iterationCount": 6,
       "analysisDoc": "docs/03-analysis/lobit.analysis.md",
       "planDoc": "docs/01-plan/features/lobit.plan.md",
       "designDoc": "docs/02-design/features/lobit.design.md",
       "baseline": "docs/lobit-PRD-v1.1.md",
-      "updatedAt": "2026-08-09T00:00:00.000Z",
+      "updatedAt": "2026-08-09T04:30:00.000Z",
       "matchRateHistory": [
         61,
         90,
-        82.2
+        82.2,
+        85.1
       ],
-      "note": "90%는 과대 산정 — 2026-08-09 재산정 82.2%. 출시 차단 갭 8건",
+      "note": "v0.3 재산정 85.1% — ❌ 0건. 차단 갭 6건(외부 의존 3, 즉시 가능 3). 게이트1 DoD 미충족",
       "gapSummary": {
-        "blocking": 8,
+        "blocking": 6,
+        "blockingActionable": 3,
         "qa": 12,
         "backlog": 8
       },
