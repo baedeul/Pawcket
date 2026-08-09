@@ -60,7 +60,12 @@ export default function App() {
     authService.hasProfile().then(setHasProfile);
   }, [session]);
 
-  const onboarding = !session || hasProfile === false;
+  // hasProfile은 조회 전 null이다. `hasProfile === false`로만 판단하면 그 사이
+  // MainTabs가 잠깐 렌더되고, TodayScreen이 마운트되며 알림 권한 Alert을 띄운다.
+  // 화면은 곧 온보딩으로 돌아가지만 Alert은 남아 프로필 입력을 통째로 막는다
+  // (E2E 실행 중 발견 — 프로필 화면의 모든 터치가 먹지 않았다).
+  // 미확정일 때는 온보딩 쪽에 머문다.
+  const onboarding = !session || hasProfile !== true;
 
   if (!fontsLoaded) return null; // 폰트 로드 전 스플래시 유지 (수 ms 수준)
 
