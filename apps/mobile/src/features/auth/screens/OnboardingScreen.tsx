@@ -66,7 +66,9 @@ function LoginStep() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>lobit</Text>
+      <Text style={styles.title} testID="onboarding-title">
+        lobit
+      </Text>
       <Text style={styles.subtitle}>매일의 돌봄이 추억이 되고, 그 추억이 다른 동물을 돕는 앱</Text>
 
       {appleAvailable && (
@@ -148,7 +150,9 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.stepBadge}>1 / 3</Text>
-      <Text style={styles.title}>프로필 만들기</Text>
+      <Text style={styles.title} testID="onboarding-profile-title">
+        프로필 만들기
+      </Text>
 
       <Text style={styles.label}>생년월일 (YYYY-MM-DD) — 만 14세 이상만 가입할 수 있어요</Text>
       <TextInput
@@ -262,7 +266,9 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.stepBadge}>2 / 3</Text>
-      <Text style={styles.title}>우리 아이를 소개해 주세요</Text>
+      <Text style={styles.title} testID="onboarding-pet-title">
+        우리 아이를 소개해 주세요
+      </Text>
       <Text style={styles.subtitle}>등록하면 종에 맞는 기본 돌봄 루틴이 준비돼요.</Text>
 
       <Text style={styles.label}>이름</Text>

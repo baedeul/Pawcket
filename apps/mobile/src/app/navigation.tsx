@@ -48,7 +48,7 @@ export function MainTabs() {
       initialRouteName="오늘"
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarTestID: TAB_TEST_IDS[route.name],
+        tabBarButtonTestID: TAB_TEST_IDS[route.name],
         tabBarStyle: {
           backgroundColor: colors.tabBar,
           borderTopColor: colors.tabBorder,
