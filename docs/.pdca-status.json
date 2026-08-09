@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-09T04:46:57.733Z",
+  "lastUpdated": "2026-08-09T14:01:28.238Z",
   "activeFeatures": [
     "lobit",
     "mobile",
@@ -16,7 +16,9 @@
     "lobit_landing_web",
     "lobit-landing",
     "_shared",
-    "apple-token-exchange"
+    "apple-token-exchange",
+    ".maestro",
+    "scripts"
   ],
   "primaryFeature": "lobit",
   "features": {
@@ -49,9 +51,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:06.169Z",
-        "lastUpdated": "2026-08-09T03:15:31.070Z"
+        "lastUpdated": "2026-08-09T14:01:28.238Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/domain/__tests__/result.test.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/lib/__tests__/uuid.test.ts"
     },
     "routines": {
       "phase": "do",
@@ -62,9 +64,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:58.461Z",
-        "lastUpdated": "2026-08-08T18:56:24.085Z"
+        "lastUpdated": "2026-08-09T14:01:19.260Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/routines/screens/TodayScreen.tsx"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/routines/services/routine-service.ts"
     },
     "media-ingest": {
       "phase": "do",
@@ -221,6 +223,32 @@
         "lastUpdated": "2026-08-09T03:13:52.011Z"
       },
       "lastFile": "/Volumes/DevSSD/dev/lobit/supabase/functions/apple-token-exchange/index.ts"
+    },
+    ".maestro": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-08-09T10:34:59.362Z",
+        "lastUpdated": "2026-08-09T12:50:31.673Z"
+      },
+      "lastFile": "/Volumes/DevSSD/dev/lobit/.maestro/reset-app-session.sh"
+    },
+    "scripts": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-08-09T10:35:41.461Z",
+        "lastUpdated": "2026-08-09T10:35:41.461Z"
+      },
+      "lastFile": "/Volumes/DevSSD/dev/lobit/.maestro/scripts/get-otp.js"
     }
   },
   "pipeline": {
@@ -231,7 +259,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-09T04:46:57.733Z"
+    "lastActivity": "2026-08-09T14:01:28.238Z"
   },
   "history": [
     {
@@ -1557,6 +1585,60 @@
     {
       "timestamp": "2026-08-09T04:46:57.733Z",
       "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T10:34:59.362Z",
+      "feature": ".maestro",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T10:35:41.461Z",
+      "feature": "scripts",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T11:01:27.275Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T11:02:25.657Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T12:50:31.673Z",
+      "feature": ".maestro",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T14:01:07.786Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T14:01:12.569Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T14:01:19.260Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T14:01:28.238Z",
+      "feature": "mobile",
       "phase": "do",
       "action": "updated"
     }
