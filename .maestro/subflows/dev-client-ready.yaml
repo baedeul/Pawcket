@@ -1,0 +1,34 @@
+# expo-dev-client 빌드 대응 preamble.
+#
+# 실행으로 확인된 사실: dev-client는 콜드 스타트 시 앱 화면이 아니라
+#   (a) 개발 서버 목록 런처, 또는 (b) 개발자 메뉴 오버레이를 먼저 띄운다.
+# 두 경우 모두 `launchApp` 직후 앱 selector가 보이지 않아 흐름이 실패한다.
+#
+# preview·production 빌드는 번들이 내장돼 런처가 없으므로 아래 조건이 전부 거짓이 되고
+# 이 subflow는 아무 것도 하지 않는다. 즉 빌드 종류와 무관하게 안전하다.
+#
+# 회귀 실행은 preview 빌드를 권장한다. dev-client는 번들 다운로드에만 10초 이상 걸려
+# 첫 assertVisible이 타임아웃되기 쉽다.
+appId: ${MAESTRO_APP_ID}
+---
+# (b) 개발자 메뉴가 떠 있으면 닫는다
+- runFlow:
+    when:
+      visible: 'Close'
+    commands:
+      - tapOn: 'Close'
+
+# (a) 개발 서버 목록이면 Metro에 연결한다
+- runFlow:
+    when:
+      visible: 'DEVELOPMENT SERVERS'
+    commands:
+      - tapOn: 'http://localhost:8081'
+      - extendedWaitUntil:
+          notVisible: 'DEVELOPMENT SERVERS'
+          timeout: 60000
+      - runFlow:
+          when:
+            visible: 'Close'
+          commands:
+            - tapOn: 'Close'

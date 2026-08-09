@@ -3,8 +3,9 @@
 # 시작 상태: 앱 미로그인. E2E_EMAIL 계정이 auth.users·profiles에 없어야 한다 (README의 초기화 절차).
 # 종료 상태: 로그인 + profiles 생성 + pet 1마리 + 기본 루틴 5종 시드 + 오늘 탭 진입.
 #
-# 반복 실행: 초기화 스크립트를 먼저 돌려야 한다. 계정이 남아 있으면 온보딩 대신 오늘 탭으로 바로 진입해
-#            이 흐름은 실패한다 (그 경우 실패가 정상 — 초기화 누락을 알리는 신호다).
+# 반복 실행: 초기화 스크립트를 먼저 돌려야 한다. 계정이 남아 있으면 세션 복원으로 오늘 탭에 진입하는데,
+#            아래 preamble이 로그아웃시켜 온보딩으로 되돌린다. 다만 profiles 행이 남아 있으면
+#            로그인 직후 오늘 탭으로 건너뛰므로 reset-test-data.sql이 여전히 필요하다.
 appId: ${MAESTRO_APP_ID}
 env:
   E2E_EMAIL: ${E2E_EMAIL}
@@ -12,8 +13,20 @@ env:
   E2E_HANDLE: ${E2E_HANDLE}
   E2E_PET_NAME: ${E2E_PET_NAME}
 ---
-- launchApp:
-    clearState: true
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+
+# clearState는 쓰지 않는다 — dev-client의 저장된 개발 서버 주소까지 지워
+# 앱 대신 런처가 뜨는 것을 실행으로 확인했다. 대신 로그인 상태면 UI로 로그아웃한다.
+- runFlow:
+    when:
+      visible:
+        id: 'tab-profile'
+    commands:
+      - tapOn:
+          id: 'tab-profile'
+      - tapOn:
+          id: 'profile-signout'
 
 # ── 로그인 (Supabase Auth 테스트 OTP 사용 — README 사전 조건 참조)
 - assertVisible:

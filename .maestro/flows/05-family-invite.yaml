@@ -9,6 +9,7 @@
 appId: ${MAESTRO_APP_ID}
 ---
 - launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
 - tapOn:
     id: 'tab-profile'
 - assertVisible:

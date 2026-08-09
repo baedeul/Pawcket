@@ -4,8 +4,8 @@
 pgTAP은 DB 계약을, vitest는 순수 로직을 덮는다. 여기서는 **탭 → 서버 → 화면 재반영**처럼
 그 둘이 구조적으로 덮을 수 없는 경로만 검증한다.
 
-> **현재 상태: 작성 완료 · 실기기 미검증.**
-> dev-client 빌드가 없어 아직 한 번도 실행하지 못했다. 아래 "미검증 항목"을 반드시 읽을 것.
+> **현재 상태: 부분 검증.** 선택자와 조작 메커니즘은 시뮬레이터에서 실제로 실행해 확인했다.
+> 흐름 5개의 전 구간은 테스트 계정이 없어 아직 완주하지 못했다. 아래 "검증 현황"을 볼 것.
 
 ## 흐름 목록
 
@@ -21,15 +21,32 @@ pgTAP은 DB 계약을, vitest는 순수 로직을 덮는다. 여기서는 **탭 
 
 ## 사전 준비
 
-### 1. Maestro 설치
+### 1. Maestro 설치 + JDK 17 이상
 
 ```bash
 curl -Ls "https://get.maestro.mobile.dev" | bash
 ```
 
-### 2. dev-client 빌드 설치
+Maestro 2.x는 **Java 17 이상**을 요구한다. 시스템 기본이 그보다 낮으면
+`JAVA_HOME`을 지정해 실행한다.
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+export PATH="$JAVA_HOME/bin:$HOME/.maestro/bin:$PATH"
+```
+
+> Homebrew formula(`mobile-dev-inc/tap/maestro`) 경로는 Command Line Tools 갱신을 요구해
+> `sudo`가 필요하다. 위 공식 스크립트는 `$HOME/.maestro`에만 설치하므로 그 제약이 없다.
+> 참고로 `brew install maestro`는 **동명의 무관한 cask**(runmaestro.ai)를 설치하니 쓰지 말 것.
+
+### 2. 빌드 설치 — preview 권장
 
 Maestro는 설치된 앱을 조작한다. Expo Go로는 안 되고 dev-client 또는 preview 빌드가 필요하다.
+
+**회귀 실행에는 preview 빌드를 권장한다.** dev-client는 콜드 스타트마다
+개발 서버 런처 또는 개발자 메뉴를 먼저 띄우고 번들 다운로드에 10초 이상 걸린다.
+`subflows/dev-client-ready.yaml`이 이 상황을 흡수하도록 만들어 뒀지만,
+번들이 내장된 preview 빌드가 훨씬 빠르고 안정적이다.
 
 ```bash
 cd apps/mobile && eas build --profile development-simulator --platform ios
@@ -124,17 +141,40 @@ React Native의 `Alert`는 OS 다이얼로그로 렌더되어 `testID`를 붙일
 
 이 문구를 바꾸면 해당 흐름을 함께 고쳐야 한다.
 
-## 미검증 항목
+## 검증 현황
 
-**실기기·시뮬레이터에서 한 번도 실행하지 않았다.** dev-client 빌드가 없어 확인하지 못한 것들:
+### 실행으로 확인한 것 (iPhone 15 Pro 시뮬레이터, iOS 17.0)
 
-- 선택자가 실제 뷰 계층에서 매칭되는지. 특히 RN `Button`의 `testID`가 iOS에서
-  내부 `Text`가 아닌 터치 대상에 붙는지는 실행으로만 확인된다.
+- **testID가 `resource-id`로 노출된다.** 계층 덤프에서 `onboarding-email-input`·
+  `onboarding-login-submit` 확인.
+- **RN `Button`의 testID가 내부 `Text`가 아니라 터치 대상에 붙는다.** 가장 불확실했던 항목이며
+  `tapOn: {id: ...}`으로 실제 탭이 성공했다.
+- **testID와 accessibilityLabel이 분리돼 나온다.** 이메일 입력란이
+  `resource-id: onboarding-email-input` + `accessibilityText: 이메일 주소`로 각각 잡힌다.
+- `assertVisible`(id) · `tapOn`(id) · `inputText` · `hideKeyboard` · `enabled:` 매처 ·
+  조건부 `runFlow`(`when: visible`) · subflow 참조가 모두 동작한다.
+- `subflows/dev-client-ready.yaml`이 콜드 스타트의 개발자 메뉴를 걷어내고
+  앱 화면까지 진입시킨다.
+
+### 실행으로 드러나 고친 것
+
+| 문제 | 원인 | 조치 |
+|---|---|---|
+| `launchApp` 후 앱 selector가 안 보임 | dev-client가 개발 서버 런처·개발자 메뉴를 먼저 띄움 | `subflows/dev-client-ready.yaml` preamble 추가 |
+| 흐름 01이 런처에서 멈춤 | `clearState: true`가 dev-client의 **저장된 개발 서버 주소까지 삭제** | `clearState` 제거, 로그인 상태면 UI로 로그아웃하는 조건부 블록으로 대체 |
+
+### 아직 확인하지 못한 것
+
+**흐름 5개 중 어느 것도 끝까지 완주하지 못했다.** Supabase Test OTP를 등록한 테스트 계정이 없어
+로그인 이후 구간에 진입할 수 없다. 구체적으로:
+
+- `checked:` / `selected:` 매처가 `RoutineCard`·종 선택 칩의 `accessibilityState`를 실제로 읽는지
+  (계층 덤프로는 속성 존재만 확인, 로그인 상태의 화면에서 미검증)
 - `FlatList` 가상화로 `routine-card-4`가 초기 화면 밖에 있을 가능성.
   실패하면 해당 `assertVisible` 앞에 `scrollUntilVisible`을 넣어야 한다.
 - 네이티브 Alert 버튼 라벨(특히 `OK`)의 실제 표기. iOS 로케일에 따라 `확인`일 수 있다.
-- `hideKeyboard` 이후 다음 요소가 가려지지 않는지.
-- 흐름 간 세션 유지가 Maestro의 앱 재시작을 넘어 실제로 이어지는지.
+- 흐름 간 세션 유지
+- 흐름 05의 1일 5회 레이트리밋 실동작
 
 또한 자동화 범위 밖으로 남긴 것:
 
