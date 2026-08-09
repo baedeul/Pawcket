@@ -59,6 +59,47 @@ for (const profile of RELEASE_PROFILES) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 환경 분리 검사
+//
+// "값이 있는지"만 보면 개발용 백엔드를 그대로 출시하는 사고를 막지 못한다.
+// 실제로 한때 4개 프로파일이 모두 같은 Supabase 프로젝트를 가리키고 있었고,
+// 그 상태로는 dev 빌드가 실사용자 DB에 기록한다.
+// ---------------------------------------------------------------------------
+const DEV_PROFILES = ['development', 'development-simulator'];
+const warnings = [];
+
+const urlOf = (profile) => eas?.build?.[profile]?.env?.EXPO_PUBLIC_SUPABASE_URL ?? '';
+const isLocal = (url) => /^https?:\/\/(127\.0\.0\.1|localhost|0\.0\.0\.0|10\.|192\.168\.)/.test(url);
+
+const productionUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || urlOf('production');
+
+if (isLocal(productionUrl)) {
+  problems.push(
+    `production이 로컬·사설망 주소를 가리킴 (${productionUrl}) — 출시 빌드가 백엔드에 닿지 못한다`,
+  );
+}
+
+for (const dev of DEV_PROFILES) {
+  const devUrl = urlOf(dev);
+  if (!devUrl || !productionUrl) continue;
+  if (devUrl === productionUrl) {
+    problems.push(
+      `${dev}와 production이 같은 백엔드를 가리킴 (${devUrl}) — ` +
+        '개발 빌드가 실사용자 데이터에 기록한다',
+    );
+  }
+}
+
+if (urlOf('preview') && urlOf('production') && urlOf('preview') === urlOf('production')) {
+  warnings.push(
+    'preview와 production이 같은 백엔드를 공유한다. 내부 테스트 데이터가 운영 DB에 쌓인다. ' +
+      '완전 분리하려면 별도 Supabase 프로젝트가 필요하다(유료).',
+  );
+}
+
+for (const w of warnings) console.warn(`경고: ${w}`);
+
 if (problems.length > 0) {
   console.error('\n출시 사전 점검 실패\n');
   for (const p of problems) console.error(`  - ${p}`);
