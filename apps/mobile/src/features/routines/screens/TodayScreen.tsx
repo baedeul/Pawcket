@@ -53,7 +53,9 @@ export function TodayScreen() {
     if (pushPromptShown) return;
     pushPromptShown = true;
     (async () => {
-      const status = await pushService.permissionStatus();
+      const permission = await pushService.permissionStatus();
+      if (!permission.ok) return; // 권한 상태를 못 읽으면 프롬프트를 건너뛴다
+      const status = permission.value;
       if (status === 'granted') {
         void pushService.requestAndRegister(); // 토큰 갱신
         return;
@@ -130,7 +132,11 @@ export function TodayScreen() {
 
   const pendingQuery = useQuery({
     queryKey: ['queue-pending'],
-    queryFn: () => routineService.pendingCount(),
+    // 큐를 못 읽으면 배지를 감춘다(0). 원인은 서비스가 이미 Sentry로 보고했다.
+    queryFn: async () => {
+      const result = await routineService.pendingCount();
+      return result.ok ? result.value : 0;
+    },
     refetchInterval: 15_000,
   });
 

@@ -63,7 +63,12 @@ export function createRoutineService(getStore: () => Promise<QueueStore>, timezo
     },
 
     async listTodayLogs(petId: string): Promise<Result<RoutineLog[]>> {
-      const today = slotFor('daily', null, new Date(), timezone).slotDate;
+      let today: string;
+      try {
+        today = slotFor('daily', null, new Date(), timezone).slotDate;
+      } catch (cause) {
+        return reported(err('UNKNOWN', '오늘 날짜를 계산하지 못했어요.', { cause, report: true }));
+      }
       const { data, error } = await supabase
         .from('routine_logs')
         .select('id, routine_id, slot_key, completed_by, completed_at')
@@ -97,14 +102,26 @@ export function createRoutineService(getStore: () => Promise<QueueStore>, timezo
           return reported(err(code, error.message));
         }
         // 네트워크 등 일시 오류 → 큐 적재 (낙관적 성공)
-        const store = await getStore();
-        await store.enqueue({
-          id: idempotencyKey,
-          kind: 'complete_routine',
-          payload,
-          attempts: 0,
-          createdAt: now.getTime(),
-        });
+        // 적재까지 실패하면 기록이 어디에도 남지 않는다. 낙관적 성공을 돌려주면
+        // 화면만 완료로 바뀌고 사라지므로, 여기서는 반드시 실패를 알려야 한다.
+        // (sqlite 쓰기가 던지면 c46d3da가 고친 것과 똑같은 실패 형태가 된다 — §6.2)
+        try {
+          const store = await getStore();
+          await store.enqueue({
+            id: idempotencyKey,
+            kind: 'complete_routine',
+            payload,
+            attempts: 0,
+            createdAt: now.getTime(),
+          });
+        } catch (cause) {
+          return reported(
+            err('NETWORK', '기록을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.', {
+              cause,
+              report: true,
+            }),
+          );
+        }
         track('routine_completed', { type: ref.type, is_new: true, offline: true });
         return ok({ isNew: true, completedBy: 'me', logId: idempotencyKey, offline: true });
       }
@@ -119,15 +136,27 @@ export function createRoutineService(getStore: () => Promise<QueueStore>, timezo
       });
     },
 
-    /** 재접속·앱 포그라운드 시 호출 (App.tsx AppState 리스너) */
-    async flush() {
-      const store = await getStore();
-      return flushQueue(store, callRpc);
+    /**
+      * 재접속·앱 포그라운드 시 호출 (App.tsx AppState 리스너).
+      * 호출부가 `void`라 거부되면 unhandled rejection이 된다 — sqlite가 손상되면
+      * 포그라운드로 돌아올 때마다 터진다. Result로 감싼다 (§6.2).
+      */
+    async flush(): Promise<Result<{ done: number; retried: number; dropped: number }>> {
+      try {
+        const store = await getStore();
+        return ok(await flushQueue(store, callRpc));
+      } catch (cause) {
+        return reported(err('UNKNOWN', '대기 중인 기록을 전송하지 못했어요.', { cause, report: true }));
+      }
     },
 
-    async pendingCount(): Promise<number> {
-      const store = await getStore();
-      return store.size();
+    async pendingCount(): Promise<Result<number>> {
+      try {
+        const store = await getStore();
+        return ok(await store.size());
+      } catch (cause) {
+        return reported(err('UNKNOWN', '대기 건수를 읽지 못했어요.', { cause, report: true }));
+      }
     },
 
     async undo(logId: string): Promise<Result<void>> {

@@ -5,30 +5,33 @@
 > **Project**: lobit
 > **Version**: 0.1.0 (pre-release)
 > **Analyst**: gap-detector agent (Claude) — 주요 판정은 메인 세션에서 코드 재확인
-> **Date**: 2026-08-09 (v0.4 재산정)
+> **Date**: 2026-08-09 (v0.5 — §6.2 위반 수정 반영)
 > **Design Doc**: [lobit.design.md](../02-design/features/lobit.design.md)
 > **Plan Doc**: [lobit.plan.md](../01-plan/features/lobit.plan.md)
-> **Overall Match Rate**: **84.2%** (✅69 / ⚠️32 / ❌0, 101항목)
-> **산정 이력**: 61.0% (v0.1) → 82.2% (v0.2) → 85.1% (v0.3) → **84.2% (v0.4)**
+> **Overall Match Rate**: **84.7%** (✅70 / ⚠️31 / ❌0, 101항목)
+> **산정 이력**: 61.0% (v0.1) → 82.2% (v0.2) → 85.1% (v0.3) → 84.2% (v0.4) → **84.7% (v0.5)**
 
 ---
 
 ## 0. 총괄 Match Rate
 
-| 카테고리 | 항목 수 | ✅ | ⚠️ | ❌ | v0.4 | v0.3 | 증감 |
+| 카테고리 | 항목 수 | ✅ | ⚠️ | ❌ | v0.5 | v0.4 | 증감 |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | A. §3 데이터 모델 (테이블·제약·트리거·RLS) | 22 | 21 | 1 | 0 | **97.7%** | 97.7% | — |
 | B. §4 API (RPC 9 + EF 3 + 에러 규약) | 13 | 11 | 2 | 0 | **92.3%** | 92.3% | — |
 | C. §5 화면 | 11 | 4 | 7 | 0 | **68.2%** | 68.2% | — |
-| D. §6 에러 처리 | 7 | 4 | 3 | 0 | **78.6%** | 85.7% | ▼7.1 |
+| D. §6 에러 처리 | 7 | 5 | 2 | 0 | **85.7%** | 78.6% | ▲7.1 |
 | E. §7 보안 체크리스트 | 7 | 6 | 1 | 0 | **92.9%** | 92.9% | — |
 | F. §8 테스트 계획 | 11 | 5 | 6 | 0 | **72.7%** | 72.7% | — |
 | G. §9 레이어 규칙 | 5 | 4 | 1 | 0 | **90.0%** | 90.0% | — |
-| H. Plan FR-01~16 | 16 | 7 | 9 | 0 | **71.9%** | 75.0% | ▼3.1 |
+| H. Plan FR-01~16 | 16 | 7 | 9 | 0 | **71.9%** | 71.9% | — |
 | I. 컨벤션 | 9 | 7 | 2 | 0 | **88.9%** | 88.9% | — |
-| **전체** | **101** | **69** | **32** | **0** | **84.2%** | 85.1% | ▼0.9 |
+| **전체** | **101** | **70** | **31** | **0** | **84.7%** | 84.2% | ▲0.5 |
 
-산식은 v0.1부터 동일: `(✅ + ⚠️×0.5) / 전체` = 85.0 / 101.
+산식은 v0.1부터 동일: `(✅ + ⚠️×0.5) / 전체` = 85.5 / 101.
+
+> **v0.5는 전면 재스캔이 아니다.** v0.4 직후 §6.2 위반을 일괄 수정하고 그 항목만 갱신했다.
+> 나머지 100개 항목의 판정 근거는 v0.4 그대로다.
 
 ### 숫자가 내려간 이유 — v0.3이 과대 계상이었다
 
@@ -133,45 +136,47 @@ care_schedules 생성·편집 UI도 부재 — `careService.create` 호출자 0(
 
 ---
 
-## D. Design §6 에러 처리 (78.6%, ▼7.1)
+## D. Design §6 에러 처리 (85.7%, ▲7.1 — v0.5에서 §6.2 위반 해소)
 
-### ⚠️ 잔여 3건
+### ⚠️ 잔여 2건
 
 | 항목 | 파일 | 내용 |
 |---|---|---|
-| **§6.2 Result throw 금지 (신규 강등 ✅→⚠️)** | 아래 표 | `Result`를 선언하고도 거부될 수 있는 경로가 11개 서비스 파일 중 4개에 남아 있다 |
-| 큐 드롭 알림 | `routine-service.ts:124` | `onDrop` 미전달 — `offline-queue.ts:38,58`은 지원 |
+| 큐 드롭 알림 | `routine-service.ts` `flush()` | `onDrop` 미전달 — `offline-queue.ts:38,58`은 지원한다 |
 | 재시도 백오프 | `offline-queue.ts:25-27`, `:56` | `backoffMs()` 호출자 0 — 지연 없이 최대 5회만 강제 |
 
+### §6.2 Result throw 금지 — v0.4 ⚠️ → v0.5 ✅
+
 `lobit.design.md:340`은 "서비스 계층은 `Result<T, AppError>` 반환(throw 금지)"다.
-루틴 완료 결함은 **고립된 실수가 아니라 패턴이었다.** 전수 점검 결과:
+루틴 완료 결함(`crypto.randomUUID`)은 **고립된 실수가 아니라 패턴이었다.** v0.4의 전수 점검이
+서비스 파일 11개 중 4개에서 같은 클래스를 찾아냈고, v0.5에서 전부 수정했다.
 
-**A. `Result` 반환 메서드의 미보호 throw**
+| 위치 | 위반 | 조치 |
+|---|---|---|
+| `feed-service.ts` 6건 | `user.user!.id` — `getUser()`는 세션이 없어도 **거부하지 않고** `user: null`로 resolve하므로 단언이 `TypeError`. 좋아요·댓글·저장·신고·차단이 Result 에러가 아니라 **크래시**로 나왔다 | `currentUserId()` 경유 |
+| `settings-service.ts` 2건 | 동일 (동의 저장·푸시 프롬프트 기록) | 〃 |
+| `push.ts:17` | `requestPermissionsAsync()`가 try 밖 | try 확장 |
+| `push.ts:12-13` | `permissionStatus()`가 Result 미반환 + 무보호. `TodayScreen`의 async IIFE에 `.catch`가 없어 실패하면 **푸시 프롬프트 effect가 통째로 조용히 죽었다** | `Result<PushPermissionStatus>` 반환 |
+| `routine-service.ts` enqueue | `store.enqueue()`가 try 밖 → sqlite 쓰기가 던지면 `c46d3da`가 고친 것과 **똑같은 실패 형태**가 된다. 하필 네트워크가 이미 실패했을 때만 도는 분기였다 | try + 실패 시 낙관적 성공 대신 `NETWORK` 반환 |
+| `routine-service.ts` `listTodayLogs` | `slotFor` 미보호 — 같은 파일의 `complete()`는 감쌌다(비일관) | try |
+| `routine-service.ts` `flush()` | Result 미반환 + 거부 가능. `App.tsx:45,47`이 `void` 호출이라 sqlite가 손상되면 **포그라운드 복귀마다** unhandled rejection | `Result<{done,retried,dropped}>` |
+| `routine-service.ts` `pendingCount()` | 동일 (react-query queryFn이라 쿼리 에러로 격하되긴 했다) | `Result<number>`, 화면은 실패 시 배지 감춤 |
 
-| 위치 | 내용 |
-|---|---|
-| `feed-service.ts:95,113,137,198,212,226` | `user.user!.id` — `getUser()`는 세션 만료 시 `user: null`을 **resolve**하므로 non-null 단언이 `TypeError`. 좋아요·댓글·신고·차단이 Result 에러가 아니라 **크래시**로 나온다 |
-| `settings-service.ts:42,63` | 동일 패턴 |
-| `push.ts:17` | `requestPermissionsAsync()`가 `try`(`:19`) **밖**. `TodayScreen.tsx:58,76`에서 `void` 호출이라 unhandled rejection |
-| `routine-service.ts:100-101` | `store.enqueue()`가 try 밖 → `sqlite-queue-store.ts:19`의 `db.runAsync`가 거부하면 `complete()`가 다시 거부된 프로미스가 된다. **`c46d3da`가 고친 것과 정확히 같은 실패 형태**가, 하필 네트워크가 이미 실패했을 때만 도는 분기에 남아 있다 |
-| `routine-service.ts:66` | `listTodayLogs`의 `slotFor` 미보호 — 같은 파일 `:79-83`은 감싼다(비일관) |
+**신규 `services/session.ts`** — `currentUserId(): Promise<Result<string>>`. 401·403은
+`AUTH_REVERIFY`, 그 외 오류는 `NETWORK`으로 나눈다. 뭉뚱그리면 비행기 모드에서
+"다시 로그인하라"고 하게 된다. 단위 테스트 4건(`services/__tests__/session.test.ts`).
 
-**B. `Result`를 반환하지 않으면서 거부까지 하는 것 (이중 위반)**
+**재발 방지.** `eslint.config.js`에 서비스 계층 한정 `@typescript-eslint/no-non-null-assertion`을
+켰다. 위반을 일부러 넣어 규칙이 잡는 것을 확인했다. 서비스 계층의 잔여 단언은 0건이고,
+남은 단언은 전부 화면 계층(렌더 가드 뒤)이다.
 
-| 위치 | 내용 |
-|---|---|
-| `routine-service.ts:124-125` | `flush()` → `offline-queue.ts:45,54,57,61`의 store 호출 무보호(`:48-52` try는 handler만 감쌈). `App.tsx:45,47`에서 `void` → sqlite 손상 시 **포그라운드 복귀마다** unhandled rejection |
-| `routine-service.ts:129-130` | `pendingCount()` → `db.getFirstAsync`. react-query `queryFn`이라 쿼리 에러로 격하되긴 함 |
-| `push.ts:12-13` | `permissionStatus()` 무보호. `TodayScreen.tsx:55-81`의 async IIFE에 `.catch`가 없어 푸시 프롬프트 effect가 통째로 조용히 죽는다 |
+`getStore()` 자체는 원래 안전하다 — `queue-singleton.ts:9-14`가 내부에서 잡는다.
 
-`getStore()` 자체는 안전하다 — `queue-singleton.ts:9-14`가 내부에서 잡는다.
+**검증.** typecheck·eslint 클린, vitest 53 통과/1 스킵, Maestro 흐름 01~05 재실행 5/5 통과
+(동의 저장·루틴 완료·푸시 프롬프트 경로를 전부 건드렸으므로 실기 회귀 확인).
 
-해소된 것: `codeFromErrorBody`(`result.ts:89-94`)가 EF 응답 `{error:{code,message}}`를 파싱하고,
-`auth-service.ts:122-131`이 `FunctionsHttpError.context`를 duck-typing으로 읽는다.
-`AUTH_REVERIFY`는 `USER_FACING`(`result.ts:51`)이라 Sentry를 오염시키지 않는다.
-
-해소: `codeFromErrorBody`(`result.ts:89-94`)가 EF 응답 `{error:{code,message}}`를 파싱하고,
-`auth-service.ts:122-131`이 `FunctionsHttpError.context`를 duck-typing으로 읽는다.
+이전에 해소된 것: `codeFromErrorBody`(`result.ts:89-94`)가 EF 응답 `{error:{code,message}}`를
+파싱하고, `auth-service.ts:122-131`이 `FunctionsHttpError.context`를 duck-typing으로 읽는다.
 `AUTH_REVERIFY`는 `USER_FACING`(`result.ts:51`)이라 Sentry를 오염시키지 않는다.
 hint 매핑 누락 2건도 `SERVER_CODES`(`:61-72`) 통합으로 해소.
 
@@ -222,9 +227,12 @@ pgTAP **7파일 40 assertion**(v0.2 대비 +9), vitest **41 통과**/1 스킵, E
 
 1. **기본 환경이 여전히 Node다.** `vitest.config.ts:6` `environment: 'node'`.
    Hermes 재현은 한 파일이 `crypto` 하나에 대해서만 수동으로 한다.
-2. **재발 방지 장치가 없다.** `no-restricted-globals` 류 규칙이 없어, 내일 다른 파일에
-   `crypto.randomUUID()`를 써도 세 검사가 전부 통과한다. **고친 것은 인스턴스 1건이지
-   클래스가 아니다.**
+2. **재발 방지 장치가 부분적이다.** v0.5에서 서비스 계층 한정
+   `@typescript-eslint/no-non-null-assertion`을 켜 `user!.id` 클래스는 막았고,
+   `vitest.config.ts`에 `@` alias를 추가해 서비스 계층도 테스트할 수 있게 됐다
+   (첫 사례: `services/__tests__/session.test.ts`). 그러나 **`crypto.randomUUID` 쪽은
+   여전히 무방비다** — `no-restricted-globals` 류 규칙이 없어 내일 다른 파일에 쓰면
+   세 검사가 전부 통과한다.
 3. **같은 클래스가 남아 있다.** `routine-slots.ts:14`의 `Intl.DateTimeFormat(..., {timeZone})` —
    Node는 full ICU, Hermes는 역사적으로 미탑재. 결함은 아니다(흐름 01·02가 `slotFor` 실행을
    요구하므로 시뮬레이터에서 사실상 검증됐다). 다만 **검증한 주체가 테스트 스위트가 아니라
@@ -308,8 +316,8 @@ v0.2의 8건 중 3건이 해소되고, 신규 1건이 추가됐다.
 4. **🟡 피드가 계측·접근성 사각지대** — `FeedScreen.tsx`·`CommentsModal.tsx`의 testID 0·accessibility 0. `♥`·`💬`·`☆`·`신고`가 전부 무라벨 글리프 버튼이고 Maestro 흐름도 없다.
 5. **🟡 UI 테스트 0** — F 카테고리에 반영.
 6. **🟡 `git show 7ce22fe:.env.example`에 실제 키 잔존** — 현재 파일에서는 제거됐으나 이력에 남아 있다. 회수 여부는 정책 판단.
-7. **🔴 `feed-service.ts`의 `user.user!.id` 6건** (v0.4 신규) — 세션 만료 상태에서 좋아요·댓글·저장·신고·차단이 `Result` 에러가 아니라 `TypeError` 크래시로 나온다. `settings-service.ts:42,63`도 동일. D 카테고리에 반영했으나 사용자 노출도가 높아 별도 표기한다.
-8. **🟡 `push.ts`의 무보호 권한 호출** (v0.4 신규) — `permissionStatus()`(`:12-13`)와 `requestAndRegister()`의 `requestPermissionsAsync()`(`:17`)가 try 밖이고 호출부가 `void`라, 실패하면 푸시 프롬프트 effect가 통째로 조용히 죽는다.
+7. ~~**🔴 `feed-service.ts`의 `user.user!.id` 6건**~~ (v0.4 신규) — **v0.5 해소.** `currentUserId()` 경유로 전환. `settings-service.ts` 2건도 동일.
+8. ~~**🟡 `push.ts`의 무보호 권한 호출**~~ (v0.4 신규) — **v0.5 해소.** `permissionStatus()`는 `Result` 반환으로, `requestPermissionsAsync()`는 try 안으로.
 
 ---
 
@@ -412,9 +420,10 @@ lint·typecheck 양쪽에서 제외), EAS Build는 시뮬레이터 프로파일�
 1. ~~**`eas.json` 환경 분리**~~ (🔴#9) — 완료
 2. ~~**Maestro 1회 실행**~~ (🔴#5) — **완료.** 시뮬레이터 5/5 완주. 총괄이 오르는 대신
    v0.3의 과대 계상이 드러났다. 실기기·Android·CI 연결이 남아 ⚠️ 유지
-3. **§6.2 위반 일괄 수정** (D 78.6→92.9, 총괄 +0.5%p) — `feed-service` 6건·`settings-service`
-   2건은 `user.user?.id` 확인 후 `err('AUTH_REVERIFY')` 반환, `routine-service.ts:100-101`·
-   `:124-130`과 `push.ts:12-17`은 try 확장. 반나절 규모이고 사용자 노출도가 가장 높다
+3. ~~**§6.2 위반 일괄 수정**~~ — **완료(v0.5).** 8개 지점 전부 수정, `services/session.ts` 신설,
+   서비스 계층 non-null 단언 금지 규칙 추가. D 78.6→85.7, 총괄 +0.5%p.
+   (gap-detector가 예상한 D 92.9%는 오산이었다 — §6.2 한 항목만 ✅로 돌아오므로 85.7%가 맞다.
+   92.9%가 되려면 큐 드롭 알림이나 백오프 중 하나를 더 해야 한다)
 4. **오프라인 분기 실행 검증** (H FR-07 ⚠️→✅, +0.5%p) — Maestro iOS로는 불가.
    ① Android에서 `setAirplaneMode` 흐름 추가 ② iOS 수동 QA 1회 중 택일.
    ①이면 Android 미검증 해소와 F의 Maestro 항목까지 함께 올라간다
@@ -423,7 +432,7 @@ lint·typecheck 양쪽에서 제외), EAS Build는 시뮬레이터 프로파일�
 6. **streak 구현** (C·H 동시, +1.0%p) — `routine_logs`에 데이터가 있어 서버 작업이 작다
 7. **`resetAnalytics` 로그아웃 배선** · **`post_media` 보상 처리**
 
-3~7을 모두 처리해도 #4(FCM+cron)·#6(소셜 2종)이 외부 계정에 막혀 총괄은 **87~88%대**다.
+4~7을 모두 처리해도 #4(FCM+cron)·#6(소셜 2종)이 외부 계정에 막혀 총괄은 **87~88%대**다.
 **90% 게이트 도달에는 FCM+cron 또는 Kakao/Google 중 최소 하나가 필요하다** — v0.3의 결론 그대로다.
 
 ---
@@ -448,4 +457,5 @@ lint·typecheck 양쪽에서 제외), EAS Build는 시뮬레이터 프로파일�
 | 0.1 | 2026-08-07 | Initial gap analysis — Match Rate 61.0% (100항목) | gap-detector |
 | 0.2 | 2026-08-09 | Act 사이클 6회 반영 재산정 — **82.2%** (101항목). 항목 재구성 + E2E 실체·cron 스케줄·계측 SDK 실배선 신규 점검. 🔴 8건 도출, 이전 🔴 2건 해소 확인. 기록돼 있던 90%는 과대 산정으로 정정 | gap-detector + 메인 세션 코드 재확인 |
 | 0.3 | 2026-08-09 | 차단 갭 조치 반영 — **85.1%** (101항목). ❌ 2건 → 0건. 🔴 #1·#2·#3 해소, #5·#7·#8 부분. 신규 🔴 #9(환경 분리 없음) 도출. gap-detector의 "0012가 0011 하드닝을 되돌림" 지적은 오탐으로 확인해 제외(권한 재조회). 신고 사유 분모 4/8 → 4/10 정정 | gap-detector + 메인 세션 코드·DB 재확인 |
+| 0.5 | 2026-08-09 | §6.2 위반 일괄 수정 반영 — **84.7%** (▲0.5). 전면 재스캔이 아니라 해당 항목만 갱신. `feed-service` 6·`settings-service` 2·`push.ts` 2·`routine-service` 4 지점 수정, `services/session.ts` 신설(`currentUserId`, 401/403↔네트워크 구분), 서비스 계층 한정 `no-non-null-assertion` 규칙 추가(위반 주입으로 동작 확인), `vitest.config.ts`에 `@` alias 추가해 서비스 계층 테스트 가능해짐. typecheck·eslint 클린, vitest 53 통과, Maestro 5/5 재통과 | 메인 세션 |
 | 0.4 | 2026-08-09 | **처음으로 실행 근거 기반 산정** — Maestro 흐름 5개를 시뮬레이터에서 완주시켜 판정. **84.2%** (101항목, ▼0.9). 기능은 후퇴하지 않았고 오히려 앱이 처음 동작하게 됐으나, v0.3이 선반영해 둔 크레딧이 회수됐다(v0.3 실제 추정 79.2% → 84.2%, 실질 +5.0%p). 실행이 앱 결함 4건을 찾아냈고 그중 루틴 완료(FR-06)는 온라인·오프라인 경로가 **둘 다** 죽어 있던 출시 차단급이었다. D 85.7→78.6(§6.2 위반이 4개 서비스 파일에 잔존), H 75.0→71.9(FR-07 오프라인 분기 실행 이력 0으로 강등). #5는 실기기·Android 미검증이라 ⚠️ 유지. Plan FR 번호 오기(FR-05↔FR-06) 정정 | gap-detector + 메인 세션 실행·코드 재확인 |

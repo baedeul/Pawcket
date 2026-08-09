@@ -10,7 +10,7 @@
     {
       "feature": "lobit",
       "phase": "check",
-      "matchRate": 84.2,
+      "matchRate": 84.7,
       "iterationCount": 7,
       "analysisDoc": "docs/03-analysis/lobit.analysis.md",
       "planDoc": "docs/01-plan/features/lobit.plan.md",
@@ -22,9 +22,10 @@
         90,
         82.2,
         85.1,
-        84.2
+        84.2,
+        84.7
       ],
-      "note": "v0.4 재산정 84.2% — 처음으로 실행 근거 기반. Maestro 5/5 완주(시뮬레이터)가 앱 결함 4건 적발, 루틴 완료(FR-06)는 온·오프라인 경로 모두 죽어 있던 출시 차단급. 기능은 복구됐으나 v0.3이 선반영한 크레딧 회수로 ▼0.9. v0.3 실제 추정 79.2% → 84.2%(실질 +5.0). D 78.6(§6.2 위반 4개 파일 잔존), H 71.9(FR-07 오프라인 분기 실행 이력 0). #5는 실기기·Android 미검증으로 부분 유지",
+      "note": "v0.5 84.7% — §6.2 위반 8지점 일괄 수정(services/session.ts 신설, 서비스 계층 no-non-null-assertion 규칙, vitest @ alias). D 85.7% 복귀. v0.4에서 Maestro 5/5 실행이 앱 결함 4건 적발(루틴 완료는 온·오프라인 모두 죽어 있던 차단급). #5는 실기기·Android 미검증으로 부분 유지. 90% 도달에는 FCM+cron 또는 소셜 2종 필요",
       "gapSummary": {
         "blocking": 6,
         "blockingActionable": 3,

@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { err, ok, type Result } from '@/domain/result';
 import { track } from '@/services/analytics';
 import { reported } from '@/services/error-reporter';
+import { currentUserId } from '@/services/session';
 
 export type ConsentType =
   | 'tos'
@@ -37,9 +38,10 @@ export const settingsService = {
     if (REQUIRED_CONSENTS.has(type) && !granted) {
       return err('CONSENT_REQUIRED', '필수 동의는 철회할 수 없어요. 철회하려면 계정을 삭제해 주세요.');
     }
-    const { data: user } = await supabase.auth.getUser();
+    const uid = await currentUserId();
+    if (!uid.ok) return uid;
     const { error } = await supabase.from('consents').upsert({
-      user_id: user.user!.id,
+      user_id: uid.value,
       consent_type: type,
       granted,
       doc_version: 'v1',
@@ -58,9 +60,10 @@ export const settingsService = {
   },
 
   async markPushPromptSeen(): Promise<Result<void>> {
-    const { data: user } = await supabase.auth.getUser();
+    const uid = await currentUserId();
+    if (!uid.ok) return uid;
     const { error } = await supabase.from('user_settings').upsert({
-      user_id: user.user!.id,
+      user_id: uid.value,
       push_prompt_seen: true,
       updated_at: new Date().toISOString(),
     });

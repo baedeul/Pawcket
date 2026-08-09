@@ -6,6 +6,7 @@ import { err, ok, type Result } from '@/domain/result';
 import type { ReportReason } from '@/domain/report-tiers';
 import { track } from '@/services/analytics';
 import { reported } from '@/services/error-reporter';
+import { currentUserId } from '@/services/session';
 
 export interface Post {
   id: string;
@@ -89,10 +90,11 @@ export const feedService = {
       media = (data as { data: UploadedMedia | null }).data;
     }
 
-    const { data: user } = await supabase.auth.getUser();
+    const uid = await currentUserId();
+    if (!uid.ok) return uid;
     const { data: post, error } = await supabase
       .from('posts')
-      .insert({ author_id: user.user!.id, pet_id: input.petId, body: input.body, kind: 'photo' })
+      .insert({ author_id: uid.value, pet_id: input.petId, body: input.body, kind: 'photo' })
       .select('id')
       .single();
     if (error) return reported(err('NETWORK', error.message, { cause: error }));
@@ -109,8 +111,9 @@ export const feedService = {
 
   /** 좋아요 토글 — 현재 상태를 조회해 반전 (재좋아요 PK 충돌 버그 수정) */
   async toggleLike(postId: string): Promise<Result<{ liked: boolean }>> {
-    const { data: user } = await supabase.auth.getUser();
-    const userId = user.user!.id;
+    const uid = await currentUserId();
+    if (!uid.ok) return uid;
+    const userId = uid.value;
     const { data: existing } = await supabase
       .from('likes')
       .select('post_id')
@@ -133,8 +136,9 @@ export const feedService = {
 
   /** 저장 토글 — toggleLike와 동일 패턴 (saves 테이블: 0003, RLS saves_own) */
   async toggleSave(postId: string): Promise<Result<{ saved: boolean }>> {
-    const { data: user } = await supabase.auth.getUser();
-    const userId = user.user!.id;
+    const uid = await currentUserId();
+    if (!uid.ok) return uid;
+    const userId = uid.value;
     const { data: existing } = await supabase
       .from('saves')
       .select('post_id')
@@ -192,10 +196,11 @@ export const feedService = {
   },
 
   async addComment(postId: string, body: string): Promise<Result<void>> {
-    const { data: user } = await supabase.auth.getUser();
+    const uid = await currentUserId();
+    if (!uid.ok) return uid;
     const { error } = await supabase
       .from('comments')
-      .insert({ post_id: postId, author_id: user.user!.id, body });
+      .insert({ post_id: postId, author_id: uid.value, body });
     if (error) return reported(err('NETWORK', error.message));
     track('post_commented');
     return ok(undefined);
@@ -207,9 +212,10 @@ export const feedService = {
     targetId: string,
     reason: ReportReason,
   ): Promise<Result<void>> {
-    const { data: user } = await supabase.auth.getUser();
+    const uid = await currentUserId();
+    if (!uid.ok) return uid;
     const { error } = await supabase.from('reports').insert({
-      reporter_id: user.user!.id,
+      reporter_id: uid.value,
       target_type: targetType,
       target_id: targetId,
       reason_code: reason,
@@ -220,10 +226,11 @@ export const feedService = {
   },
 
   async blockUser(blockedId: string): Promise<Result<void>> {
-    const { data: user } = await supabase.auth.getUser();
+    const uid = await currentUserId();
+    if (!uid.ok) return uid;
     const { error } = await supabase
       .from('blocks')
-      .insert({ blocker_id: user.user!.id, blocked_id: blockedId });
+      .insert({ blocker_id: uid.value, blocked_id: blockedId });
     if (error) return reported(err('NETWORK', error.message));
     return ok(undefined);
   },

@@ -50,4 +50,17 @@ module.exports = tseslint.config(
       ],
     },
   },
+  {
+    // 서비스 계층은 Result를 반환하고 던지지 않는다 (Design §6.2).
+    // non-null 단언이 이 규약을 조용히 깨는 주된 경로였다 — `supabase.auth.getUser()`는
+    // 세션이 없어도 거부하지 않고 `user: null`로 resolve하므로 `user.user!.id`가
+    // 런타임 TypeError가 됐고, Result를 선언한 메서드가 거부된 프로미스를 돌려줬다.
+    // 사용자에게는 에러 메시지가 아니라 크래시로 나온다 (v0.4 분석에서 8건 발견).
+    // 대신 `@/services/session`의 currentUserId()를 쓴다.
+    files: ['apps/mobile/src/**/services/**/*.ts', 'apps/mobile/src/services/**/*.ts'],
+    ignores: ['apps/mobile/src/**/__tests__/**'],
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'error',
+    },
+  },
 );

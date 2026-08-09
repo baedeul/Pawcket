@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-09T14:20:00.000Z",
+  "lastUpdated": "2026-08-09T14:39:36.804Z",
   "activeFeatures": [
     "lobit",
     "mobile",
@@ -23,7 +23,7 @@
   "primaryFeature": "lobit",
   "features": {
     "lobit": {
-      "phase": "check",
+      "phase": "do",
       "startedAt": "2026-08-06T13:00:00.000Z",
       "documents": {
         "plan": "docs/01-plan/features/lobit.plan.md",
@@ -33,13 +33,13 @@
       "baseline": "docs/lobit-PRD-v1.1.md",
       "scope": "gate-1 (PRD 27.1: 계정·루틴·가족 공유·단순 피드)",
       "phaseNumber": 3,
-      "lastFile": "/Volumes/DevSSD/dev/lobit/eslint.config.js",
+      "lastFile": "/Volumes/DevSSD/dev/lobit/vitest.config.ts",
       "timestamps": {
-        "lastUpdated": "2026-08-09T14:20:00.000Z"
+        "lastUpdated": "2026-08-09T14:39:21.553Z"
       },
       "previousPhase": "check",
       "autoAdvanced": true,
-      "matchRate": 84.2,
+      "matchRate": 84.7,
       "iterationCount": 7
     },
     "mobile": {
@@ -51,9 +51,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:06.169Z",
-        "lastUpdated": "2026-08-09T14:01:28.238Z"
+        "lastUpdated": "2026-08-09T14:39:36.804Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/lib/__tests__/uuid.test.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/services/__tests__/session.test.ts"
     },
     "routines": {
       "phase": "do",
@@ -259,7 +259,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-09T14:01:28.238Z"
+    "lastActivity": "2026-08-09T14:39:36.804Z"
   },
   "history": [
     {
@@ -1638,6 +1638,42 @@
     },
     {
       "timestamp": "2026-08-09T14:01:28.238Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T14:36:51.332Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T14:37:32.582Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T14:37:37.993Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T14:39:12.780Z",
+      "feature": "lobit",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T14:39:21.553Z",
+      "feature": "lobit",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T14:39:36.804Z",
       "feature": "mobile",
       "phase": "do",
       "action": "updated"

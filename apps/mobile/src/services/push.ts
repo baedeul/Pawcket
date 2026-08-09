@@ -5,21 +5,35 @@ import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { err, ok, type Result } from '@/domain/result';
 import { reported } from '@/services/error-reporter';
+import { currentUserId } from '@/services/session';
+
+export type PushPermissionStatus = 'granted' | 'denied' | 'undetermined';
 
 export const pushService = {
   /** 'undetermined'면 Presentation이 설명 후 requestAndRegister를 호출한다 */
-  async permissionStatus(): Promise<'granted' | 'denied' | 'undetermined'> {
-    const { status } = await Notifications.getPermissionsAsync();
-    return status as 'granted' | 'denied' | 'undetermined';
+  async permissionStatus(): Promise<Result<PushPermissionStatus>> {
+    try {
+      const { status } = await Notifications.getPermissionsAsync();
+      return ok(status as PushPermissionStatus);
+    } catch (cause) {
+      // 호출부가 void async IIFE라 던지면 unhandled rejection으로 effect가 통째로 죽는다 (§6.2)
+      return reported(err('UNKNOWN', '알림 권한 상태를 확인하지 못했어요.', { cause, report: false }));
+    }
   },
 
   async requestAndRegister(): Promise<Result<boolean>> {
-    const { status } = await Notifications.requestPermissionsAsync();
+    let status: string;
+    try {
+      ({ status } = await Notifications.requestPermissionsAsync());
+    } catch (cause) {
+      return reported(err('UNKNOWN', '알림 권한을 요청하지 못했어요.', { cause, report: false }));
+    }
     if (status !== 'granted') return ok(false);
     try {
       const token = (await Notifications.getDevicePushTokenAsync()).data as string;
-      const { data: user } = await supabase.auth.getUser();
-      const userId = user.user!.id;
+      const uid = await currentUserId();
+      if (!uid.ok) return uid;
+      const userId = uid.value;
       // upsert 먼저(토큰 0개 상태 방지) → 60일 미갱신 행만 정리.
       // 각 기기가 앱 실행 시 자기 행을 갱신하므로 멀티 디바이스 토큰은 보존된다 (Act-3 회귀 교정)
       const { error } = await supabase.from('push_tokens').upsert({
