@@ -1,14 +1,35 @@
 {
   "version": "1.0",
-  "enabled": false,
+  "enabled": true,
   "teamName": "",
   "feature": "lobit",
   "pdcaPhase": "check",
   "orchestrationPattern": "leader",
   "ctoAgent": "opus",
-  "startedAt": "2026-08-09T04:40:02.652Z",
-  "lastUpdated": "2026-08-09T13:20:43.376Z",
-  "teammates": [],
+  "startedAt": "2026-08-09T14:15:56.505Z",
+  "lastUpdated": "2026-08-09T14:27:25.228Z",
+  "teammates": [
+    {
+      "name": "a87f1c9ab58c40b08",
+      "role": "bkit:gap-detector",
+      "model": "sonnet",
+      "status": "completed",
+      "currentTask": null,
+      "taskId": null,
+      "startedAt": "2026-08-09T14:15:56.505Z",
+      "lastActivityAt": "2026-08-09T14:27:25.226Z"
+    },
+    {
+      "name": "a21ecb7ab13f9f418",
+      "role": "Explore",
+      "model": "sonnet",
+      "status": "completed",
+      "currentTask": null,
+      "taskId": null,
+      "startedAt": "2026-08-09T14:21:26.294Z",
+      "lastActivityAt": "2026-08-09T14:24:42.431Z"
+    }
+  ],
   "progress": {
     "totalTasks": 0,
     "completedTasks": 0,

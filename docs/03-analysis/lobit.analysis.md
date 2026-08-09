@@ -5,42 +5,78 @@
 > **Project**: lobit
 > **Version**: 0.1.0 (pre-release)
 > **Analyst**: gap-detector agent (Claude) — 주요 판정은 메인 세션에서 코드 재확인
-> **Date**: 2026-08-09 (v0.3 재산정)
+> **Date**: 2026-08-09 (v0.4 재산정)
 > **Design Doc**: [lobit.design.md](../02-design/features/lobit.design.md)
 > **Plan Doc**: [lobit.plan.md](../01-plan/features/lobit.plan.md)
-> **Overall Match Rate**: **85.1%** (✅71 / ⚠️30 / ❌0, 101항목)
-> **산정 이력**: 61.0% (v0.1) → 82.2% (v0.2) → **85.1% (v0.3)**
+> **Overall Match Rate**: **84.2%** (✅69 / ⚠️32 / ❌0, 101항목)
+> **산정 이력**: 61.0% (v0.1) → 82.2% (v0.2) → 85.1% (v0.3) → **84.2% (v0.4)**
 
 ---
 
 ## 0. 총괄 Match Rate
 
-| 카테고리 | 항목 수 | ✅ | ⚠️ | ❌ | v0.3 | v0.2 | 증감 |
+| 카테고리 | 항목 수 | ✅ | ⚠️ | ❌ | v0.4 | v0.3 | 증감 |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| A. §3 데이터 모델 (테이블·제약·트리거·RLS) | 22 | 21 | 1 | 0 | **97.7%** | 95.5% | ▲2.2 |
-| B. §4 API (RPC 9 + EF 3 + 에러 규약) | 13 | 11 | 2 | 0 | **92.3%** | 88.5% | ▲3.8 |
+| A. §3 데이터 모델 (테이블·제약·트리거·RLS) | 22 | 21 | 1 | 0 | **97.7%** | 97.7% | — |
+| B. §4 API (RPC 9 + EF 3 + 에러 규약) | 13 | 11 | 2 | 0 | **92.3%** | 92.3% | — |
 | C. §5 화면 | 11 | 4 | 7 | 0 | **68.2%** | 68.2% | — |
-| D. §6 에러 처리 | 7 | 5 | 2 | 0 | **85.7%** | 64.3% | ▲21.4 |
+| D. §6 에러 처리 | 7 | 4 | 3 | 0 | **78.6%** | 85.7% | ▼7.1 |
 | E. §7 보안 체크리스트 | 7 | 6 | 1 | 0 | **92.9%** | 92.9% | — |
-| F. §8 테스트 계획 | 11 | 5 | 6 | 0 | **72.7%** | 68.2% | ▲4.5 |
+| F. §8 테스트 계획 | 11 | 5 | 6 | 0 | **72.7%** | 72.7% | — |
 | G. §9 레이어 규칙 | 5 | 4 | 1 | 0 | **90.0%** | 90.0% | — |
-| H. Plan FR-01~16 | 16 | 8 | 8 | 0 | **75.0%** | 75.0% | — |
+| H. Plan FR-01~16 | 16 | 7 | 9 | 0 | **71.9%** | 75.0% | ▼3.1 |
 | I. 컨벤션 | 9 | 7 | 2 | 0 | **88.9%** | 88.9% | — |
-| **전체** | **101** | **71** | **30** | **0** | **85.1%** | 82.2% | ▲2.9 |
+| **전체** | **101** | **69** | **32** | **0** | **84.2%** | 85.1% | ▼0.9 |
 
-산식은 v0.1부터 동일: `(✅ + ⚠️×0.5) / 전체` = 86.0 / 101.
+산식은 v0.1부터 동일: `(✅ + ⚠️×0.5) / 전체` = 85.0 / 101.
 
-> **핵심 변화는 +2.9%p가 아니라 ❌ 2건 → 0건이다.**
-> 남은 30건은 전부 ⚠️(부분 충족)이고, 성격은 "설계 미구현"이 아니라
-> **마감·배선·운영 설정·외부 계정 대기**다.
+### 숫자가 내려간 이유 — v0.3이 과대 계상이었다
 
-> **재산정 중 오탐 1건을 걷어냈다.** gap-detector는 "0012의 `create or replace`가
-> 0011이 회수한 `transfer_pet`의 PUBLIC 실행권을 복원했다"며 E를 85.7%로 낮췄으나,
-> PostgreSQL의 `CREATE OR REPLACE FUNCTION`은 **기존 함수의 권한을 보존**한다.
-> 로컬·원격 모두 `transfer_pet`의 `anon` EXECUTE는 `false`로 확인됐다.
-> 권한이 기본값으로 생성되는 것은 신규 함수뿐이며, 그에 해당하는
-> `tg_pet_guardians_delete_guard`는 0012에서 이미 회수했다.
-> 따라서 E는 92.9%를 유지하고 총괄은 84.7%가 아니라 **85.1%**다.
+**이번 사이클에 기능이 후퇴한 것은 없다.** 반대로 앱은 처음으로 실제 동작하게 됐다.
+점수가 내려간 것은 **v0.3이 아직 벌지 않은 크레딧을 이미 반영해 뒀기 때문**이다.
+
+Maestro 흐름을 실제로 돌려 보니 앱의 핵심 경로 3개가 죽어 있었다.
+
+| 결함 | v0.3 시점 실제 상태 | 근거 |
+|---|---|---|
+| 루틴 완료 | `crypto.randomUUID()`가 `try` 밖(구 `routine-service.ts:83`)이고 RN/Hermes에 전역 `crypto`가 없어 `complete()`가 거부된 프로미스가 됨. 이 지점은 `supabase.rpc` 호출보다도 큐 적재보다도 **앞**이라 **온라인·오프라인 경로가 둘 다** 죽음 | kong 로그에 `rpc/complete_routine` 0건, `routine_logs` 0행, 앱 큐 0행 |
+| 온보딩 프로필 단계 | `App.tsx`의 `hasProfile === false`라 조회 전 MainTabs가 잠깐 뜨고 → TodayScreen이 알림 권한 Alert을 띄워 프로필 입력을 통째로 덮음 | 시뮬레이터에서 모든 터치 무반응 재현 |
+| 로그인 유지 | `persistSession: true`인데 `storage` 미지정이라 세션이 메모리에만 남음 | 앱 재시작마다 로그인 화면 |
+
+특히 첫 번째는 `TodayScreen.tsx`의 `await`가 거부를 받아 `onComplete` 전체가 중단되므로
+롤백도 Alert도 `invalidateQueries`도 실행되지 않는다 — **화면에는 완료 표시가 영구히 남고
+서버에는 아무것도 없는** 상태였다. 커밋 `c46d3da`·`bba0b35`·`1da367a`로 전부 수정했다.
+
+v0.3 판정을 그 실제 상태로 소급 보정하면 이렇게 된다.
+
+| 항목 | v0.3 판정 | 실제였어야 할 판정 |
+|---|:--:|:--:|
+| C 온보딩 화면 | ✅ | ❌ (프로필 단계 조작 불가) |
+| C §5.2 낙관적 UI | ✅ | ❌ (거짓 상태 영구 고착) |
+| C §5.2 완료 취소 UI | ✅ | ❌ (로그가 없어 항상 가드 Alert) |
+| D §6.2 Result throw 금지 | ✅ | ⚠️ |
+| H FR-01 로그인 | ⚠️ | ❌ (재시작마다 로그아웃) |
+| H FR-06 루틴 체크 | ⚠️ | ❌ |
+| H FR-07 오프라인 기록 | ✅ | ❌ (enqueue 도달 불가) |
+| H FR-09 포인트 | ✅ | ⚠️ (RPC 미도달, DB측만 검증) |
+
+```
+v0.3 게시치   85.1%   ← 과대
+v0.3 실제     79.2%   ← 앱이 실제로 할 수 있었던 것 (추정)
+v0.4 현재     84.2%   ← 실질 +5.0%p 복구
+```
+
+> 79.2%는 **추정치다.** v0.3 문서가 C 카테고리의 ✅ 4건을 열거하지 않아 구성이 복원되지 않는다.
+> 위 표는 "온보딩·낙관적 UI·완료 취소가 그 4건에 포함된다"는 가정 위의 값이다.
+> v0.4 판정 자체는 이 가정에 의존하지 않는다.
+
+**교훈은 산정 방법에 있다.** v0.3까지의 판정은 전부 정적 근거(코드가 있는가)였고,
+"그 코드가 기기에서 실행되는가"는 한 번도 확인하지 않았다. v0.3 문서는 심지어
+`crypto.randomUUID()`가 try 밖이고 폴리필이 없다는 것을 **스스로 적어 두고도**
+🟡(QA 전 권장)로 분류했다. 규약 위반을 규약 항목이 아니라 잡항목으로 흘려보낸 것이다.
+
+> **v0.3의 오탐 정정은 그대로 유효하다.** `CREATE OR REPLACE FUNCTION`은 기존 함수의
+> 권한을 보존하므로 E는 92.9%를 유지한다. 이번 산정에서 다시 건드리지 않았다.
 
 ---
 
@@ -90,18 +126,49 @@ v0.2의 `transfer_pet` 자기이관 갭이 `0012`로 해소됐다.
 
 care_schedules 생성·편집 UI도 부재 — `careService.create` 호출자 0(FR-15, H에 계상).
 
+> **숫자는 그대로지만 ✅의 성격이 바뀌었다.** 위 ⚠️ 7건 중 이번 사이클에 해소된 것은 0건이다.
+> 대신 ✅ 4건 중 온보딩·낙관적 UI·완료 취소 3건은 v0.3에서 **정적 근거로만** ✅였고
+> 실제로는 죽어 있었다. 지금은 흐름 01·02의 **실행 근거**로 ✅다.
+> 같은 68.2%지만 신뢰도가 다르다.
+
 ---
 
-## D. Design §6 에러 처리 (85.7%)
+## D. Design §6 에러 처리 (78.6%, ▼7.1)
 
-v0.2의 ❌ 1건(계정 삭제 재인증)이 해소돼 카테고리 최대 상승폭(▲21.4)을 기록했다.
-
-### ⚠️ 잔여 2건
+### ⚠️ 잔여 3건
 
 | 항목 | 파일 | 내용 |
 |---|---|---|
+| **§6.2 Result throw 금지 (신규 강등 ✅→⚠️)** | 아래 표 | `Result`를 선언하고도 거부될 수 있는 경로가 11개 서비스 파일 중 4개에 남아 있다 |
 | 큐 드롭 알림 | `routine-service.ts:124` | `onDrop` 미전달 — `offline-queue.ts:38,58`은 지원 |
 | 재시도 백오프 | `offline-queue.ts:25-27`, `:56` | `backoffMs()` 호출자 0 — 지연 없이 최대 5회만 강제 |
+
+`lobit.design.md:340`은 "서비스 계층은 `Result<T, AppError>` 반환(throw 금지)"다.
+루틴 완료 결함은 **고립된 실수가 아니라 패턴이었다.** 전수 점검 결과:
+
+**A. `Result` 반환 메서드의 미보호 throw**
+
+| 위치 | 내용 |
+|---|---|
+| `feed-service.ts:95,113,137,198,212,226` | `user.user!.id` — `getUser()`는 세션 만료 시 `user: null`을 **resolve**하므로 non-null 단언이 `TypeError`. 좋아요·댓글·신고·차단이 Result 에러가 아니라 **크래시**로 나온다 |
+| `settings-service.ts:42,63` | 동일 패턴 |
+| `push.ts:17` | `requestPermissionsAsync()`가 `try`(`:19`) **밖**. `TodayScreen.tsx:58,76`에서 `void` 호출이라 unhandled rejection |
+| `routine-service.ts:100-101` | `store.enqueue()`가 try 밖 → `sqlite-queue-store.ts:19`의 `db.runAsync`가 거부하면 `complete()`가 다시 거부된 프로미스가 된다. **`c46d3da`가 고친 것과 정확히 같은 실패 형태**가, 하필 네트워크가 이미 실패했을 때만 도는 분기에 남아 있다 |
+| `routine-service.ts:66` | `listTodayLogs`의 `slotFor` 미보호 — 같은 파일 `:79-83`은 감싼다(비일관) |
+
+**B. `Result`를 반환하지 않으면서 거부까지 하는 것 (이중 위반)**
+
+| 위치 | 내용 |
+|---|---|
+| `routine-service.ts:124-125` | `flush()` → `offline-queue.ts:45,54,57,61`의 store 호출 무보호(`:48-52` try는 handler만 감쌈). `App.tsx:45,47`에서 `void` → sqlite 손상 시 **포그라운드 복귀마다** unhandled rejection |
+| `routine-service.ts:129-130` | `pendingCount()` → `db.getFirstAsync`. react-query `queryFn`이라 쿼리 에러로 격하되긴 함 |
+| `push.ts:12-13` | `permissionStatus()` 무보호. `TodayScreen.tsx:55-81`의 async IIFE에 `.catch`가 없어 푸시 프롬프트 effect가 통째로 조용히 죽는다 |
+
+`getStore()` 자체는 안전하다 — `queue-singleton.ts:9-14`가 내부에서 잡는다.
+
+해소된 것: `codeFromErrorBody`(`result.ts:89-94`)가 EF 응답 `{error:{code,message}}`를 파싱하고,
+`auth-service.ts:122-131`이 `FunctionsHttpError.context`를 duck-typing으로 읽는다.
+`AUTH_REVERIFY`는 `USER_FACING`(`result.ts:51`)이라 Sentry를 오염시키지 않는다.
 
 해소: `codeFromErrorBody`(`result.ts:89-94`)가 EF 응답 `{error:{code,message}}`를 파싱하고,
 `auth-service.ts:122-131`이 `FunctionsHttpError.context`를 duck-typing으로 읽는다.
@@ -135,14 +202,34 @@ pgTAP **7파일 40 assertion**(v0.2 대비 +9), vitest **41 통과**/1 스킵, E
 
 | 항목 | 내용 |
 |---|---|
-| **Maestro E2E (부분)** | `.maestro/flows/` 5개 + `subflows/dev-client-ready.yaml` + `reset-test-data.sql` + README. 선택자는 전부 `id:` 기반. **시뮬레이터에서 실제 실행해 선택자·조작 메커니즘을 검증했고 그 과정에서 결함 2건을 찾아 고쳤다.** 다만 흐름 완주는 테스트 계정 대기. CI·npm 스크립트 미연결 |
+| **Maestro E2E (부분)** | **흐름 01~05가 시뮬레이터에서 5/5 완주했다.** 서버 도달까지 대조(가입 후 `users=1/profiles=1/pets=1/pet_routines=5`, kong 로그 RPC 각 1회, 종료 후 `routine_logs=0`). 이 실행이 앱 결함 4건을 찾아냈다. 그러나 **실물 기기·Android·원격 Supabase 미검증**이라 ✅로 올리지 않는다. Android는 iOS의 `checked`/`enabled` 속성 제약이 반대로 동작할 수 있어 `text: '1'` 매처를 그대로 옮길 수 없다(`.maestro/README.md:258-264`). CI·npm 스크립트도 여전히 미연결 — `ci.yml`에 maestro 스텝 0건 |
 | 동시성 테스트 | `02_routine_concurrency.test.sql` — "완료자 안내" assert 없음, 순차 시뮬레이션 |
 | 추모 경계 | `0001:112` 7일 **초과** 거부 분기 무커버 |
 | 신고 티어 | `report_tier_for`(SQL) ↔ `report-tiers.ts` 교차 검증 부재, T2 무검증 |
 | 오프라인 재동기화 | 단위 테스트만 — 실기기 왕복 미검증 (Maestro 기내모드는 Android 전용) |
-| **UI 테스트 0** | `.test.tsx` 없음. `vitest.config.ts` include가 `*.test.ts`만 매치. E2E가 의존하는 testID 40개를 검증하는 자동 테스트가 없다 |
+| **UI 테스트 0** | `.test.tsx` 없음. `vitest.config.ts:5` include가 `*.test.ts`만 매치. E2E가 의존하는 testID 48개를 검증하는 자동 테스트가 없다 |
 
 `supabase/functions/*`는 `eslint.config.js:11`·`ci.yml:20` **양쪽 모두에서 제외**돼 Deno 체크 스텝이 없다.
+
+### 이 사이클이 드러낸 테스트 갭 자체
+
+루틴 완료 결함은 **typecheck·eslint·vitest를 전부 통과하면서 기능이 죽어 있던** 사례다.
+원인은 실행 환경 차이다 — Node에는 `crypto.randomUUID`가 있고 Hermes에는 없다.
+
+회귀 테스트는 생겼다. `uuid.test.ts:8-17`의 `withoutWebCrypto()`가 `globalThis.crypto`를
+제거해 Hermes를 재현하고 무예외·v4 형식·1000건 무충돌을 검증한다. 그러나 **구조적으로는
+닫히지 않았다.**
+
+1. **기본 환경이 여전히 Node다.** `vitest.config.ts:6` `environment: 'node'`.
+   Hermes 재현은 한 파일이 `crypto` 하나에 대해서만 수동으로 한다.
+2. **재발 방지 장치가 없다.** `no-restricted-globals` 류 규칙이 없어, 내일 다른 파일에
+   `crypto.randomUUID()`를 써도 세 검사가 전부 통과한다. **고친 것은 인스턴스 1건이지
+   클래스가 아니다.**
+3. **같은 클래스가 남아 있다.** `routine-slots.ts:14`의 `Intl.DateTimeFormat(..., {timeZone})` —
+   Node는 full ICU, Hermes는 역사적으로 미탑재. 결함은 아니다(흐름 01·02가 `slotFor` 실행을
+   요구하므로 시뮬레이터에서 사실상 검증됐다). 다만 **검증한 주체가 테스트 스위트가 아니라
+   E2E 실행이라는 점이 이 항목의 논지 그 자체**다.
+4. 그리고 그 E2E는 아직 CI에 없다.
 
 ---
 
@@ -156,12 +243,29 @@ pgTAP **7파일 40 assertion**(v0.2 대비 +9), vitest **41 통과**/1 스킵, E
 
 ---
 
-## H. Plan FR-01~16 (75.0%)
+## H. Plan FR-01~16 (71.9%, ▼3.1)
 
-### ⚠️ 잔여 8건
+### ⚠️ 잔여 9건
 
-FR-01 소셜 로그인 3종 · FR-06 streak · FR-11 운영자 대시보드(`apps/admin` 부재 확인) ·
-FR-14 푸시 실발송 · FR-15 care_schedules UI · 피드 페이지네이션 · 가족 멤버 관리 · 추모 프로필 뷰
+FR-01 소셜 로그인 2종(Kakao·Google) · FR-06 streak · **FR-07 오프라인 기록(신규 강등 ✅→⚠️)** ·
+FR-11 운영자 대시보드(`apps/admin` 부재 확인) · FR-14 푸시 실발송 · FR-15 care_schedules UI ·
+피드 페이지네이션 · 가족 멤버 관리 · 추모 프로필 뷰
+
+**FR-07 강등 사유.** 루틴 완료 결함이 증명한 것은 "온라인 경로가 깨졌다"가 아니라
+**`routine-service.ts:99-109`의 오프라인 분기가 한 번도 실행된 적 없다**는 것이다.
+수정 후에도 이 분기는 여전히 미실행이다 — E2E가 검증한 것은 온라인 경로뿐이고
+(kong 로그의 RPC 1회), Maestro iOS는 기내 모드를 제어할 수 없다(Android 전용).
+게다가 그 미실행 분기에 D 카테고리가 지적한 같은 클래스의 결함(`:100-101` enqueue 미보호)이
+남아 있다. 코드·단위 테스트(`offline-queue.test.ts` 6건)·sqlite 배선은 있으나 실행 검증 0.
+
+**FR-01·FR-06은 ⚠️ 유지지만 사유가 바뀌었다.** FR-01의 세션 지속은 `auth-storage.ts` +
+흐름 02~05의 앱 재시작 통과로 해소됐고, 잔여는 Kakao·Google 미착수다. FR-06의 v0.3 사유는
+"streak 미구현"이었으나 실제로는 기능 전체가 죽어 있었다. 지금은 실행 검증됐고
+잔여 갭은 원래 적혀 있던 streak 하나다 — **숫자는 같고 사유가 처음으로 사실과 일치한다.**
+
+> **FR 번호 주의.** Plan 정본(`lobit.plan.md:74-76`)에서 FR-05는 수명주기(memorial),
+> **FR-06이 일일 루틴 체크**, FR-07이 오프라인 기록이다. "완료 취소"는 독립 FR이 없고
+> Design §5.2의 Act-4 결정 사항이라 C 카테고리 항목이다.
 
 ---
 
@@ -181,7 +285,7 @@ v0.2의 8건 중 3건이 해소되고, 신규 1건이 추가됐다.
 |:--:|---|---|:--:|---|
 | **9** | **환경 분리 (신규)** | `eas.json` · `apps/mobile/.env` · `scripts/preflight-release.mjs` | ⚠️ 부분 | **개발 경로는 해소.** development·development-simulator 프로파일과 로컬 `.env`를 로컬 Supabase 스택(`http://127.0.0.1:54321`)으로 전환했다. 번들에 원격 URL이 0회, 로컬 URL이 2회 포함되는 것으로 검증. preflight에 분리 검사를 추가해 개발↔출시 백엔드가 같아지면 실패한다(회귀 재현으로 확인). **preview도 전용 프로젝트로 분리 완료**(`yuowtahjkfzqhcgqluoi`, ap-northeast-2 서울 — 처리방침 기재와 일치). 4개 프로파일이 3개 백엔드(로컬 / preview / production)로 갈라졌고 preflight 경고도 해소. preview 프로젝트에 **스키마 12개 마이그레이션 + Edge Function 4종 적용 완료**(관리 API 경유, production과 테이블 23·함수 24·트리거 8·정책 34 일치, EF sha256 동일). 두 프로젝트 모두 Apple provider 활성화(`apple=true`, Client IDs `app.lobit.mobile`) |
 | 4 | 루틴 알림 전 경로 미작동 | `push-dispatch/index.ts:21-26` FCM TODO / 마이그레이션 12개에 `cron.schedule` **0건** (`0010:91`의 "0011에 위임" 미이행) | ❌ | Firebase 대기 |
-| 5 | E2E 흐름 미완주 | `.maestro/README.md` 검증 현황 | ⚠️ 부분 | **선택자·조작 메커니즘은 실행 검증 완료**(testID→resource-id 노출, RN Button 터치 대상 부착, assertVisible·tapOn·inputText·조건부 runFlow 동작). 실행으로 결함 2건 발견·수정(`clearState`가 dev-client 서버 주소 삭제, 콜드 스타트 런처 개입). **흐름 5개 완주는 Supabase Test OTP 테스트 계정 대기** |
+| 5 | E2E 흐름 — 실기기·Android 미검증 | `.maestro/README.md:222-264` | ⚠️ 부분 | **흐름 01~05 시뮬레이터 5/5 완주**(iPhone 15 Pro, iOS 17.0, dev-client, 로컬 스택). 서버 도달까지 대조. OTP는 인증 우회 없이 `otp-server.py`가 DB의 `sha224(email+otp)` 해시를 역산해 해결. **이 실행이 앱 결함 4건을 찾아냈다**(루틴 완료 미도달·세션 미저장·온보딩 Alert 차단·`tabBarButtonTestID`) — 전부 수정. **잔여: 실물 기기 1회, Android, 원격 Supabase, CI 연결.** Android는 iOS 속성 제약 때문에 매처를 그대로 옮길 수 없다 |
 | 6 | 소셜 로그인 | Apple 구현 완료 / Kakao·Google 미착수 | ⚠️ 부분 | **Apple 구현 완료** — `expo-apple-authentication` 도입, `auth-service.signInWithApple()`(identityToken → `signInWithIdToken`), 신규 EF `apple-token-exchange`(authorization code → refresh token 저장, preview 배포·대조 완료), 온보딩에 Apple 버튼(미지원 기기에서는 숨김, 시뮬레이터 실행으로 확인). **잔여**: Supabase 대시보드 Apple provider 활성화(현재 `apple:false`), 실기기 검증, Kakao(OIDC 키)·Google(google-services.json) |
 | 7 | 계측 실수집 0건 | `eas.json` 전 프로파일 `EXPO_PUBLIC_POSTHOG_KEY` 부재 → `services/analytics.ts:30` 조기 반환 | ⚠️ 부분 | 키 발급 대기. preflight가 감지하나 빌드 경로 미연결이라 실질 게이트 아님 |
 | 8 | crash-free 측정 불가 | `eas.json` 전 프로파일 `EXPO_PUBLIC_SENTRY_DSN` 부재 → `lib/sentry.ts:7` 조기 반환 | ⚠️ 부분 | 동일 |
@@ -204,13 +308,18 @@ v0.2의 8건 중 3건이 해소되고, 신규 1건이 추가됐다.
 4. **🟡 피드가 계측·접근성 사각지대** — `FeedScreen.tsx`·`CommentsModal.tsx`의 testID 0·accessibility 0. `♥`·`💬`·`☆`·`신고`가 전부 무라벨 글리프 버튼이고 Maestro 흐름도 없다.
 5. **🟡 UI 테스트 0** — F 카테고리에 반영.
 6. **🟡 `git show 7ce22fe:.env.example`에 실제 키 잔존** — 현재 파일에서는 제거됐으나 이력에 남아 있다. 회수 여부는 정책 판단.
+7. **🔴 `feed-service.ts`의 `user.user!.id` 6건** (v0.4 신규) — 세션 만료 상태에서 좋아요·댓글·저장·신고·차단이 `Result` 에러가 아니라 `TypeError` 크래시로 나온다. `settings-service.ts:42,63`도 동일. D 카테고리에 반영했으나 사용자 노출도가 높아 별도 표기한다.
+8. **🟡 `push.ts`의 무보호 권한 호출** (v0.4 신규) — `permissionStatus()`(`:12-13`)와 `requestAndRegister()`의 `requestPermissionsAsync()`(`:17`)가 try 밖이고 호출부가 `void`라, 실패하면 푸시 프롬프트 effect가 통째로 조용히 죽는다.
 
 ---
 
 ## 접근성·계측 진척
 
-- **testID 40개 / accessibility 22개.** 편중이 크다 — `OnboardingScreen` 17·15, `ProfileScreen` 14·2, `RoutineCard` 1·4, `TodayScreen` 3·0, `ConsentSettings` 3·1, **`FeedScreen`·`CommentsModal` 0·0**.
-- `RoutineCard`는 `accessibilityRole="checkbox"` + `accessibilityState.checked`로 E2E가 상태를 텍스트 없이 읽을 수 있다.
+- **testID 48개 / accessibility 22개.** 편중이 크다 — `OnboardingScreen`·`ProfileScreen`에 몰려 있고 **`FeedScreen`·`CommentsModal`은 0·0**이다.
+- `RoutineCard`는 `accessibilityRole="checkbox"` + `accessibilityState.checked`를 쓰지만,
+  **iOS에서 Maestro는 이 값을 `checked` 속성에 반영하지 않는다.** 흐름 02는 앱이 직접 렌더하는
+  진행률(`0 / 5 완료`)로 판정한다. 동의 스위치의 `disabled`도 마찬가지다(`enabled=true`로 덤프).
+  `selected`는 정상 동작한다. 상세는 `.maestro/README.md:178-199`.
 - **태소노미 19/20 발행** — 미발행은 `push_opened` 하나이며, 알림 응답 리스너 자체가 없다(`push.ts`는 권한·토큰만).
 - **공통 속성 `app_version`·`locale`·`pet_id` 여전히 0건** — `services/analytics.ts:34-39`가 properties를 그대로 전달하고 super properties를 등록하지 않는다. `report_submitted`에 `tier` 미부착(`feed-service.ts:218`).
 
@@ -220,7 +329,7 @@ v0.2의 8건 중 3건이 해소되고, 신규 1건이 추가됐다.
 
 C·D·F 카테고리의 ⚠️ 항목 전체 + 아래.
 
-`crypto.randomUUID()`가 try 밖 + 폴리필 미설치(`routine-service.ts:83`) · `report_submitted`에 `tier` 미부착(`feed-service.ts:218`) · `push_opened` 미발행(응답 리스너 없음) · 공통 속성 `app_version`·`locale`·`pet_id` 전부 미부착(`services/analytics.ts:34-39`) · 접근성 속성 0건(`accessibility*` 전 소스 무매치, Plan §3.2 NFR) · media-ingest가 모든 RPC 실패를 429로 매핑(`media-ingest/index.ts:38-40`)
+~~`crypto.randomUUID()`가 try 밖 + 폴리필 미설치~~ — **해소(`c46d3da`). 이것이 🟡가 아니라 출시 차단급 결함이었다는 것이 v0.4의 핵심 발견이다.** 같은 클래스의 잔여분은 D 카테고리 참조 · `report_submitted`에 `tier` 미부착(`feed-service.ts:218`) · `push_opened` 미발행(응답 리스너 없음) · 공통 속성 `app_version`·`locale`·`pet_id` 전부 미부착(`services/analytics.ts:34-39`) · 접근성 속성 0건(`accessibility*` 전 소스 무매치, Plan §3.2 NFR) · media-ingest가 모든 RPC 실패를 429로 매핑(`media-ingest/index.ts:38-40`)
 
 ---
 
@@ -300,20 +409,29 @@ lint·typecheck 양쪽에서 제외), EAS Build는 시뮬레이터 프로파일�
 
 외부 의존 없이 지금 착수 가능한 순서다.
 
-1. ~~**`eas.json` 환경 분리**~~ (신규 🔴#9) — **완료.** development 계열을 로컬 스택으로 전환하고 preflight에 회귀 검사 추가. preview↔production 분리는 유료 프로젝트 결정 대기
-2. **Maestro 1회 실행** (🔴#5) — `development-simulator` 빌드가 이미 설치돼 있어 재빌드 불필요. #5를 ⚠️→✅로 올리는 유일한 경로. F 72.7%→81.8%, 총괄 약 86%
-3. **preflight를 CI release 잡 또는 eas hook에 연결** — 감지 장치를 실제 게이트로
-4. **신고 사유 10종 노출** — T1 2종(`location_exposed`·`poison_trap`)이 UI에서 도달 불가. 라벨은 이미 있어 배선만
-5. **`resetAnalytics` 로그아웃 배선** · **`post_media` 보상 처리**
+1. ~~**`eas.json` 환경 분리**~~ (🔴#9) — 완료
+2. ~~**Maestro 1회 실행**~~ (🔴#5) — **완료.** 시뮬레이터 5/5 완주. 총괄이 오르는 대신
+   v0.3의 과대 계상이 드러났다. 실기기·Android·CI 연결이 남아 ⚠️ 유지
+3. **§6.2 위반 일괄 수정** (D 78.6→92.9, 총괄 +0.5%p) — `feed-service` 6건·`settings-service`
+   2건은 `user.user?.id` 확인 후 `err('AUTH_REVERIFY')` 반환, `routine-service.ts:100-101`·
+   `:124-130`과 `push.ts:12-17`은 try 확장. 반나절 규모이고 사용자 노출도가 가장 높다
+4. **오프라인 분기 실행 검증** (H FR-07 ⚠️→✅, +0.5%p) — Maestro iOS로는 불가.
+   ① Android에서 `setAirplaneMode` 흐름 추가 ② iOS 수동 QA 1회 중 택일.
+   ①이면 Android 미검증 해소와 F의 Maestro 항목까지 함께 올라간다
+5. **Maestro를 CI에 연결 + `no-restricted-globals` 규칙 추가** — 4번과 묶어서.
+   규칙이 없으면 이번 결함 클래스가 그대로 재발한다
+6. **streak 구현** (C·H 동시, +1.0%p) — `routine_logs`에 데이터가 있어 서버 작업이 작다
+7. **`resetAnalytics` 로그아웃 배선** · **`post_media` 보상 처리**
 
-위 5건을 모두 처리해도 #4·#6이 외부 계정에 막혀 총괄은 **86~87%대**에 머문다.
-**90% 게이트 도달에는 FCM+cron 또는 소셜 로그인 중 최소 하나가 필요하다.**
+3~7을 모두 처리해도 #4(FCM+cron)·#6(소셜 2종)이 외부 계정에 막혀 총괄은 **87~88%대**다.
+**90% 게이트 도달에는 FCM+cron 또는 Kakao/Google 중 최소 하나가 필요하다** — v0.3의 결론 그대로다.
 
 ---
 
 ## 미확인 영역 (판정에서 제외)
 
-- Maestro 실행 결과 — 흐름 5개 모두 실행 이력 0
+- **실물 기기·Android 실행** — 시뮬레이터(iPhone 15 Pro, iOS 17.0)만 검증됨
+- **원격(preview) Supabase 대상 E2E** — 로컬 스택으로만 돌렸다
 - EAS 프로덕션 빌드 실행 이력 (시뮬레이터 프로파일만 FINISHED)
 - 법무 진행(OQ-1·OQ-3), 시드 콘텐츠 운영 준비, 모더레이션 가이드라인
 - `.env.example` 실키의 git 이력 회수 여부 — 정책 판단 영역
@@ -330,3 +448,4 @@ lint·typecheck 양쪽에서 제외), EAS Build는 시뮬레이터 프로파일�
 | 0.1 | 2026-08-07 | Initial gap analysis — Match Rate 61.0% (100항목) | gap-detector |
 | 0.2 | 2026-08-09 | Act 사이클 6회 반영 재산정 — **82.2%** (101항목). 항목 재구성 + E2E 실체·cron 스케줄·계측 SDK 실배선 신규 점검. 🔴 8건 도출, 이전 🔴 2건 해소 확인. 기록돼 있던 90%는 과대 산정으로 정정 | gap-detector + 메인 세션 코드 재확인 |
 | 0.3 | 2026-08-09 | 차단 갭 조치 반영 — **85.1%** (101항목). ❌ 2건 → 0건. 🔴 #1·#2·#3 해소, #5·#7·#8 부분. 신규 🔴 #9(환경 분리 없음) 도출. gap-detector의 "0012가 0011 하드닝을 되돌림" 지적은 오탐으로 확인해 제외(권한 재조회). 신고 사유 분모 4/8 → 4/10 정정 | gap-detector + 메인 세션 코드·DB 재확인 |
+| 0.4 | 2026-08-09 | **처음으로 실행 근거 기반 산정** — Maestro 흐름 5개를 시뮬레이터에서 완주시켜 판정. **84.2%** (101항목, ▼0.9). 기능은 후퇴하지 않았고 오히려 앱이 처음 동작하게 됐으나, v0.3이 선반영해 둔 크레딧이 회수됐다(v0.3 실제 추정 79.2% → 84.2%, 실질 +5.0%p). 실행이 앱 결함 4건을 찾아냈고 그중 루틴 완료(FR-06)는 온라인·오프라인 경로가 **둘 다** 죽어 있던 출시 차단급이었다. D 85.7→78.6(§6.2 위반이 4개 서비스 파일에 잔존), H 75.0→71.9(FR-07 오프라인 분기 실행 이력 0으로 강등). #5는 실기기·Android 미검증이라 ⚠️ 유지. Plan FR 번호 오기(FR-05↔FR-06) 정정 | gap-detector + 메인 세션 실행·코드 재확인 |

@@ -240,7 +240,7 @@ React Native의 `Alert`는 OS 다이얼로그로 렌더되어 `testID`를 붙일
 | 탭 testID가 안 붙음 | `tab-*` 선택자 미노출 | `tabBarTestID`는 Navigation v6 옵션 | v7의 `tabBarButtonTestID`로 |
 | **루틴 완료가 서버에 기록되지 않음** | 화면은 완료로 바뀌는데 `routine_logs`에 행이 없고 요청 자체가 없음 | `crypto.randomUUID()` — RN/Hermes에 전역 `crypto`가 없고 `expo/winter`도 채워주지 않는다. `try` 밖이라 `complete()`가 거부된 프로미스가 되고 Alert도 큐 적재도 건너뜀 | `lib/uuid.ts`의 `newIdempotencyKey()` (폴백 포함) |
 
-마지막 항목은 **핵심 루프(FR-05) 전체가 동작하지 않던 출시 차단급 결함**이다.
+마지막 항목은 **핵심 루프(FR-06 일일 루틴 체크) 전체가 동작하지 않던 출시 차단급 결함**이다.
 vitest는 Node에 `crypto.randomUUID`가 있어 통과했고, 실행해 보고서야 드러났다.
 
 ### 실행 환경에서 겪은 것

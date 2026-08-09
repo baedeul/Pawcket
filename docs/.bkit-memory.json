@@ -10,20 +10,21 @@
     {
       "feature": "lobit",
       "phase": "check",
-      "matchRate": 85.1,
-      "iterationCount": 6,
+      "matchRate": 84.2,
+      "iterationCount": 7,
       "analysisDoc": "docs/03-analysis/lobit.analysis.md",
       "planDoc": "docs/01-plan/features/lobit.plan.md",
       "designDoc": "docs/02-design/features/lobit.design.md",
       "baseline": "docs/lobit-PRD-v1.1.md",
-      "updatedAt": "2026-08-09T04:30:00.000Z",
+      "updatedAt": "2026-08-09T14:20:00.000Z",
       "matchRateHistory": [
         61,
         90,
         82.2,
-        85.1
+        85.1,
+        84.2
       ],
-      "note": "v0.3 재산정 85.1% — ❌ 0건. 차단 갭 6건(외부 의존 3, 즉시 가능 3). 게이트1 DoD 미충족",
+      "note": "v0.4 재산정 84.2% — 처음으로 실행 근거 기반. Maestro 5/5 완주(시뮬레이터)가 앱 결함 4건 적발, 루틴 완료(FR-06)는 온·오프라인 경로 모두 죽어 있던 출시 차단급. 기능은 복구됐으나 v0.3이 선반영한 크레딧 회수로 ▼0.9. v0.3 실제 추정 79.2% → 84.2%(실질 +5.0). D 78.6(§6.2 위반 4개 파일 잔존), H 71.9(FR-07 오프라인 분기 실행 이력 0). #5는 실기기·Android 미검증으로 부분 유지",
       "gapSummary": {
         "blocking": 6,
         "blockingActionable": 3,
