@@ -6,12 +6,11 @@
 # 반복 실행: 초기화 스크립트를 먼저 돌려야 한다. 계정이 남아 있으면 세션 복원으로 오늘 탭에 진입하는데,
 #            아래 preamble이 로그아웃시켜 온보딩으로 되돌린다. 다만 profiles 행이 남아 있으면
 #            로그인 직후 오늘 탭으로 건너뛰므로 reset-test-data.sql이 여전히 필요하다.
+# 파라미터는 실행 시 -e 로 주입한다 (README 참조).
+#   maestro test -e MAESTRO_APP_ID=... -e E2E_EMAIL=... -e E2E_HANDLE=... -e E2E_PET_NAME=...
+# 여기에 `env:` 블록으로 ${E2E_EMAIL} 같은 자기 참조를 두면 빈 값으로 치환된다 —
+# 실행으로 확인했다(이메일이 리터럴 "${E2E_EMAIL}"로 입력돼 서버가 형식 오류로 거절).
 appId: ${MAESTRO_APP_ID}
-env:
-  E2E_EMAIL: ${E2E_EMAIL}
-  E2E_OTP: ${E2E_OTP}
-  E2E_HANDLE: ${E2E_HANDLE}
-  E2E_PET_NAME: ${E2E_PET_NAME}
 ---
 - launchApp
 - runFlow: ../subflows/dev-client-ready.yaml
@@ -40,34 +39,94 @@ env:
 
 - assertVisible:
     id: 'onboarding-otp-input'
+
+# 로컬 스택에는 메일 캐처가 없고 CLI 2.112는 고정 테스트 OTP를 지원하지 않는다.
+# otp-server.py가 GoTrue의 sha224(email+otp) 해시에서 6자리를 역산해 돌려준다 —
+# 사람이 메일함을 확인하는 동작의 대체일 뿐, 앱은 실제 verifyOtp 경로를 그대로 탄다.
+- runScript: ../scripts/get-otp.js
 - tapOn:
     id: 'onboarding-otp-input'
-- inputText: ${E2E_OTP}
-- hideKeyboard
+- inputText: ${output.otp}
+# 숫자 키패드에는 dismiss 액션이 없어 hideKeyboard가 실패한다(실행으로 확인).
+# 비대화형 요소를 탭해 키보드를 내린다.
+- tapOn:
+    id: 'onboarding-title'
 - tapOn:
     id: 'onboarding-login-submit'
 
 # ── 프로필·동의 (1 / 3)
+#
+# tapOn 직후 포커스가 잡히기 전에 inputText가 나가면 Maestro는 COMPLETED로 보고하지만
+# 값은 비어 있다(실행으로 확인). 대기를 늘려 추측하는 대신 값을 확인하고 실패 시 다시 친다.
+# eraseText는 부분 입력이 남았을 때 이어 붙는 것을 막는다.
+# 키보드는 hideKeyboard 대신 제목 탭으로 닫는다 — iOS 기본 키보드에서 dismiss가 실패한다.
 - assertVisible:
     id: 'onboarding-birthdate-input'
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'onboarding-birthdate-input'
+      - eraseText
+      - inputText: '2000-01-01'
+      - assertVisible:
+          id: 'onboarding-birthdate-input'
+          text: '2000-01-01'
 - tapOn:
-    id: 'onboarding-birthdate-input'
-- inputText: '2000-01-01'
-- hideKeyboard
-- tapOn:
-    id: 'onboarding-handle-input'
-- inputText: ${E2E_HANDLE}
-- hideKeyboard
-- tapOn:
-    id: 'onboarding-displayname-input'
-- inputText: ${E2E_HANDLE}
-- hideKeyboard
+    id: 'onboarding-profile-title'
 
-# 필수 동의 2건만 켠다 — 선택 동의는 흐름 3에서 다룬다
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'onboarding-handle-input'
+      - eraseText
+      - inputText: ${E2E_HANDLE}
+      - assertVisible:
+          id: 'onboarding-handle-input'
+          text: ${E2E_HANDLE}
 - tapOn:
+    id: 'onboarding-profile-title'
+
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'onboarding-displayname-input'
+      - eraseText
+      - inputText: ${E2E_HANDLE}
+      - assertVisible:
+          id: 'onboarding-displayname-input'
+          text: ${E2E_HANDLE}
+- tapOn:
+    id: 'onboarding-profile-title'
+
+# 필수 동의 2건만 켠다 — 선택 동의는 흐름 3에서 다룬다.
+# 꺼져 있을 때만 탭해 멱등하게 만든다. retry로 감싸면 성공한 탭을 다시 눌러 꺼버릴 수 있다.
+- runFlow:
+    when:
+      visible:
+        id: 'onboarding-consent-tos'
+        checked: false
+    commands:
+      - tapOn:
+          id: 'onboarding-consent-tos'
+- assertVisible:
     id: 'onboarding-consent-tos'
-- tapOn:
+    checked: true
+
+- runFlow:
+    when:
+      visible:
+        id: 'onboarding-consent-privacy'
+        checked: false
+    commands:
+      - tapOn:
+          id: 'onboarding-consent-privacy'
+- assertVisible:
     id: 'onboarding-consent-privacy'
+    checked: true
+
 - tapOn:
     id: 'onboarding-profile-submit'
 
@@ -77,7 +136,8 @@ env:
 - tapOn:
     id: 'onboarding-pet-name-input'
 - inputText: ${E2E_PET_NAME}
-- hideKeyboard
+- tapOn:
+    id: 'onboarding-pet-title'
 - tapOn:
     id: 'onboarding-species-dog'
 - assertVisible:

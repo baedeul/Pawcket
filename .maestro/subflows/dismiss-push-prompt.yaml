@@ -1,0 +1,15 @@
+# 루틴 알림 권한 프롬프트를 닫는다.
+#
+# TodayScreen은 마운트 시 "루틴 알림을 켤까요?" Alert을 띄운다 (PRD 8.4, 설계대로의 동작).
+# user_settings.push_prompt_seen에 1회만 노출되도록 기록하지만, E2E는 매번 DB를 초기화하므로
+# 다시 뜬다. 네이티브 Alert이라 계층 덤프에 잡히지 않으면서 모든 탭을 가로챈다 —
+# 이것 때문에 흐름 02~05가 "탭이 COMPLETED인데 화면이 안 바뀌는" 형태로 실패했다.
+#
+# '나중에'를 고른다. 권한을 실제로 켜면 시뮬레이터가 OS 권한 다이얼로그를 한 번 더 띄운다.
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow:
+    when:
+      visible: '루틴 알림을 켤까요?'
+    commands:
+      - tapOn: '나중에'

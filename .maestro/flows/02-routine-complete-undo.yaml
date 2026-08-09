@@ -9,29 +9,67 @@ appId: ${MAESTRO_APP_ID}
 ---
 - launchApp
 - runFlow: ../subflows/dev-client-ready.yaml
+
+# 앱 재시작 후 hasProfile 조회가 끝나야 탭바가 뜬다(App.tsx). 그전에는 온보딩 화면이므로
+# 곧바로 탭을 누르면 실패한다 — 실행으로 확인했다.
+- extendedWaitUntil:
+    visible:
+      id: 'tab-today'
+    timeout: 60000
+# 알림 권한 Alert은 TodayScreen이 마운트된 뒤에야 뜬다. 탭바를 기다린 다음 닫아야
+# 조건 검사가 헛치지 않는다. 네이티브 Alert이라 계층 덤프에는 안 잡히면서 모든 탭을
+# 가로챈다 — 흐름 02~05가 "탭은 COMPLETED인데 화면이 안 바뀌는" 형태로 실패했던 원인.
+- runFlow: ../subflows/dismiss-push-prompt.yaml
 - tapOn:
     id: 'tab-today'
 
-# ── 시작 상태 고정: 첫 카드가 미완료여야 한다
+# 완료 여부는 today-progress의 "n / 5 완료"로 판정한다.
+# checked: false/true를 쓰지 않는 이유: iOS에서 Maestro의 checked 속성은 RN
+# accessibilityState.checked를 반영하지 않는다 — 카드가 실제로 완료돼도 checked=false로
+# 덤프된다(실행으로 확인). 진행률은 TodayScreen이 직접 렌더하는 값이라 서버 왕복 결과를
+# 그대로 보여주고, 취소까지 되돌아왔는지도 한 번에 드러난다.
+
+# ── 시작 상태 고정: 완료 0건
 - assertVisible:
-    id: 'routine-card-0'
-    checked: false
+    id: 'today-progress'
+    text: '0 / 5 완료'
 
 # ── 완료
 - tapOn:
     id: 'routine-card-0'
 - assertVisible:
-    id: 'routine-card-0'
-    checked: true
+    id: 'today-progress'
+    text: '1 / 5 완료'
+# 카드 자체의 상태도 확인한다. 'checkbox, checked'는 RN이 accessibilityRole·
+# accessibilityState를 iOS 접근성 값으로 직렬화한 문자열이지 화면 문구가 아니다.
+# 카드 안의 "완료 · 탭해서 취소"로 확인할 수 없는 이유: RoutineCard가
+# accessibilityLabel을 가진 단일 접근성 요소라 자식 Text가 계층에 올라오지 않는다.
 - assertVisible:
-    text: '완료 · 탭해서 취소' # 보조 assertion — RoutineCard의 고정 문구
+    id: 'routine-card-0'
+    text: 'checkbox, checked'
 
 # ── 완료 취소 (네이티브 Alert 경유 — OS 다이얼로그라 testID 부여 불가, README 참조)
-- tapOn:
-    id: 'routine-card-0'
-- tapOn: '취소하기'
+#
+# 완료 직후에는 취소가 열리지 않는다. 화면의 "1 / 5 완료"는 낙관적 반영이라 서버 로그가
+# 아직 도착하기 전일 수 있고, 그 상태에서 카드를 누르면 TodayScreen이 확인 다이얼로그 대신
+# "잠시 후 취소할 수 있어요" 가드를 띄운다(TodayScreen.tsx onUndo). 설계대로의 동작이므로
+# 흐름이 기다려야 한다. 동기화 완료를 알리는 UI 신호가 없어 재시도로 처리한다.
+- retry:
+    maxRetries: 6
+    commands:
+      # 직전 시도에서 가드가 떴다면 먼저 닫는다 (Alert이 카드 탭을 가로챈다)
+      - runFlow:
+          when:
+            visible: '잠시 후 취소할 수 있어요'
+          commands:
+            - tapOn: 'OK'
+      - tapOn:
+          id: 'routine-card-0'
+      - tapOn: '취소하기'
 
 # ── 종료 상태: 시작 상태로 복원
 - assertVisible:
+    id: 'today-progress'
+    text: '0 / 5 완료'
+- assertVisible:
     id: 'routine-card-0'
-    checked: false

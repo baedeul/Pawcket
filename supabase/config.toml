@@ -113,7 +113,11 @@ port = 54324
 # sender_name = "Admin"
 
 [storage]
-enabled = true
+# 로컬에서만 끔 — 이 환경에서 storage 컨테이너가 로그 없이 unhealthy로 죽어 스택 전체가
+# 기동되지 않는다. Maestro 흐름 01~05는 이미지 업로드를 쓰지 않아 영향이 없다.
+# media-ingest·EXIF 통합 테스트를 로컬에서 돌릴 때는 다시 true로 바꿀 것.
+# 원격(preview·production)에는 영향 없음 — 이 파일은 로컬 스택 전용이다.
+enabled = false
 # The maximum file size allowed (e.g. "5MB", "500KB").
 file_size_limit = "50MiB"
 
@@ -232,6 +236,10 @@ max_frequency = "1s"
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 3600
+
+# 고정 OTP는 여기에 넣을 수 없다. CLI 2.112의 config.toml은 [auth.email.test_otp]를
+# 지원하지 않는다(SMS 쪽 GOTRUE_SMS_TEST_OTP만 있다). 로컬 E2E는 대신
+# .maestro/otp-server.py가 DB에서 코드를 꺼내 쓴다 — .maestro/README.md 참조.
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]

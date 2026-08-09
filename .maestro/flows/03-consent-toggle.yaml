@@ -9,6 +9,17 @@ appId: ${MAESTRO_APP_ID}
 ---
 - launchApp
 - runFlow: ../subflows/dev-client-ready.yaml
+
+# 앱 재시작 후 hasProfile 조회가 끝나야 탭바가 뜬다(App.tsx). 그전에는 온보딩 화면이므로
+# 곧바로 탭을 누르면 실패한다 — 실행으로 확인했다.
+- extendedWaitUntil:
+    visible:
+      id: 'tab-profile'
+    timeout: 60000
+# 알림 권한 Alert은 TodayScreen이 마운트된 뒤에야 뜬다. 탭바를 기다린 다음 닫아야
+# 조건 검사가 헛치지 않는다. 네이티브 Alert이라 계층 덤프에는 안 잡히면서 모든 탭을
+# 가로챈다 — 흐름 02~05가 "탭은 COMPLETED인데 화면이 안 바뀌는" 형태로 실패했던 원인.
+- runFlow: ../subflows/dismiss-push-prompt.yaml
 - tapOn:
     id: 'tab-profile'
 - tapOn:
@@ -16,28 +27,44 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible:
     id: 'consent-settings'
 
-# ── 필수 동의는 잠겨 있어야 한다
+# 스위치 상태는 text로 판정한다 — iOS UISwitch의 접근성 값(1=켜짐, 0=꺼짐)이다.
+# enabled/checked 속성을 쓰지 않는 이유: Maestro가 iOS에서 RN의 disabled·
+# accessibilityState.checked를 그 속성들에 반영하지 않는다. 필수 스위치도 enabled=true로,
+# 켜진 스위치도 checked=false로 덤프된다(실행으로 확인). 화면 문구가 아니라 OS가 노출하는
+# 상태 값이고, 선택자는 id로 좁히므로 텍스트 매칭 규칙에 걸리지 않는다.
+
+# ── 필수 동의는 잠겨 있어야 한다: 눌러도 켜진 상태 그대로여야 한다
 - assertVisible:
     id: 'consent-switch-tos'
-    enabled: false
+    text: '1'
+- tapOn:
+    id: 'consent-switch-tos'
+- assertVisible:
+    id: 'consent-switch-tos'
+    text: '1'
 - assertVisible:
     id: 'consent-switch-privacy'
-    enabled: false
+    text: '1'
+- tapOn:
+    id: 'consent-switch-privacy'
+- assertVisible:
+    id: 'consent-switch-privacy'
+    text: '1'
 
 # ── 선택 동의 on → off
 - assertVisible:
     id: 'consent-switch-marketing'
-    checked: false
+    text: '0'
 - tapOn:
     id: 'consent-switch-marketing'
 - assertVisible:
     id: 'consent-switch-marketing'
-    checked: true
+    text: '1'
 - tapOn:
     id: 'consent-switch-marketing'
 - assertVisible:
     id: 'consent-switch-marketing'
-    checked: false
+    text: '0'
 
 - tapOn:
     id: 'consent-close'

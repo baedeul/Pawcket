@@ -3,7 +3,10 @@
 -- 흐름 1(온보딩)은 계정이 없는 상태에서만 성립하므로 매 회귀 전에 이 스크립트를 돌린다.
 -- :email 파라미터로 대상 계정을 지정한다 — 다른 계정은 건드리지 않는다.
 --
---   psql "$DATABASE_URL" -v email="'e2e@lobit.test'" -f .maestro/reset-test-data.sql
+--   psql "$DATABASE_URL" -v email=e2e@lobit.test -f .maestro/reset-test-data.sql
+--
+-- 따옴표를 붙이지 않는다. :'email' 이 인용을 붙여 주므로 호출부에서 또 감싸면
+-- 값 안에 따옴표가 남아 계정을 찾지 못한다.
 --
 -- 주의: 반드시 로컬 또는 전용 스테이징 프로젝트에서만 실행할 것.
 --       운영 프로젝트에 실행하면 해당 계정의 데이터가 복구 불가로 삭제된다.
@@ -12,14 +15,23 @@
 
 begin;
 
+-- psql 변수는 dollar-quoted 블록 안에서 치환되지 않는다. 그래서 블록 밖에서
+-- 세션 설정으로 옮겨 두고, 블록 안에서는 current_setting()으로 읽는다.
+select set_config('e2e.target_email', :'email', true);
+
 do $$
 declare
-  v_user uuid;
+  v_email text := current_setting('e2e.target_email', true);
+  v_user  uuid;
 begin
-  select id into v_user from auth.users where email = :email;
+  if v_email is null or v_email = '' then
+    raise exception 'email 파라미터가 필요합니다 (-v email=주소)';
+  end if;
+
+  select id into v_user from auth.users where email = v_email;
 
   if v_user is null then
-    raise notice '대상 계정 없음 — 이미 초기화된 상태';
+    raise notice '대상 계정 없음 — 이미 초기화된 상태 (%)', v_email;
     return;
   end if;
 
@@ -36,7 +48,7 @@ begin
   -- 4) auth user 삭제 → profiles·consents·points·push_tokens 등이 FK cascade로 정리
   delete from auth.users where id = v_user;
 
-  raise notice '초기화 완료: %', :email;
+  raise notice '초기화 완료: %', v_email;
 end $$;
 
 commit;

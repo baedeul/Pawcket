@@ -10,6 +10,17 @@ appId: ${MAESTRO_APP_ID}
 ---
 - launchApp
 - runFlow: ../subflows/dev-client-ready.yaml
+
+# 앱 재시작 후 hasProfile 조회가 끝나야 탭바가 뜬다(App.tsx). 그전에는 온보딩 화면이므로
+# 곧바로 탭을 누르면 실패한다 — 실행으로 확인했다.
+- extendedWaitUntil:
+    visible:
+      id: 'tab-profile'
+    timeout: 60000
+# 알림 권한 Alert은 TodayScreen이 마운트된 뒤에야 뜬다. 탭바를 기다린 다음 닫아야
+# 조건 검사가 헛치지 않는다. 네이티브 Alert이라 계층 덤프에는 안 잡히면서 모든 탭을
+# 가로챈다 — 흐름 02~05가 "탭은 COMPLETED인데 화면이 안 바뀌는" 형태로 실패했던 원인.
+- runFlow: ../subflows/dismiss-push-prompt.yaml
 - tapOn:
     id: 'tab-profile'
 - assertVisible:

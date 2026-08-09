@@ -11,6 +11,14 @@
 # 첫 assertVisible이 타임아웃되기 쉽다.
 appId: ${MAESTRO_APP_ID}
 ---
+# (c) 시뮬레이터를 재기동하면 "This is the developer menu" 안내 시트가 한 번 더 뜬다.
+#     Close 버튼이 없고 Continue만 있어 아래 (b)로는 닫히지 않는다 — 실행으로 확인했다.
+- runFlow:
+    when:
+      visible: 'This is the developer menu.*'
+    commands:
+      - tapOn: 'Continue'
+
 # (b) 개발자 메뉴가 떠 있으면 닫는다
 - runFlow:
     when:
