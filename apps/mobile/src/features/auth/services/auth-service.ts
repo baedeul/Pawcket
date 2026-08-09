@@ -1,4 +1,7 @@
 // Application: 인증·온보딩 서비스 (Design §4 signup_complete, PRD 5.3·8.3)
+import { Platform } from 'react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
+
 import { supabase } from '@/lib/supabase';
 import {
   codeFromErrorBody,
@@ -53,8 +56,71 @@ export const authService = {
     return ok(undefined);
   },
 
-  // TODO(게이트 1): Apple/Kakao/Google 네이티브 로그인 — expo-apple-authentication,
-  // @react-native-seoul/kakao-login 연동. EAS Build 필요.
+  /** Apple 로그인 사용 가능 여부 — iOS 13+ 실기기·시뮬레이터에서만 true */
+  async isAppleAuthAvailable(): Promise<boolean> {
+    if (Platform.OS !== 'ios') return false;
+    try {
+      return await AppleAuthentication.isAvailableAsync();
+    } catch {
+      return false;
+    }
+  },
+
+  /**
+   * Sign in with Apple (FR-01, PRD 24.3 / Apple 5.1.1(v))
+   *
+   * identityToken으로 Supabase 세션을 만들고, authorizationCode는 별도 EF로 넘겨
+   * refresh token을 저장한다. Apple은 code를 최초 1회만 주므로 이 시점을 놓치면
+   * 계정 삭제 시 revoke할 토큰이 없어진다.
+   */
+  async signInWithApple(): Promise<Result<void>> {
+    let credential: AppleAuthentication.AppleAuthenticationCredential;
+    try {
+      credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+    } catch (e) {
+      // 사용자가 시트를 닫은 경우 — 실패가 아니므로 조용히 되돌린다
+      if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') {
+        return err('CANCELED', '로그인을 취소했어요.');
+      }
+      return reported(err('UNKNOWN', appleErrorMessage(e), { cause: e, report: true }));
+    }
+
+    if (!credential.identityToken) {
+      return reported(err('UNKNOWN', 'Apple이 인증 토큰을 주지 않았어요.', { report: true }));
+    }
+
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: 'apple',
+      token: credential.identityToken,
+    });
+    if (error) {
+      return reported(err('UNKNOWN', error.message, { cause: error, report: true }));
+    }
+
+    // 토큰 저장 실패가 로그인을 막지는 않는다 — 로그로 남기고 계속 (Design §6.2)
+    if (credential.authorizationCode) {
+      const { error: exchangeError } = await supabase.functions.invoke('apple-token-exchange', {
+        body: { authorization_code: credential.authorizationCode },
+      });
+      if (exchangeError) {
+        reported(
+          err('UNKNOWN', 'apple refresh token 저장 실패', {
+            cause: exchangeError,
+            report: true,
+          }),
+        );
+      }
+    }
+    return ok(undefined);
+  },
+
+  // TODO(게이트 1): Kakao·Google 네이티브 로그인 — @react-native-seoul/kakao-login(OIDC),
+  // @react-native-google-signin/google-signin. 각 콘솔 키 발급 후 연동.
 
   async completeSignup(input: {
     birthdate: Date;
@@ -117,6 +183,22 @@ export const authService = {
     return ok(undefined);
   },
 };
+
+/**
+ * Apple 인증 시트가 던진 오류를 사용자에게 보일 문구로.
+ *
+ * 코드를 문구 끝에 붙인다. Apple 시트는 실패 원인을 "가입이 완료되지 않음" 한 줄로만 보여주고,
+ * 원문은 cause로 Sentry에 가는데 DSN이 빌드에 주입되지 않으면 통째로 유실된다.
+ * 실기기에서 화면만 보고도 원인을 좁힐 수 있어야 진단이 가능하다.
+ */
+function appleErrorMessage(e: unknown): string {
+  const code = (e as { code?: string }).code;
+  const base =
+    code === 'ERR_INVALID_RESPONSE' || code === 'ERR_INVALID_SCOPE'
+      ? 'Apple 로그인 설정에 문제가 있어요.'
+      : 'Apple 로그인에 실패했어요. 다시 시도해 주세요.';
+  return code ? `${base} (${code})` : base;
+}
 
 /** FunctionsHttpError.context(Response)에서 JSON 본문을 꺼낸다. 실패하면 undefined. */
 async function readFunctionErrorBody(error: unknown): Promise<unknown> {

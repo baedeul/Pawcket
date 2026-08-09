@@ -26,6 +26,20 @@ describe('codeFromRpcHint — RPC hint → AppErrorCode 매핑 (Design §4 에�
   it('클라이언트 전용 코드는 서버에서 오더라도 받지 않는다', () => {
     expect(codeFromRpcHint('NETWORK')).toBe('UNKNOWN');
     expect(codeFromRpcHint('UNKNOWN')).toBe('UNKNOWN');
+    // CANCELED는 사용자가 시스템 시트를 닫은 것 — 서버가 보낼 수 있는 코드가 아니다
+    expect(codeFromRpcHint('CANCELED')).toBe('UNKNOWN');
+    expect(codeFromErrorBody({ error: { code: 'CANCELED' } })).toBe('UNKNOWN');
+  });
+});
+
+describe('CANCELED — 사용자가 취소한 흐름 (Apple 로그인 시트 등)', () => {
+  it('사용자 대면이므로 Sentry로 보고하지 않는다', () => {
+    const result = err('CANCELED', '로그인을 취소했어요.');
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('CANCELED');
+      expect(result.error.report).toBe(false);
+    }
   });
 });
 

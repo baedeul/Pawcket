@@ -1,6 +1,6 @@
 // Presentation: 온보딩 — 로그인 → 연령·동의 → Pet Setup → Ready (PRD 8.2, Design §5.1 Act-4/5 확정)
 // Pet Setup은 create_pet RPC가 기본 루틴 5종을 시드하므로 완료 즉시 오늘 탭이 채워진다.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Button,
@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
 
 import { authService, isOldEnough, type ConsentInput } from '../services/auth-service';
 import { petService } from '@/features/pets/services/pet-service';
@@ -55,12 +56,47 @@ function LoginStep() {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  const [appleBusy, setAppleBusy] = useState(false);
+
+  // 기기·OS가 지원할 때만 노출한다 (Android·구형 iOS에서는 버튼 자체를 숨김)
+  useEffect(() => {
+    void authService.isAppleAuthAvailable().then(setAppleAvailable);
+  }, []);
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>lobit</Text>
       <Text style={styles.subtitle}>매일의 돌봄이 추억이 되고, 그 추억이 다른 동물을 돕는 앱</Text>
-      {/* TODO(게이트 1 Phase B): Apple·카카오·Google 간편 로그인 — EAS Build 후 연동 */}
+
+      {appleAvailable && (
+        <>
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+            cornerRadius={8}
+            style={styles.appleButton}
+            testID="onboarding-apple-signin"
+            onPress={async () => {
+              if (appleBusy) return;
+              setAppleBusy(true);
+              const result = await authService.signInWithApple();
+              setAppleBusy(false);
+              // 취소는 오류가 아니다 — 조용히 원래 화면으로 (Design §6.1 CANCELED)
+              if (!result.ok && result.error.code !== 'CANCELED') {
+                Alert.alert('로그인 실패', result.error.message);
+              }
+            }}
+          />
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>또는</Text>
+            <View style={styles.dividerLine} />
+          </View>
+        </>
+      )}
+
+      {/* TODO(게이트 1): 카카오·Google 간편 로그인 — 각 콘솔 키 발급 후 연동 */}
       <TextInput
         style={styles.input}
         placeholder="이메일"
@@ -367,4 +403,8 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   readyEmoji: { fontSize: 48, marginBottom: 8 },
+  appleButton: { height: 48, marginBottom: 4 },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 14 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.cardBorder },
+  dividerText: { fontSize: 12, fontFamily: fonts.regular, color: colors.textDisabled },
 });

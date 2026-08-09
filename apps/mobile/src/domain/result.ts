@@ -13,6 +13,8 @@ export type AppErrorCode =
   | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'NETWORK'
+  /** 사용자가 시스템 시트를 닫은 경우 — 오류가 아니므로 화면은 조용히 넘긴다 */
+  | 'CANCELED'
   | 'UNKNOWN';
 
 export interface AppError {
@@ -50,6 +52,7 @@ const USER_FACING: ReadonlySet<AppErrorCode> = new Set([
   'CONSENT_REQUIRED',
   'AUTH_REVERIFY',
   'NETWORK',
+  'CANCELED',
 ]);
 
 const isUserFacing = (code: AppErrorCode): boolean => USER_FACING.has(code);

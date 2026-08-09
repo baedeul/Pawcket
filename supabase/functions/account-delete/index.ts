@@ -76,8 +76,12 @@ Deno.serve(async (req) => {
 /**
  * Apple token revoke — https://developer.apple.com/documentation/sign_in_with_apple/revoke_tokens
  * 필요 env: APPLE_CLIENT_ID, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY (PKCS8 PEM)
- * refresh token은 apple_oauth_tokens(0008)에서 조회 — 네이티브 Apple 로그인 구현 시 저장됨.
+ * refresh token은 apple_oauth_tokens(0008)에서 조회 — apple-token-exchange EF가 로그인 1회차에 저장한다.
  * 저장된 토큰이 없으면(이메일 가입 등) 조용히 건너뛴다.
+ *
+ * ⚠️ client_secret 생성 로직이 apple-token-exchange/index.ts에도 있다.
+ *    Edge Function은 함수 디렉터리가 배포 단위라 공유 모듈 상대 경로가 배포 방식(CLI/관리 API)에 따라
+ *    달라져 자립형으로 유지한다. 한쪽을 고치면 반드시 다른 쪽도 함께 고칠 것.
  */
 async function revokeAppleToken(userId: string, admin: SupabaseClient): Promise<void> {
   const clientId = Deno.env.get('APPLE_CLIENT_ID')!;
