@@ -1,5 +1,6 @@
 // Edge Function: push-dispatch — 루틴 리마인더 발송 (Design §4, pg_cron이 5분 간격 호출)
 // memorial pets 제외는 스키마가 보장한다: 상태 전환 트리거가 notification_schedules.active를 끈다 (0002).
+// 인증: verify_jwt 비활성 대신 CRON_SECRET 헤더로 자체 검증 (cron 전용).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 Deno.serve(async (req) => {
