@@ -28,6 +28,24 @@ export const REPORT_TIER: Record<ReportReason, ReportTier> = {
   other: 'T3',
 };
 
+/**
+ * UI 노출 순서 — 티어가 급한 순(T1 → T3).
+ * 화면이 이 배열만 순회하도록 해서 "일부 사유만 노출"되는 일이 다시 생기지 않게 한다.
+ * (T1인 location_exposed·poison_trap이 UI에서 도달 불가였던 결함의 재발 방지)
+ */
+export const REPORT_REASONS: readonly ReportReason[] = [
+  'abuse_ongoing',
+  'location_exposed',
+  'poison_trap',
+  'abuse_content',
+  'fake_medical',
+  'doxxing',
+  'harassment',
+  'prohibited_other',
+  'spam',
+  'other',
+];
+
 export const TIER_SLA_HOURS: Record<ReportTier, number> = {
   T1: 1,
   T2: 24,

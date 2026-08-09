@@ -16,8 +16,9 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { feedService, type Post } from '../services/feed-service';
 import { CommentsModal } from '../components/CommentsModal';
+import { ReportSheet } from '../components/ReportSheet';
 import { Screen } from '@/components/Screen';
-import { REPORT_REASON_LABELS, type ReportReason } from '@/domain/report-tiers';
+import { type ReportReason } from '@/domain/report-tiers';
 import { colors, fonts, radius } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
@@ -25,6 +26,7 @@ const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/pu
 export function FeedScreen() {
   const queryClient = useQueryClient();
   const [commentsPost, setCommentsPost] = useState<string | null>(null);
+  const [reportPost, setReportPost] = useState<Post | null>(null);
 
   const feedQuery = useQuery({
     queryKey: ['feed'],
@@ -74,6 +76,7 @@ export function FeedScreen() {
             liked={likesQuery.data?.has(item.id) ?? false}
             saved={savesQuery.data?.has(item.id) ?? false}
             onComments={() => setCommentsPost(item.id)}
+            onReport={() => setReportPost(item)}
             onChanged={refresh}
           />
         )}
@@ -89,6 +92,20 @@ export function FeedScreen() {
         postId={commentsPost}
         onClose={() => setCommentsPost(null)}
         onChanged={refresh}
+      />
+      <ReportSheet
+        post={reportPost}
+        onClose={() => setReportPost(null)}
+        onSelect={(reason) => {
+          const target = reportPost;
+          setReportPost(null);
+          if (target) void submitReport(target, reason, refresh);
+        }}
+        onBlockAuthor={() => {
+          const target = reportPost;
+          setReportPost(null);
+          if (target?.author_id) void blockAuthor(target.author_id, refresh);
+        }}
       />
     </Screen>
   );
@@ -152,12 +169,14 @@ function PostCard({
   liked,
   saved,
   onComments,
+  onReport,
   onChanged,
 }: {
   post: Post;
   liked: boolean;
   saved: boolean;
   onComments: () => void;
+  onReport: () => void;
   onChanged: () => void;
 }) {
   const media = post.post_media[0];
@@ -200,7 +219,13 @@ function PostCard({
         <Pressable style={styles.actionButton} onPress={() => void feedService.sharePost(post)}>
           <Text style={styles.actionText}>공유</Text>
         </Pressable>
-        <Pressable style={styles.actionButton} onPress={() => showReportSheet(post, onChanged)}>
+        <Pressable
+          style={styles.actionButton}
+          onPress={onReport}
+          testID="post-report"
+          accessibilityRole="button"
+          accessibilityLabel="이 게시물 신고"
+        >
           <Text style={styles.actionText}>신고</Text>
         </Pressable>
       </View>
@@ -208,36 +233,18 @@ function PostCard({
   );
 }
 
-function showReportSheet(post: Post, onChanged: () => void) {
-  const reasons: ReportReason[] = ['abuse_ongoing', 'abuse_content', 'harassment', 'spam'];
+async function submitReport(post: Post, reason: ReportReason, onChanged: () => void) {
+  const result = await feedService.report('post', post.id, reason);
   Alert.alert(
-    '신고 사유를 선택해 주세요',
-    undefined,
-    [
-      ...reasons.map((reason) => ({
-        text: REPORT_REASON_LABELS[reason],
-        onPress: async () => {
-          const result = await feedService.report('post', post.id, reason);
-          Alert.alert(
-            result.ok ? '신고가 접수됐어요' : '신고 실패',
-            result.ok ? undefined : result.error.message,
-          );
-          onChanged();
-        },
-      })),
-      post.author_id
-        ? {
-            text: '이 사용자 차단',
-            style: 'destructive' as const,
-            onPress: async () => {
-              await feedService.blockUser(post.author_id!);
-              onChanged();
-            },
-          }
-        : undefined,
-      { text: '취소', style: 'cancel' as const },
-    ].filter((b): b is NonNullable<typeof b> => b != null),
+    result.ok ? '신고가 접수됐어요' : '신고 실패',
+    result.ok ? undefined : result.error.message,
   );
+  onChanged();
+}
+
+async function blockAuthor(authorId: string, onChanged: () => void) {
+  await feedService.blockUser(authorId);
+  onChanged();
 }
 
 const styles = StyleSheet.create({

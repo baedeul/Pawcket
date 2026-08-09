@@ -11,13 +11,16 @@ interface Props {
   style?: ViewStyle;
   /** 하단까지 안전영역이 필요한 화면(모달 등)에서 true */
   withBottom?: boolean;
+  /** E2E 선택자 (.maestro/flows) */
+  testID?: string;
 }
 
-export function Screen({ children, style, withBottom = false }: Props) {
+export function Screen({ children, style, withBottom = false, testID }: Props) {
   return (
     <SafeAreaView
       edges={withBottom ? ['top', 'bottom'] : ['top']}
       style={[styles.root, style]}
+      testID={testID}
     >
       {children}
     </SafeAreaView>
