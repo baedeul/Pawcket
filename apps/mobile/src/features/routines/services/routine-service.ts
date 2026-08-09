@@ -2,6 +2,7 @@
 // Result 반환, throw 금지 (Design §6.2). 화면은 supabase를 직접 만지지 않는다 (§9).
 import { supabase } from '@/lib/supabase';
 import { flushQueue, type QueueItem, type QueueStore } from '@/lib/offline-queue';
+import { newIdempotencyKey } from '@/lib/uuid';
 import { slotFor, type SlotScheme } from '@/domain/routine-slots';
 import { codeFromRpcHint, err, ok, type Result } from '@/domain/result';
 import { track } from '@/services/analytics';
@@ -80,7 +81,7 @@ export function createRoutineService(getStore: () => Promise<QueueStore>, timezo
       } catch (cause) {
         return reported(err('UNKNOWN', '루틴 슬롯 설정이 잘못됐어요.', { cause, report: true }));
       }
-      const idempotencyKey = crypto.randomUUID();
+      const idempotencyKey = newIdempotencyKey();
       const payload = {
         p_idempotency_key: idempotencyKey,
         p_pet_id: ref.petId,
