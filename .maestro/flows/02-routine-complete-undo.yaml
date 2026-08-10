@@ -45,28 +45,18 @@ appId: ${MAESTRO_APP_ID}
 # accessibilityState를 iOS 접근성 값으로 직렬화한 문자열이지 화면 문구가 아니다.
 # 카드 안의 "완료 · 탭해서 취소"로 확인할 수 없는 이유: RoutineCard가
 # accessibilityLabel을 가진 단일 접근성 요소라 자식 Text가 계층에 올라오지 않는다.
+#
+# ⚠️ 이 한 줄은 iOS 전용이다. Android에서는 상태가 checked 속성에 제대로 실리므로
+#    `checked: true`로 바꿔야 한다. 위 진행률 assertion만으로도 완료는 판정된다.
 - assertVisible:
     id: 'routine-card-0'
     text: 'checkbox, checked'
 
 # ── 완료 취소 (네이티브 Alert 경유 — OS 다이얼로그라 testID 부여 불가, README 참조)
-#
-# 완료 직후에는 취소가 열리지 않는다. 화면의 "1 / 5 완료"는 낙관적 반영이라 서버 로그가
-# 아직 도착하기 전일 수 있고, 그 상태에서 카드를 누르면 TodayScreen이 확인 다이얼로그 대신
-# "잠시 후 취소할 수 있어요" 가드를 띄운다(TodayScreen.tsx onUndo). 설계대로의 동작이므로
-# 흐름이 기다려야 한다. 동기화 완료를 알리는 UI 신호가 없어 재시도로 처리한다.
-- retry:
-    maxRetries: 6
-    commands:
-      # 직전 시도에서 가드가 떴다면 먼저 닫는다 (Alert이 카드 탭을 가로챈다)
-      - runFlow:
-          when:
-            visible: '잠시 후 취소할 수 있어요'
-          commands:
-            - tapOn: 'OK'
-      - tapOn:
-          id: 'routine-card-0'
-      - tapOn: '취소하기'
+- runFlow:
+    file: ../subflows/undo-routine.yaml
+    env:
+      CARD_ID: 'routine-card-0'
 
 # ── 종료 상태: 시작 상태로 복원
 - assertVisible:

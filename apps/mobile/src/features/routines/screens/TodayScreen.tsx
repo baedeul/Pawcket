@@ -234,7 +234,8 @@ export function TodayScreen() {
           <>
             {(pendingQuery.data ?? 0) > 0 && (
               <View style={styles.offlineBadge}>
-                <Text style={styles.offlineText}>
+                {/* E2E 선택자 (.maestro/flows/06) — 큐 적재·flush를 이 배지로 판정한다 */}
+                <Text style={styles.offlineText} testID="today-offline-badge">
                   오프라인 기록 {pendingQuery.data}건 — 연결되면 자동 전송돼요
                 </Text>
               </View>

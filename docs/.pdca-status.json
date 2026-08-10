@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-09T14:39:36.804Z",
+  "lastUpdated": "2026-08-09T15:01:38.790Z",
   "activeFeatures": [
     "lobit",
     "mobile",
@@ -64,9 +64,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:58.461Z",
-        "lastUpdated": "2026-08-09T14:01:19.260Z"
+        "lastUpdated": "2026-08-09T15:01:38.789Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/routines/services/routine-service.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/routines/screens/TodayScreen.tsx"
     },
     "media-ingest": {
       "phase": "do",
@@ -259,7 +259,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-09T14:39:36.804Z"
+    "lastActivity": "2026-08-09T15:01:38.790Z"
   },
   "history": [
     {
@@ -1675,6 +1675,12 @@
     {
       "timestamp": "2026-08-09T14:39:36.804Z",
       "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-09T15:01:38.789Z",
+      "feature": "routines",
       "phase": "do",
       "action": "updated"
     }

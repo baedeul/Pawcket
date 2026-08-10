@@ -11,11 +11,13 @@
 # 첫 assertVisible이 타임아웃되기 쉽다.
 appId: ${MAESTRO_APP_ID}
 ---
-# (c) 시뮬레이터를 재기동하면 "This is the developer menu" 안내 시트가 한 번 더 뜬다.
-#     Close 버튼이 없고 Continue만 있어 아래 (b)로는 닫히지 않는다 — 실행으로 확인했다.
+# (c) 시뮬레이터·에뮬레이터를 재기동하면 dev-client가 안내 시트를 한 번 더 띄운다.
+#     Close 버튼이 없고 Continue만 있어 아래 (b)로는 닫히지 않는다.
+#     조건을 'Runtime version'으로 잡는 이유: iOS는 본문("This is the developer menu…")이
+#     계층에 올라오지만 Android는 헤더만 올라온다. 이 줄은 양쪽 모두에 있다(실행으로 확인).
 - runFlow:
     when:
-      visible: 'This is the developer menu.*'
+      visible: 'Runtime version.*'
     commands:
       - tapOn: 'Continue'
 
@@ -31,7 +33,13 @@ appId: ${MAESTRO_APP_ID}
     when:
       visible: 'DEVELOPMENT SERVERS'
     commands:
-      - tapOn: 'http://localhost:8081'
+      # 개발 서버 주소는 플랫폼마다 다르다. iOS 시뮬레이터는 호스트를 그대로 보므로
+      # localhost:8081, Android 에뮬레이터는 10.0.2.2 별칭을 쓰고 흐름 06 전용 Metro가
+      # 8082에 있다 (README의 Android 절). 실행 시 -e E2E_DEV_SERVER=... 로 덮는다.
+      # Maestro는 ${...}를 JavaScript로 평가한다. `?:`(엘비스)는 JS 문법이 아니라
+      # SyntaxError가 난다 — `||`를 쓴다. 값 전체를 따옴표로 감싸는 이유는 YAML이
+      # 콜론+공백을 매핑 구분자로 읽기 때문이다.
+      - tapOn: "${E2E_DEV_SERVER || 'http://localhost:8081'}"
       - extendedWaitUntil:
           notVisible: 'DEVELOPMENT SERVERS'
           timeout: 60000

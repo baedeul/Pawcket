@@ -1,0 +1,118 @@
+# 흐름 6 — 오프라인 루틴 기록 → 재동기화 (FR-07, Design §2.2 오프라인 우선 큐)
+#
+# ⚠️ Android 전용. Maestro의 setAirplaneMode는 Android에서만 동작한다.
+#    iOS에서는 수동 QA로 남긴다 (.maestro/README.md 참조).
+#
+# ⚠️ Android는 Supabase URL이 달라야 한다. `10.0.2.2`가 에뮬레이터에서 호스트 루프백을
+#    가리키는 표준 별칭이다. `adb reverse`로 127.0.0.1을 뚫으면 안 된다 — 그 경로는
+#    기기 loopback이라 기내 모드의 영향을 받지 않아 "오프라인"이 재현되지 않는다.
+#    실행 절차는 README의 Android 절을 볼 것.
+#
+# ⚠️ preview 빌드를 권장한다. dev-client는 번들을 Metro에서 받으므로 기내 모드 중에는
+#    앱을 재시작할 수 없다 — 런처가 뜬다. 이 흐름은 기내 모드를 켜기 전에 앱을 완전히
+#    띄우고, 재시작은 연결 복구 후에만 하도록 짜여 있다.
+#
+# 시작 상태: 로그인 + pet 1마리 + 루틴 미완료 상태의 오늘 탭.
+# 종료 상태: 시작 상태와 동일 (완료 3건을 되돌린다) → 반복 실행 가능.
+#
+# 검증 대상: pgTAP도 vitest도 Maestro iOS도 덮지 못하는 유일한 경로 —
+#   ① 네트워크 실패 시 complete()가 큐에 적재하는가 (routine-service.ts 오프라인 분기)
+#   ② 연결 복구 후 flush가 서버로 재전송하는가 (App.tsx AppState 리스너 → flushQueue)
+#   ③ 멱등키가 중복 적립을 막는가 (재시작 후에도 3건 그대로)
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+
+- extendedWaitUntil:
+    visible:
+      id: 'tab-today'
+    timeout: 60000
+- runFlow: ../subflows/dismiss-push-prompt.yaml
+- tapOn:
+    id: 'tab-today'
+
+# ── 시작 상태 고정
+- assertVisible:
+    id: 'today-progress'
+    text: '0 / 5 완료'
+- assertNotVisible:
+    id: 'today-offline-badge'
+
+# ── 연결 차단
+- setAirplaneMode: enabled
+
+# ── 오프라인 상태로 3건 완료. 화면은 낙관적으로 반영되고 서버 대신 큐로 간다.
+- tapOn:
+    id: 'routine-card-0'
+- tapOn:
+    id: 'routine-card-1'
+- tapOn:
+    id: 'routine-card-2'
+- assertVisible:
+    id: 'today-progress'
+    text: '3 / 5 완료'
+
+# 배지가 3건을 세면 큐 적재가 실제로 일어난 것이다.
+#
+# 타임아웃이 5분인 이유(실측): 탭 직후에는 적재되지 않는다. complete()는 RPC 응답을
+# 기다렸다가 실패했을 때만 큐에 넣는데, React Native의 fetch에는 기본 타임아웃이 없어
+# 기내 모드에서는 TCP 연결 타임아웃이 만료될 때까지(수 분) 프로미스가 매달려 있다.
+# 실측: 탭 → 큐 적재까지 약 3분. 앱에 요청 타임아웃을 넣으면 이 대기는 크게 줄어든다.
+#
+# 이 지연은 사용자에게도 의미가 있다 — 그 사이 앱을 종료하면 오프라인 완료 기록이
+# 큐에도 서버에도 남지 않고 사라진다. 분석 문서에 결함으로 기록했다.
+- extendedWaitUntil:
+    visible:
+      id: 'today-offline-badge'
+      text: '.*3건.*'
+    timeout: 300000
+
+# ── 연결 복구
+- setAirplaneMode: disabled
+
+# flush는 AppState가 'active'로 바뀔 때 돈다(App.tsx). 기내 모드 해제만으로는
+# 트리거되지 않으므로 앱을 백그라운드로 보냈다가 되돌린다.
+- pressKey: Home
+- launchApp
+
+- extendedWaitUntil:
+    notVisible:
+      id: 'today-offline-badge'
+    timeout: 120000
+
+# ── 서버에 실제로 남았는지: 콜드 스타트로 확인한다.
+# 재시작하면 낙관적 상태도 큐도 없으므로, 3 / 5가 보이면 그 값의 출처는 서버뿐이다.
+# 멱등키가 제 역할을 했다면 6건이 아니라 3건이어야 한다.
+- stopApp
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'tab-today'
+    timeout: 60000
+- runFlow: ../subflows/dismiss-push-prompt.yaml
+- tapOn:
+    id: 'tab-today'
+- assertVisible:
+    id: 'today-progress'
+    text: '3 / 5 완료'
+- assertNotVisible:
+    id: 'today-offline-badge'
+
+# ── 종료 상태 복원
+- runFlow:
+    file: ../subflows/undo-routine.yaml
+    env:
+      CARD_ID: 'routine-card-2'
+- runFlow:
+    file: ../subflows/undo-routine.yaml
+    env:
+      CARD_ID: 'routine-card-1'
+- runFlow:
+    file: ../subflows/undo-routine.yaml
+    env:
+      CARD_ID: 'routine-card-0'
+- assertVisible:
+    id: 'today-progress'
+    text: '0 / 5 완료'

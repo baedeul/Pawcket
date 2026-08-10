@@ -1,0 +1,20 @@
+# 루틴 완료를 취소한다. ${CARD_ID}로 대상 카드를 받는다.
+#
+# 완료 직후에는 취소가 열리지 않는다. 화면의 진행률은 낙관적 반영이라 서버 로그가
+# 아직 도착하기 전일 수 있고, 그 상태에서 카드를 누르면 TodayScreen이 확인 다이얼로그
+# 대신 "잠시 후 취소할 수 있어요" 가드를 띄운다(TodayScreen.tsx onUndo).
+# 설계대로의 동작이고 동기화 완료를 알리는 UI 신호가 없어 재시도로 기다린다.
+appId: ${MAESTRO_APP_ID}
+---
+- retry:
+    maxRetries: 6
+    commands:
+      # 직전 시도에서 가드가 떴다면 먼저 닫는다 (Alert이 카드 탭을 가로챈다)
+      - runFlow:
+          when:
+            visible: '잠시 후 취소할 수 있어요'
+          commands:
+            - tapOn: 'OK'
+      - tapOn:
+          id: ${CARD_ID}
+      - tapOn: '취소하기'

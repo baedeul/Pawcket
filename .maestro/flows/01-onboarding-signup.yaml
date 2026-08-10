@@ -28,12 +28,19 @@ appId: ${MAESTRO_APP_ID}
           id: 'profile-signout'
 
 # ── 로그인 (Supabase Auth 테스트 OTP 사용 — README 사전 조건 참조)
-- assertVisible:
-    id: 'onboarding-email-input'
+# 콜드 스타트 직후에는 dev-client가 번들을 내려받는 중일 수 있다 — 첫 화면은 기다린다.
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-email-input'
+    timeout: 90000
 - tapOn:
     id: 'onboarding-email-input'
 - inputText: ${E2E_EMAIL}
-- hideKeyboard
+# 키보드는 제목 탭으로 닫는다. hideKeyboard를 쓰지 않는 이유가 플랫폼마다 다르다 —
+# iOS는 기본 키보드에서 dismiss 액션이 실패하고, Android에서는 hideKeyboard가 BACK 키라
+# 키보드가 이미 내려가 있으면 앱 자체를 빠져나간다(실행으로 확인: 런처가 떠 버렸다).
+- tapOn:
+    id: 'onboarding-title'
 - tapOn:
     id: 'onboarding-login-submit'
 

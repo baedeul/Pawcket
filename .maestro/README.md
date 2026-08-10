@@ -4,9 +4,10 @@
 pgTAP은 DB 계약을, vitest는 순수 로직을 덮는다. 여기서는 **탭 → 서버 → 화면 재반영**처럼
 그 둘이 구조적으로 덮을 수 없는 경로만 검증한다.
 
-> **현재 상태: 5개 흐름 전부 완주.** iPhone 15 Pro 시뮬레이터(iOS 17.0) + dev-client 빌드 +
-> 로컬 Supabase 스택 기준이다. **실물 기기와 Android에서는 아직 돌리지 않았다.**
-> 아래 "검증 현황"을 볼 것.
+> **현재 상태: iOS 흐름 01~05 완주, Android 흐름 01 완주.**
+> 시뮬레이터(iOS 17.0)·에뮬레이터(Android 15) + dev-client + 로컬 Supabase 기준이다.
+> 흐름 06(오프라인 재동기화)은 Android 전용이며 **동작은 확인했으나 자동 완주는 아직이다.**
+> **실물 기기에서는 돌리지 않았다.** 아래 "검증 현황"을 볼 것.
 
 ## 흐름 목록
 
@@ -17,8 +18,13 @@ pgTAP은 DB 계약을, vitest는 순수 로직을 덮는다. 여기서는 **탭 
 | `03-consent-toggle.yaml` | 필수 동의 잠금 확인 + 선택 동의 on → off | 마케팅 동의 off | 마케팅 동의 off (복원) | 무제한 |
 | `04-account-delete-guard.yaml` | 계정 삭제 진입 → 취소 | 로그인 상태 | 로그인 상태 (비파괴) | 무제한 |
 | `05-family-invite.yaml` | 가족 초대 코드 발급 | pet 1마리 이상 | 초대 1건 추가 | 1일 5회 |
+| `06-offline-resync-android.yaml` | 오프라인 3건 완료 → 연결 복구 → 재동기화 | 루틴 미완료 | 루틴 미완료 (복원) | 무제한 |
 
-흐름 2~5는 흐름 1이 만든 세션을 이어 쓴다. 전체를 순서대로 돌리는 것을 기준으로 작성했다.
+흐름 2~6은 흐름 1이 만든 세션을 이어 쓴다. 전체를 순서대로 돌리는 것을 기준으로 작성했다.
+
+**흐름 06은 Android 전용이다.** Maestro의 `setAirplaneMode`가 Android에서만 동작한다.
+FR-07(오프라인 루틴 기록)은 pgTAP·vitest·iOS Maestro 어느 쪽도 덮지 못하는 유일한 구간이라
+이 흐름 하나를 위해 Android 경로를 따로 둔다. 실행 절차는 아래 "Android" 절을 볼 것.
 
 ## 사전 준비
 
@@ -123,6 +129,99 @@ done
 ```bash
 maestro hierarchy
 ```
+
+## Android (흐름 06 전용)
+
+흐름 06은 기내 모드를 토글해 오프라인 큐를 검증한다. iOS 경로와 준비물이 다르다.
+
+### 1. Supabase URL이 `10.0.2.2`여야 한다
+
+에뮬레이터에서 `127.0.0.1`은 **기기 자신의 루프백**이다. `adb reverse tcp:54321`로
+호스트를 뚫으면 앱은 붙지만, 그 경로는 기기 loopback이라 **기내 모드의 영향을 받지 않는다** —
+"오프라인"이 재현되지 않아 흐름이 통과해도 아무것도 증명하지 못한다.
+
+`10.0.2.2`가 에뮬레이터에서 호스트 루프백을 가리키는 표준 별칭이고, 이 경로는
+에뮬레이트된 네트워크를 거치므로 기내 모드에 정상적으로 끊긴다. 로컬 Supabase는
+`0.0.0.0:54321`에 바인딩돼 있어 그대로 도달한다.
+
+**셸 환경변수로는 덮이지 않는다.** Expo는 `process.env` 주입과 `.env` **파일 내용**을
+둘 다 번들에 넣고, `lib/supabase.ts`가 읽는 가상 env 모듈에는 파일 쪽이 반영된다
+(번들을 직접 받아 확인했다). `.env.local`을 쓴다 — `.env`보다 우선한다.
+
+```bash
+cat > apps/mobile/.env.local <<'EOF'
+EXPO_PUBLIC_SUPABASE_URL=http://10.0.2.2:54321
+EOF
+
+cd apps/mobile && npx expo start --dev-client --port 8082 --clear
+```
+
+`.env.local`은 `.gitignore` 대상이고, **iOS로 돌아갈 때는 지운다**.
+포트를 8082로 두는 이유는 iOS Metro(8081)와 공존시키기 위해서다.
+
+> 앱에 플랫폼 분기를 넣지 않았다. 빌드 시점 환경 설정 차이일 뿐 운영 코드는 동일하다.
+
+확인 방법 — 번들에 어떤 URL이 들어갔는지 직접 본다.
+
+```bash
+curl -s "http://localhost:8082/apps/mobile/index.bundle?platform=android&dev=true" \
+  | grep -c '10\.0\.2\.2:54321'
+```
+
+### 2. 에뮬레이터·빌드
+
+```bash
+export ANDROID_HOME=$HOME/Library/Android/sdk
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+
+$ANDROID_HOME/emulator/emulator -avd <AVD 이름> &
+adb wait-for-device
+adb reverse tcp:8081 tcp:8082          # dev-client → Android Metro
+
+cd apps/mobile && npx expo run:android --no-bundler
+```
+
+관리형 워크플로라 첫 실행에서 `expo prebuild`가 `apps/mobile/android/`를 만든다.
+이 디렉터리는 `.gitignore` 대상이다.
+
+### 3. 실행
+
+```bash
+# 흐름 01로 계정을 만든 뒤 06을 돌린다 (Android 기기에는 세션이 없다)
+docker exec -i supabase_db_lobit psql -U postgres -d postgres \
+  -v email=e2e@lobit.test < .maestro/reset-test-data.sql
+python3 .maestro/otp-server.py &
+
+maestro test .maestro/flows/01-onboarding-signup.yaml -e MAESTRO_APP_ID=app.lobit.mobile
+maestro test .maestro/flows/06-offline-resync-android.yaml -e MAESTRO_APP_ID=app.lobit.mobile
+```
+
+기기가 둘 이상 붙어 있으면 `--device <id>`로 지정한다.
+
+### 4. Android에서 다르게 동작하는 것
+
+| 항목 | iOS | Android |
+|---|---|---|
+| `checked` / `enabled` 매처 | RN 상태 미반영 (아래 절 참조) | 정상 반영 |
+| `routine-card-*` 완료 판정 | `text: 'checkbox, checked'` | `checked: true` |
+| 동의 스위치 | `text: '1'` / `'0'` | `checked: true` / `false` |
+| `setAirplaneMode` | **미지원** | 지원 |
+| 알림 권한 | 앱 Alert만 | 앱 Alert → (켜기 선택 시) OS 권한 다이얼로그. 흐름은 '나중에'를 골라 OS 단계에 가지 않는다 |
+
+**흐름 02~05를 Android에서 돌리려면 위 매처를 바꿔야 한다.** 아직 하지 않았다.
+흐름 01은 Android에서 완주를 확인했고, 흐름 06은 진행률과 오프라인 배지 텍스트만 쓰므로
+양쪽에서 동일하다 — `setAirplaneMode` 때문에 Android에서만 실행될 뿐이다.
+
+### 5. Android에서 겪은 것
+
+| 증상 | 원인 | 조치 |
+|---|---|---|
+| 흐름 도중 런처가 뜨고 요소를 못 찾음 | **Android의 `hideKeyboard`는 BACK 키**다. 키보드가 이미 내려가 있으면 앱을 빠져나간다 | 흐름 01에서 `hideKeyboard` 제거, 제목 탭으로 대체 |
+| 조건부 `runFlow`가 전부 SKIP되고 계층이 비어 보임 | Maestro Android 드라이버 인스트루멘테이션이 죽어 있음 | `adb uninstall dev.mobile.maestro{,.test}` 후 재실행하면 재설치된다 |
+| dev-client 안내 시트가 안 닫힘 | iOS는 본문이 계층에 올라오지만 Android는 헤더만 올라온다 | 조건을 `Runtime version.*`으로 (양쪽 공통) |
+| `maestro`가 iOS 시뮬레이터를 골라감 | 두 기기가 동시에 붙어 있음 | `--platform android` |
+| 에뮬레이터가 앱 실행 시점에 죽음 | 호스트 메모리 부족 (16GB에 colima 6GB + 에뮬레이터 + Metro) | iOS 시뮬레이터·Metro를 내리고 실행 |
 
 ## 테스트 데이터 초기화
 
@@ -255,12 +354,29 @@ vitest는 Node에 `crypto.randomUUID`가 있어 통과했고, 실행해 보고�
   서버 로그가 도착하기 전일 수 있고, 그 상태에서 카드를 누르면 확인 다이얼로그 대신
   가드 Alert이 뜬다. 설계대로의 동작이라 흐름 02가 `retry`로 기다린다.
 
+### Android — 흐름 01 완주, 흐름 06은 동작만 확인
+
+에뮬레이터(Medium_Phone_API_35, Android 15, arm64)에서:
+
+- **흐름 01 완주** (`exit=0`). `.env.local`로 Supabase URL을 `10.0.2.2`로 바꾼 뒤 통과했다.
+- **FR-07 오프라인 재동기화는 손으로 확인했다.** 기내 모드에서 루틴 4건 완료 →
+  앱 큐에 4건 적재 → 기내 모드 해제 + 포그라운드 복귀 → `routine_logs=4`, 앱 큐 0.
+  즉 오프라인 분기와 flush는 **실제로 동작한다**.
+- **다만 흐름 06 자체는 아직 green이 아니다.** 아래 지연 때문에 처음 작성한 30초
+  타임아웃이 짧았고, 지금은 5분으로 고쳤지만 그 상태로 완주시키지는 못했다.
+
+**실측된 지연 — 그리고 그것이 드러낸 결함.**
+탭 직후에는 큐에 들어가지 않는다. `complete()`는 RPC 응답을 기다렸다가 **실패했을 때만**
+큐에 넣는데, React Native의 `fetch`에는 기본 타임아웃이 없어 기내 모드에서는 TCP 연결
+타임아웃이 만료될 때까지 프로미스가 매달려 있다. 실측 약 3분.
+그 사이 앱을 종료하면 오프라인 완료 기록은 큐에도 서버에도 남지 않고 사라진다.
+분석 문서에 결함으로 기록했다.
+
 ### 아직 확인하지 못한 것
 
-- **실물 기기.** 위 결과는 전부 시뮬레이터다. preview 빌드로 실기기 1회 완주가 남아 있다.
-- **Android.** 흐름·선택자는 공용이지만 한 번도 돌리지 않았다.
-  위 iOS 속성 제약(`checked`/`enabled`)은 Android에서 반대로 동작할 수 있어
-  `text: '1'` 같은 매처는 그대로 통하지 않을 가능성이 높다.
+- **실물 기기.** 위 결과는 전부 시뮬레이터·에뮬레이터다.
+- **Android에서 흐름 02~05.** iOS 속성 제약(`checked`/`enabled`) 때문에 매처를 바꿔야 한다.
+- **흐름 06 완주.** 동작은 확인했으나 자동 흐름으로 green을 보지 못했다.
 - **원격(preview) Supabase 대상 실행.** 지금까지는 로컬 스택만 썼다.
 
 자동화 범위 밖으로 남긴 것:
