@@ -55,18 +55,17 @@ appId: ${MAESTRO_APP_ID}
 
 # 배지가 3건을 세면 큐 적재가 실제로 일어난 것이다.
 #
-# 타임아웃이 5분인 이유(실측): 탭 직후에는 적재되지 않는다. complete()는 RPC 응답을
-# 기다렸다가 실패했을 때만 큐에 넣는데, React Native의 fetch에는 기본 타임아웃이 없어
-# 기내 모드에서는 TCP 연결 타임아웃이 만료될 때까지(수 분) 프로미스가 매달려 있다.
-# 실측: 탭 → 큐 적재까지 약 3분. 앱에 요청 타임아웃을 넣으면 이 대기는 크게 줄어든다.
+# complete()는 서버 응답을 RPC_TIMEOUT_MS(8초)까지만 기다리고 그 뒤 큐에 넣는다
+# (routine-service.ts). 3건이 순차 처리되므로 최대 24초 + pendingCount 폴링 15초.
+# 여유를 둬 60초로 잡는다.
 #
-# 이 지연은 사용자에게도 의미가 있다 — 그 사이 앱을 종료하면 오프라인 완료 기록이
-# 큐에도 서버에도 남지 않고 사라진다. 분석 문서에 결함으로 기록했다.
+# 이 상한이 생기기 전에는 RN fetch에 기본 타임아웃이 없어 기내 모드에서 약 3분간
+# 기록이 큐에도 서버에도 없었다. 그 사이 앱을 종료하면 그대로 사라졌다.
 - extendedWaitUntil:
     visible:
       id: 'today-offline-badge'
       text: '.*3건.*'
-    timeout: 300000
+    timeout: 60000
 
 # ── 연결 복구
 - setAirplaneMode: disabled
@@ -94,9 +93,13 @@ appId: ${MAESTRO_APP_ID}
 - runFlow: ../subflows/dismiss-push-prompt.yaml
 - tapOn:
     id: 'tab-today'
-- assertVisible:
-    id: 'today-progress'
-    text: '3 / 5 완료'
+# 콜드 스타트 직후에는 routine_logs 조회가 아직 진행 중이라 0 / 5로 보인다.
+# 서버 값이 도착할 때까지 기다린다 — 실행으로 확인했다.
+- extendedWaitUntil:
+    visible:
+      id: 'today-progress'
+      text: '3 / 5 완료'
+    timeout: 60000
 - assertNotVisible:
     id: 'today-offline-badge'
 

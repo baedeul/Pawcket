@@ -41,10 +41,22 @@ export default function App() {
     });
 
     // 오프라인 큐: 포그라운드 복귀 시 재전송 (멱등키가 중복 흡수 — Design §2.2)
+    //
+    // 전송에 성공했으면 화면이 서버 값을 다시 읽게 해야 한다. staleTime이 30초라
+    // 무효화하지 않으면 재동기화 결과가 한동안 반영되지 않는다 — 오프라인에서 3건을
+    // 완료하고 재접속한 뒤에도 오늘 탭이 옛 진행률을 보여줬다 (E2E 흐름 06에서 확인).
+    const flushAndRefresh = async () => {
+      const result = await routineService.flush();
+      if (result.ok && result.value.done > 0) {
+        void queryClient.invalidateQueries({ queryKey: ['routine-logs'] });
+      }
+      void queryClient.invalidateQueries({ queryKey: ['queue-pending'] });
+    };
+
     const appStateSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void routineService.flush();
+      if (state === 'active') void flushAndRefresh();
     });
-    void routineService.flush();
+    void flushAndRefresh();
 
     return () => {
       sub.subscription.unsubscribe();

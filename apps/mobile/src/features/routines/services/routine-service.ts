@@ -42,9 +42,47 @@ export interface RoutineLog {
   completed_at: string;
 }
 
+/**
+ * 서버 응답을 기다리는 상한.
+ *
+ * React Native의 fetch에는 기본 타임아웃이 없다. 기내 모드에서는 TCP 연결 타임아웃이
+ * 만료될 때까지 프로미스가 매달려 있고, Android 에뮬레이터 실측으로 약 3분이었다.
+ * 이 상한이 없으면 아래 complete()의 "실패 시 큐 적재"가 그동안 실행되지 않는다.
+ */
+const RPC_TIMEOUT_MS = 8_000;
+
+const TIMED_OUT = Symbol('rpc-timeout');
+
+/**
+ * 응답이 제한 시간 안에 오지 않으면 TIMED_OUT을 돌려준다.
+ * 거부도 TIMED_OUT으로 접는다 — 호출부가 어차피 오프라인 경로로 보내야 하고,
+ * 여기서 던지면 Result 규약이 깨진다 (Design §6.2).
+ *
+ * 시간이 지난 뒤 원래 요청이 성공하더라도 안전하다. 큐에 넣는 항목이 같은 멱등키를
+ * 쓰므로 complete_routine이 서버에서 중복을 흡수한다.
+ */
+function withTimeout<T>(work: PromiseLike<T>, ms: number): Promise<T | typeof TIMED_OUT> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(TIMED_OUT), ms);
+    Promise.resolve(work).then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(TIMED_OUT);
+      },
+    );
+  });
+}
+
 export function createRoutineService(getStore: () => Promise<QueueStore>, timezone: string) {
   async function callRpc(item: QueueItem): Promise<'done' | 'retry' | 'drop'> {
-    const { error } = await supabase.rpc('complete_routine', item.payload);
+    const result = await withTimeout(supabase.rpc('complete_routine', item.payload), RPC_TIMEOUT_MS);
+    // 응답 없음 → 아직 오프라인. 큐에 남겨 다음 flush에서 다시 보낸다.
+    if (result === TIMED_OUT) return 'retry';
+    const { error } = result;
     if (!error) return 'done';
     // 도메인 오류(hint 존재)는 재시도 무의미, 네트워크성 오류만 재시도
     return error.hint ? 'drop' : 'retry';
@@ -95,16 +133,10 @@ export function createRoutineService(getStore: () => Promise<QueueStore>, timezo
         p_slot_key: slot.slotKey,
       };
 
-      const { data, error } = await supabase.rpc('complete_routine', payload);
-      if (error) {
-        const code = codeFromRpcHint(error.hint ?? undefined);
-        if (code !== 'UNKNOWN') {
-          return reported(err(code, error.message));
-        }
-        // 네트워크 등 일시 오류 → 큐 적재 (낙관적 성공)
-        // 적재까지 실패하면 기록이 어디에도 남지 않는다. 낙관적 성공을 돌려주면
-        // 화면만 완료로 바뀌고 사라지므로, 여기서는 반드시 실패를 알려야 한다.
-        // (sqlite 쓰기가 던지면 c46d3da가 고친 것과 똑같은 실패 형태가 된다 — §6.2)
+      // 서버에 닿지 못했을 때 — 큐에 적재하고 낙관적 성공을 돌려준다.
+      // 적재까지 실패하면 기록이 어디에도 남지 않으므로 그때는 반드시 실패를 알린다.
+      // (sqlite 쓰기가 던지면 c46d3da가 고친 것과 똑같은 실패 형태가 된다 — §6.2)
+      const queueOffline = async (): Promise<Result<CompleteRoutineResult>> => {
         try {
           const store = await getStore();
           await store.enqueue({
@@ -124,6 +156,20 @@ export function createRoutineService(getStore: () => Promise<QueueStore>, timezo
         }
         track('routine_completed', { type: ref.type, is_new: true, offline: true });
         return ok({ isNew: true, completedBy: 'me', logId: idempotencyKey, offline: true });
+      };
+
+      const result = await withTimeout(supabase.rpc('complete_routine', payload), RPC_TIMEOUT_MS);
+      // 응답이 없으면 오프라인으로 간주한다. 상한이 없으면 기내 모드에서 수 분 동안
+      // 기록이 큐에도 서버에도 없어, 그 사이 앱을 종료하면 그대로 사라진다.
+      if (result === TIMED_OUT) return queueOffline();
+
+      const { data, error } = result;
+      if (error) {
+        const code = codeFromRpcHint(error.hint ?? undefined);
+        if (code !== 'UNKNOWN') {
+          return reported(err(code, error.message));
+        }
+        return queueOffline(); // 네트워크 등 일시 오류
       }
 
       const row = data as { log: { id: string }; is_new: boolean; completed_by: string };

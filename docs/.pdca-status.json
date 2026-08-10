@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-09T15:01:38.790Z",
+  "lastUpdated": "2026-08-10T12:09:40.981Z",
   "activeFeatures": [
     "lobit",
     "mobile",
@@ -39,7 +39,7 @@
       },
       "previousPhase": "check",
       "autoAdvanced": true,
-      "matchRate": 84.7,
+      "matchRate": 85.1,
       "iterationCount": 7
     },
     "mobile": {
@@ -51,9 +51,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:06.169Z",
-        "lastUpdated": "2026-08-09T14:39:36.804Z"
+        "lastUpdated": "2026-08-10T12:09:40.980Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/services/__tests__/session.test.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/app/App.tsx"
     },
     "routines": {
       "phase": "do",
@@ -64,9 +64,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:58.461Z",
-        "lastUpdated": "2026-08-09T15:01:38.789Z"
+        "lastUpdated": "2026-08-10T12:04:12.584Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/routines/screens/TodayScreen.tsx"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/routines/services/__tests__/routine-service.test.ts"
     },
     "media-ingest": {
       "phase": "do",
@@ -259,7 +259,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-09T15:01:38.790Z"
+    "lastActivity": "2026-08-10T12:09:40.981Z"
   },
   "history": [
     {
@@ -1681,6 +1681,30 @@
     {
       "timestamp": "2026-08-09T15:01:38.789Z",
       "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T12:03:14.873Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T12:03:37.608Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T12:04:12.584Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T12:09:40.981Z",
+      "feature": "mobile",
       "phase": "do",
       "action": "updated"
     }
