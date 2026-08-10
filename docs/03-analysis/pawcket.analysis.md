@@ -355,6 +355,27 @@ v0.2의 8건 중 3건이 해소되고, 신규 1건이 추가됐다.
 
 ---
 
+## CI 첫 실행이 드러낸 것
+
+원격을 연결해 `ci` 워크플로가 처음으로 러너에서 돌았다.
+`check` 잡(typecheck·lint·vitest·시크릿 스캔)은 통과했고, `db` 잡에서 세 가지가 나왔다.
+**셋 다 로컬에서는 보이지 않던 것들이다.**
+
+| 발견 | 원인 | 상태 |
+|---|---|---|
+| `supabase start`가 설정 파싱부터 실패 | `setup-cli` 기본 버전이 `config.toml`의 최신 키(`local_smtp`·`oauth_server`·`s3_protocol` 등)를 모른다 | **해소** — 두 워크플로 모두 로컬과 같은 2.112.0으로 고정 |
+| 마이그레이션이 `relation "storage.buckets" does not exist`로 실패 | 로컬 컨테이너가 unhealthy하다는 이유로 `[storage] enabled = false`를 **커밋해 뒀다**. 마이그레이션 `0003`이 media 버킷을 만든다 | **해소** — 켠 채로 커밋하고, 로컬은 `supabase start -x storage-api,imgproxy`로 우회 |
+| EXIF 통합 테스트가 503 | `[edge_runtime] enabled = false`라 함수가 어디에서도 서빙되지 않는다. `functions serve`는 CI에서 3분을 기다려도 안 올라오고, edge_runtime을 켜면 `supabase start`가 `failed to determine entrypoint`로 죽는다(함수 4개에 `main` 라우터 없음) | **미해소** — `main` 라우터를 만들거나 함수별 `[functions.<name>]` 선언이 필요하다 |
+
+앞의 두 건은 **로컬 우회가 그대로 커밋돼 CI를 막고 있던 사례**다. F 카테고리가 "CI에
+붙였지만 아직 돌지 않았다"를 이유로 ✅를 주지 않았던 판단이 옳았음을 보여준다 —
+워크플로 파일이 있다는 것과 그것이 도는 것은 다른 상태다.
+
+세 번째는 `ci.yml`에 처음부터 있었으나 **한 번도 실행된 적 없는 스텝**이다.
+지금 `db` 잡은 이 스텝에서 빨간불이며, 원인을 드러내는 형태로 실패하도록 고쳐 뒀다.
+
+---
+
 ## 신규 발견 (101항목 밖 — v0.2와 비교 가능성 유지)
 
 1. **🔴→⚠️ 환경 분리** — 위 #9. 개발 경로는 해소, preview↔production 공유만 잔존.
