@@ -32,6 +32,21 @@ const REQUIRED_CLIENT_VARS = [
     name: 'EXPO_PUBLIC_SENTRY_DSN',
     why: 'crash-free 99.5% 측정 (게이트 1 DoD) — 없으면 lib/sentry.ts가 조기 반환해 보고가 유실',
   },
+  // 소셜 로그인도 같은 침묵의 실패를 한다. 키가 없으면 app.config.ts가 네이티브 플러그인을
+  // 빼고 auth-service의 가용성 판정이 false가 되어 버튼이 조용히 사라진다. 개발 중에는
+  // 의도된 동작이지만, 출시 빌드에서 벌어지면 소셜 로그인 없는 앱이 그대로 나간다.
+  {
+    name: 'EXPO_PUBLIC_KAKAO_APP_KEY',
+    why: '카카오 로그인 (게이트 1 In Scope) — 없으면 플러그인 미포함으로 버튼이 숨는다',
+  },
+  {
+    name: 'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID',
+    why: 'Google 로그인 — Android idToken의 aud이자 configure 필수값',
+  },
+  {
+    name: 'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID',
+    why: 'Google 로그인 — iOS URL 스킴 파생 원본이자 iOS idToken의 aud',
+  },
 ];
 
 /** eas.json build 프로파일 중 출시에 쓰이는 것 */
@@ -105,13 +120,18 @@ if (problems.length > 0) {
   for (const p of problems) console.error(`  - ${p}`);
   console.error(
     '\n해소 방법:\n' +
-      "  1. PostHog 프로젝트 생성 → Project API Key\n" +
+      '  1. PostHog 프로젝트 생성 → Project API Key\n' +
       '  2. Sentry 프로젝트 생성 → DSN\n' +
-      '  3. eas env:create --environment production --name EXPO_PUBLIC_POSTHOG_KEY --value <key>\n' +
-      '     eas env:create --environment production --name EXPO_PUBLIC_SENTRY_DSN --value <dsn>\n' +
-      '  4. 다시 npm run preflight:release\n',
+      '  3. Kakao Developers → 내 애플리케이션 → 앱 키의 "네이티브 앱 키"\n' +
+      '     (카카오 로그인 활성화 + OpenID Connect 활성화가 선행돼야 idToken이 내려온다)\n' +
+      '  4. Google Cloud → API 및 서비스 → 사용자 인증 정보 → OAuth 클라이언트 ID\n' +
+      '     iOS용·웹 애플리케이션용 각각 생성 (Android용은 SHA-1 지문 등록만, ID는 안 쓴다)\n' +
+      '  5. eas env:create --environment production --name <NAME> --value <VALUE> 로 각각 주입\n' +
+      '  6. 다시 npm run preflight:release\n',
   );
   process.exit(1);
 }
 
-console.log('출시 사전 점검 통과 — 클라이언트 필수 변수 4종 확인됨');
+console.log(
+  `출시 사전 점검 통과 — 클라이언트 필수 변수 ${REQUIRED_CLIENT_VARS.length}종 확인됨`,
+);

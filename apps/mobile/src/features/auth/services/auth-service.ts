@@ -22,6 +22,12 @@ export interface ConsentInput {
 
 export const MIN_AGE_YEARS = 14;
 
+// 소셜 로그인 키. app.config.ts가 같은 env로 네이티브 플러그인 포함 여부를 정하므로,
+// 여기서의 가용성 판정과 빌드에 실제로 들어간 모듈이 항상 일치한다.
+const KAKAO_APP_KEY = process.env.EXPO_PUBLIC_KAKAO_APP_KEY;
+const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+
 /** 클라이언트 선검증 — 최종 강제는 서버 RPC(signup_complete)가 담당 */
 export function isOldEnough(birthdate: Date, now: Date = new Date()): boolean {
   const cutoff = new Date(now.getFullYear() - MIN_AGE_YEARS, now.getMonth(), now.getDate());
@@ -119,8 +125,93 @@ export const authService = {
     return ok(undefined);
   },
 
-  // TODO(게이트 1): Kakao·Google 네이티브 로그인 — @react-native-seoul/kakao-login(OIDC),
-  // @react-native-google-signin/google-signin. 각 콘솔 키 발급 후 연동.
+  /**
+   * Kakao 로그인 사용 가능 여부.
+   *
+   * env가 곧 가용성이다 — `EXPO_PUBLIC_KAKAO_APP_KEY`가 있어야 app.config.ts가 플러그인을
+   * 넣고, 그래야 네이티브 모듈이 빌드에 들어간다. 키 없는 빌드에서 버튼을 노출하면
+   * 눌렀을 때 모듈 로드에서 죽는다.
+   */
+  isKakaoAuthAvailable(): boolean {
+    return Boolean(KAKAO_APP_KEY) && Platform.OS !== 'web';
+  },
+
+  /** Google 로그인 사용 가능 여부 — iOS는 iosClientId까지 있어야 configure가 성립한다 */
+  isGoogleAuthAvailable(): boolean {
+    if (Platform.OS === 'web') return false;
+    if (!GOOGLE_WEB_CLIENT_ID) return false;
+    return Platform.OS !== 'ios' || Boolean(GOOGLE_IOS_CLIENT_ID);
+  },
+
+  /**
+   * 카카오 로그인 (FR-01)
+   *
+   * Kakao OIDC의 idToken으로 Supabase 세션을 만든다. Apple과 같은 signInWithIdToken 경로다.
+   * idToken은 **Kakao 콘솔에서 OpenID Connect를 활성화해야만** 내려온다 — 비활성 상태면
+   * SDK는 성공을 반환하면서 idToken만 빈 값이라, 이 경우를 따로 잡아 설정 문제로 안내한다.
+   */
+  async signInWithKakao(): Promise<Result<void>> {
+    let idToken: string;
+    try {
+      const kakao = await import('@react-native-seoul/kakao-login');
+      const token = await kakao.login();
+      idToken = token.idToken;
+    } catch (e) {
+      if (isKakaoCancel(e)) return err('CANCELED', '로그인을 취소했어요.');
+      return reported(
+        err('UNKNOWN', '카카오 로그인에 실패했어요. 다시 시도해 주세요.', { cause: e, report: true }),
+      );
+    }
+
+    if (!idToken) {
+      return reported(
+        err('UNKNOWN', '카카오 로그인 설정에 문제가 있어요. (OIDC_DISABLED)', { report: true }),
+      );
+    }
+
+    const { error } = await supabase.auth.signInWithIdToken({ provider: 'kakao', token: idToken });
+    if (error) {
+      return reported(err('UNKNOWN', error.message, { cause: error, report: true }));
+    }
+    return ok(undefined);
+  },
+
+  /**
+   * Google 로그인 (FR-01)
+   *
+   * iOS는 idToken의 aud가 iosClientId, Android는 webClientId다. Supabase Google provider의
+   * "Authorized Client IDs"에 **둘 다** 넣어야 한 플랫폼만 되는 사태를 피한다.
+   */
+  async signInWithGoogle(): Promise<Result<void>> {
+    let idToken: string | null;
+    try {
+      const { GoogleSignin } = await loadGoogle();
+      GoogleSignin.configure({
+        webClientId: GOOGLE_WEB_CLIENT_ID,
+        ...(GOOGLE_IOS_CLIENT_ID ? { iosClientId: GOOGLE_IOS_CLIENT_ID } : {}),
+      });
+      // Android에서 Play 서비스가 없거나 낡으면 signIn이 불투명하게 실패한다. 선체크가 진단을 남긴다.
+      if (Platform.OS === 'android') await GoogleSignin.hasPlayServices();
+
+      const response = await GoogleSignin.signIn();
+      // v13+는 취소를 throw가 아니라 반환값으로 준다 (Apple·Kakao와 다르다)
+      if (response.type === 'cancelled') return err('CANCELED', '로그인을 취소했어요.');
+      idToken = response.data.idToken;
+    } catch (e) {
+      if (isGoogleCancel(e)) return err('CANCELED', '로그인을 취소했어요.');
+      return reported(err('UNKNOWN', googleErrorMessage(e), { cause: e, report: true }));
+    }
+
+    if (!idToken) {
+      return reported(err('UNKNOWN', 'Google이 인증 토큰을 주지 않았어요.', { report: true }));
+    }
+
+    const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken });
+    if (error) {
+      return reported(err('UNKNOWN', error.message, { cause: error, report: true }));
+    }
+    return ok(undefined);
+  },
 
   async completeSignup(input: {
     birthdate: Date;
@@ -197,6 +288,62 @@ function appleErrorMessage(e: unknown): string {
     code === 'ERR_INVALID_RESPONSE' || code === 'ERR_INVALID_SCOPE'
       ? 'Apple 로그인 설정에 문제가 있어요.'
       : 'Apple 로그인에 실패했어요. 다시 시도해 주세요.';
+  return code ? `${base} (${code})` : base;
+}
+
+/**
+ * 카카오 SDK가 던진 오류가 "사용자 취소"인지.
+ *
+ * 취소를 코드로 구분할 수 없다 — 네이티브 모듈이 취소·네트워크 오류·설정 오류를 전부
+ * `"RNKakaoLogins"` 하나로 reject하고, 구분되는 정보는 메시지뿐이다
+ * (iOS `RNKakaoLogins.swift:163` `describe()` → `ClientFailed(Cancelled)`,
+ * Android `RNKakaoLoginsModule.kt:56` → Kakao SDK의 `error.message`).
+ * 그래서 메시지 매칭이다. 오탐 방향을 고르자면 **취소를 실패로 보는 쪽이 더 나쁘다** —
+ * 그냥 뒤로 나온 사용자에게 실패 Alert이 뜬다. 반대는 조용히 원래 화면에 남을 뿐이다.
+ */
+function isKakaoCancel(e: unknown): boolean {
+  const message = (e as { message?: string }).message;
+  return typeof message === 'string' && /cancel/i.test(message);
+}
+
+type GoogleModule = typeof import('@react-native-google-signin/google-signin');
+
+/**
+ * google-signin을 실행 시점에 로드하고 캐시한다.
+ *
+ * 최상위 import를 쓸 수 없다 — 이 패키지의 `errors/errorCodes.js`가 **모듈 평가 시점에**
+ * `NativeModule.getConstants()`를 부른다. 네이티브 모듈이 없는 빌드(= 키 없이 만든 현재
+ * dev-client)에서 auth-service를 import하는 순간 앱이 실행 즉시 죽는다.
+ * 버튼을 눌렀을 때만 로드하면 실패가 아래 catch로 들어와 Result가 된다.
+ */
+let googleModule: GoogleModule | undefined;
+async function loadGoogle(): Promise<GoogleModule> {
+  googleModule ??= await import('@react-native-google-signin/google-signin');
+  return googleModule;
+}
+
+/**
+ * Google 취소 — 반환값(`type: 'cancelled'`) 외에 네이티브가 throw하는 경로도 막는다.
+ *
+ * 취소 코드는 네이티브 상수라 플랫폼마다 다르다(Android `12501`, iOS `-5`). 하드코딩하면
+ * 한쪽에서 취소가 실패 Alert로 샌다. 그래서 로드된 모듈의 statusCodes를 그대로 쓴다 —
+ * 모듈 로드 자체가 실패한 경우라면 애초에 취소가 아니므로 undefined 비교로 false가 맞다.
+ */
+function isGoogleCancel(e: unknown): boolean {
+  const code = (e as { code?: string }).code;
+  return code != null && code === googleModule?.statusCodes.SIGN_IN_CANCELLED;
+}
+
+/**
+ * Google 로그인 실패를 사용자 문구로. Apple과 같은 이유로 코드를 문구에 붙인다 —
+ * Sentry DSN이 빌드에 없으면 원문이 통째로 유실돼 화면이 유일한 진단 경로가 된다.
+ */
+function googleErrorMessage(e: unknown): string {
+  const code = (e as { code?: string }).code;
+  const base =
+    code != null && code === googleModule?.statusCodes.PLAY_SERVICES_NOT_AVAILABLE
+      ? 'Google Play 서비스를 사용할 수 없어요.'
+      : 'Google 로그인에 실패했어요. 다시 시도해 주세요.';
   return code ? `${base} (${code})` : base;
 }
 

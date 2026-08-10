@@ -57,12 +57,32 @@ function LoginStep() {
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [appleAvailable, setAppleAvailable] = useState(false);
-  const [appleBusy, setAppleBusy] = useState(false);
+  // 어느 버튼이 진행 중인지 — 세 시트가 동시에 열리는 것을 한 값으로 막는다
+  const [busy, setBusy] = useState<'apple' | 'kakao' | 'google' | null>(null);
 
   // 기기·OS가 지원할 때만 노출한다 (Android·구형 iOS에서는 버튼 자체를 숨김)
   useEffect(() => {
     void authService.isAppleAuthAvailable().then(setAppleAvailable);
   }, []);
+
+  // 키가 빌드에 들어갔는지가 곧 가용성이라 렌더 시점에 확정된다 (Apple과 달리 비동기 조회 없음)
+  const kakaoAvailable = authService.isKakaoAuthAvailable();
+  const googleAvailable = authService.isGoogleAuthAvailable();
+  const anySocial = appleAvailable || kakaoAvailable || googleAvailable;
+
+  /** 취소는 오류가 아니다 — 조용히 원래 화면으로 (Design §6.1 CANCELED) */
+  const runSocial = async (
+    provider: 'apple' | 'kakao' | 'google',
+    signIn: () => Promise<Awaited<ReturnType<typeof authService.signInWithApple>>>,
+  ) => {
+    if (busy) return;
+    setBusy(provider);
+    const result = await signIn();
+    setBusy(null);
+    if (!result.ok && result.error.code !== 'CANCELED') {
+      Alert.alert('로그인 실패', result.error.message);
+    }
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -72,33 +92,50 @@ function LoginStep() {
       <Text style={styles.subtitle}>매일의 돌봄이 추억이 되고, 그 추억이 다른 동물을 돕는 앱</Text>
 
       {appleAvailable && (
-        <>
-          <AppleAuthentication.AppleAuthenticationButton
-            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-            cornerRadius={8}
-            style={styles.appleButton}
-            testID="onboarding-apple-signin"
-            onPress={async () => {
-              if (appleBusy) return;
-              setAppleBusy(true);
-              const result = await authService.signInWithApple();
-              setAppleBusy(false);
-              // 취소는 오류가 아니다 — 조용히 원래 화면으로 (Design §6.1 CANCELED)
-              if (!result.ok && result.error.code !== 'CANCELED') {
-                Alert.alert('로그인 실패', result.error.message);
-              }
-            }}
-          />
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>또는</Text>
-            <View style={styles.dividerLine} />
-          </View>
-        </>
+        <AppleAuthentication.AppleAuthenticationButton
+          buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+          buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+          cornerRadius={8}
+          style={styles.appleButton}
+          testID="onboarding-apple-signin"
+          onPress={() => void runSocial('apple', authService.signInWithApple)}
+        />
       )}
 
-      {/* TODO(게이트 1): 카카오·Google 간편 로그인 — 각 콘솔 키 발급 후 연동 */}
+      {kakaoAvailable && (
+        <Pressable
+          style={styles.kakaoButton}
+          testID="onboarding-kakao-signin"
+          accessibilityRole="button"
+          accessibilityLabel="카카오로 계속하기"
+          accessibilityState={{ disabled: busy != null }}
+          onPress={() => void runSocial('kakao', authService.signInWithKakao)}
+        >
+          <Text style={styles.kakaoText}>카카오로 계속하기</Text>
+        </Pressable>
+      )}
+
+      {googleAvailable && (
+        <Pressable
+          style={styles.googleButton}
+          testID="onboarding-google-signin"
+          accessibilityRole="button"
+          accessibilityLabel="Google로 계속하기"
+          accessibilityState={{ disabled: busy != null }}
+          onPress={() => void runSocial('google', authService.signInWithGoogle)}
+        >
+          <Text style={styles.googleText}>Google로 계속하기</Text>
+        </Pressable>
+      )}
+
+      {anySocial && (
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>또는</Text>
+          <View style={styles.dividerLine} />
+        </View>
+      )}
+
       <TextInput
         style={styles.input}
         placeholder="이메일"
@@ -409,7 +446,28 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   readyEmoji: { fontSize: 48, marginBottom: 8 },
-  appleButton: { height: 48, marginBottom: 4 },
+  appleButton: { height: 48, marginBottom: 8 },
+  // 카카오·Google은 브랜드 가이드가 색을 지정한다 — theme 토큰을 쓰지 않는 유일한 자리다.
+  // 높이·라운드는 Apple 버튼(48 / 8)에 맞춰 세 버튼이 한 덩어리로 보이게 한다.
+  kakaoButton: {
+    height: 48,
+    borderRadius: 8,
+    marginBottom: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fee500',
+  },
+  kakaoText: { fontSize: 17, fontFamily: fonts.medium, color: 'rgba(0,0,0,0.85)' },
+  googleButton: {
+    height: 48,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#747775',
+  },
+  googleText: { fontSize: 17, fontFamily: fonts.medium, color: '#1f1f1f' },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 14 },
   dividerLine: { flex: 1, height: 1, backgroundColor: colors.cardBorder },
   dividerText: { fontSize: 12, fontFamily: fonts.regular, color: colors.textDisabled },
