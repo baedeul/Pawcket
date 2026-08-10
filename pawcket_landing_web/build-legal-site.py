@@ -12,8 +12,10 @@ from pathlib import Path
 SRC = Path("/Volumes/DevSSD/dev/lobit/pawcket_landing_web")
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "./pawcket-legal").resolve()
 
-# canonical 기준 주소. pawcketapp.com 연결 후 이 값만 바꾸고 다시 빌드·배포하면 된다.
-BASE_URL = sys.argv[2] if len(sys.argv) > 2 else "https://pawcket-legal.vercel.app"
+# canonical 기준 주소. 2026-08-11 pawcketapp.com을 구매해 여기로 옮겼다 —
+# Vercel 프로젝트에 도메인을 붙인 뒤 다시 빌드·배포하면 canonical이 따라간다.
+# 도메인 연결 전에 배포해야 한다면 두 번째 인자로 *.vercel.app 별칭을 넘길 것.
+BASE_URL = sys.argv[2] if len(sys.argv) > 2 else "https://pawcketapp.com"
 SOURCE_BASE = "https://pawcketapp.com"
 
 COPY = [
