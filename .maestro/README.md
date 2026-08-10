@@ -4,9 +4,9 @@
 pgTAP은 DB 계약을, vitest는 순수 로직을 덮는다. 여기서는 **탭 → 서버 → 화면 재반영**처럼
 그 둘이 구조적으로 덮을 수 없는 경로만 검증한다.
 
-> **현재 상태: iOS 01~05 완주, Android 01·06 완주.**
+> **현재 상태: iOS 01~05 완주, Android 01~06 완주.**
 > 시뮬레이터(iOS 17.0)·에뮬레이터(Android 15) + dev-client + 로컬 Supabase 기준이다.
-> 흐름 06(오프라인 재동기화)은 Android 전용이며 2회 연속 완주를 확인했다.
+> 흐름 06(오프라인 재동기화)은 Android 전용이다.
 > **실물 기기에서는 돌리지 않았다.** 아래 "검증 현황"을 볼 것.
 
 ## 흐름 목록
@@ -225,9 +225,15 @@ maestro test .maestro/flows/06-offline-resync-android.yaml -e MAESTRO_APP_ID=app
 | `setAirplaneMode` | **미지원** | 지원 |
 | 알림 권한 | 앱 Alert만 | 앱 Alert → (켜기 선택 시) OS 권한 다이얼로그. 흐름은 '나중에'를 골라 OS 단계에 가지 않는다 |
 
-**흐름 02~05를 Android에서 돌리려면 위 매처를 바꿔야 한다.** 아직 하지 않았다.
-흐름 01은 Android에서 완주를 확인했고, 흐름 06은 진행률과 오프라인 배지 텍스트만 쓰므로
-양쪽에서 동일하다 — `setAirplaneMode` 때문에 Android에서만 실행될 뿐이다.
+**흐름은 이 차이를 subflow로 흡수한다.** `subflows/assert-switch.yaml`과
+`subflows/assert-routine-done.yaml`이 `${E2E_PLATFORM}`으로 분기하고,
+`scripts/e2e.sh`가 그 값을 넘긴다. 그래서 같은 흐름 파일이 양쪽에서 돈다.
+
+리터럴 값을 분기마다 고정하는 이유: `checked: ${STATE == 'on'}` 같은 식은 치환 결과가
+문자열이라 boolean으로 강제되는지 보장할 수 없다. 분기를 늘리고 값을 고정했다.
+
+화면 크기 차이도 하나 있었다 — 프로필의 계정 삭제 버튼이 Android에서는 화면 밖이라
+흐름 04에 `scrollUntilVisible`을 넣었다. 이미 보이면 즉시 끝나므로 iOS에도 안전하다.
 
 ### 5. Android에서 겪은 것
 

@@ -27,44 +27,43 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible:
     id: 'consent-settings'
 
-# 스위치 상태는 text로 판정한다 — iOS UISwitch의 접근성 값(1=켜짐, 0=꺼짐)이다.
-# enabled/checked 속성을 쓰지 않는 이유: Maestro가 iOS에서 RN의 disabled·
+# 스위치 상태는 플랫폼마다 다른 곳에 실린다 — assert-switch subflow가 분기한다.
+# enabled/checked를 직접 쓰지 않는 이유: iOS에서 Maestro가 RN의 disabled·
 # accessibilityState.checked를 그 속성들에 반영하지 않는다. 필수 스위치도 enabled=true로,
-# 켜진 스위치도 checked=false로 덤프된다(실행으로 확인). 화면 문구가 아니라 OS가 노출하는
-# 상태 값이고, 선택자는 id로 좁히므로 텍스트 매칭 규칙에 걸리지 않는다.
+# 켜진 스위치도 checked=false로 덤프된다(실행으로 확인).
 
 # ── 필수 동의는 잠겨 있어야 한다: 눌러도 켜진 상태 그대로여야 한다
-- assertVisible:
-    id: 'consent-switch-tos'
-    text: '1'
+- runFlow:
+    file: ../subflows/assert-switch.yaml
+    env: { SWITCH_ID: 'consent-switch-tos', STATE: 'on' }
 - tapOn:
     id: 'consent-switch-tos'
-- assertVisible:
-    id: 'consent-switch-tos'
-    text: '1'
-- assertVisible:
-    id: 'consent-switch-privacy'
-    text: '1'
+- runFlow:
+    file: ../subflows/assert-switch.yaml
+    env: { SWITCH_ID: 'consent-switch-tos', STATE: 'on' }
+- runFlow:
+    file: ../subflows/assert-switch.yaml
+    env: { SWITCH_ID: 'consent-switch-privacy', STATE: 'on' }
 - tapOn:
     id: 'consent-switch-privacy'
-- assertVisible:
-    id: 'consent-switch-privacy'
-    text: '1'
+- runFlow:
+    file: ../subflows/assert-switch.yaml
+    env: { SWITCH_ID: 'consent-switch-privacy', STATE: 'on' }
 
 # ── 선택 동의 on → off
-- assertVisible:
-    id: 'consent-switch-marketing'
-    text: '0'
+- runFlow:
+    file: ../subflows/assert-switch.yaml
+    env: { SWITCH_ID: 'consent-switch-marketing', STATE: 'off' }
 - tapOn:
     id: 'consent-switch-marketing'
-- assertVisible:
-    id: 'consent-switch-marketing'
-    text: '1'
+- runFlow:
+    file: ../subflows/assert-switch.yaml
+    env: { SWITCH_ID: 'consent-switch-marketing', STATE: 'on' }
 - tapOn:
     id: 'consent-switch-marketing'
-- assertVisible:
-    id: 'consent-switch-marketing'
-    text: '0'
+- runFlow:
+    file: ../subflows/assert-switch.yaml
+    env: { SWITCH_ID: 'consent-switch-marketing', STATE: 'off' }
 
 - tapOn:
     id: 'consent-close'

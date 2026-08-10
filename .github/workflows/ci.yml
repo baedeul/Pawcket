@@ -35,6 +35,11 @@ jobs:
           node-version: 22
           cache: npm
       - uses: supabase/setup-cli@v1
+        with:
+          # 로컬과 버전을 맞춘다. setup-cli 기본값은 config.toml의 최신 키
+          # (local_smtp·oauth_server·s3_protocol 등)를 모르는 구버전이라
+          # `supabase start`가 "failed to parse config"로 죽는다(CI 첫 실행에서 확인).
+          version: 2.112.0
       - name: Start local Supabase and run migrations + pgTAP
         run: |
           supabase start

@@ -5,11 +5,11 @@
 > **Project**: lobit
 > **Version**: 0.1.0 (pre-release)
 > **Analyst**: gap-detector agent (Claude) — 주요 판정은 메인 세션에서 코드 재확인
-> **Date**: 2026-08-10 (v0.8 — E2E를 CI에 연결)
+> **Date**: 2026-08-10 (v0.9 — Apple 실기기 검증 + Kakao·Google 구현)
 > **Design Doc**: [lobit.design.md](../02-design/features/lobit.design.md)
 > **Plan Doc**: [lobit.plan.md](../01-plan/features/lobit.plan.md)
 > **Overall Match Rate**: **85.1%** (✅71 / ⚠️30 / ❌0, 101항목)
-> **산정 이력**: 61.0% → 82.2% → 85.1% → 84.2% → 84.7% → **85.1% (v0.7·v0.8)**
+> **산정 이력**: 61.0% → 82.2% → 85.1% → 84.2% → 84.7% → **85.1% (v0.7·v0.8·v0.9)**
 
 ---
 
@@ -36,6 +36,11 @@
 > **v0.6에서 총괄은 움직이지 않았다.** FR-07의 오프라인 분기가 처음으로 실행 검증돼
 > v0.4의 강등 근거는 사라졌지만, 같은 실행이 새 결함(오프라인 완료가 약 3분간 유실 가능)을
 > 드러내 ⚠️가 유지된다. 사유가 바뀌었을 뿐이다.
+>
+> **v0.9도 총괄은 움직이지 않는다.** Apple 로그인이 실물 기기에서 처음 검증됐고
+> Kakao·Google 코드가 전부 올라갔지만, 후자는 **실행 검증이 0건**이다(콘솔 키 대기).
+> v0.8이 "CI에 붙였으나 한 번도 돌지 않았다"를 이유로 ✅를 주지 않은 것과 같은 기준이다.
+> **코드가 있다는 것은 이 문서에서 ✅의 근거가 아니다** — v0.3의 과대 계상이 그 교훈이었다.
 
 ### 숫자가 내려간 이유 — v0.3이 과대 계상이었다
 
@@ -204,14 +209,14 @@ Supabase advisor CI 게이트가 `continue-on-error`(`ci.yml:59-61`) — 위반�
 
 ## F. Design §8 테스트 계획 (72.7%)
 
-pgTAP **7파일 40 assertion**(v0.2 대비 +9), vitest **41 통과**/1 스킵, EXIF 통합 테스트가 CI에서 실제 실행
-(`ci.yml:42-58`, `test -n "$TOKEN"`로 무음 skip 차단).
+pgTAP **7파일 40 assertion**(v0.2 대비 +9), vitest **69 통과**/1 스킵(v0.9에서 소셜 로그인 12건 추가),
+EXIF 통합 테스트가 CI에서 실제 실행 (`ci.yml:42-58`, `test -n "$TOKEN"`로 무음 skip 차단).
 
 ### ⚠️ 잔여 6건
 
 | 항목 | 내용 |
 |---|---|
-| **Maestro E2E (부분)** | **iOS 흐름 01~05 5/5 + Android 흐름 01·06 완주.** 서버 도달까지 대조했고, 이 실행들이 앱 결함 6건을 찾아냈다. `scripts/e2e.sh` + `npm run e2e:{ios,android}`로 묶고 `.github/workflows/e2e.yml`을 추가해 **CI·npm 스크립트 미연결은 해소**했다. 그러나 ✅로 올리지 않는다 — ⑴ **워크플로가 한 번도 돌지 않았다**(저장소에 git 원격이 없어 Actions 실행 불가, 로컬에서 확인한 것은 워크플로가 부르는 명령과 그 전제뿐), ⑵ 실물 기기 미검증, ⑶ Android 흐름 02~05는 iOS 전용 매처 때문에 아직 못 옮겼다, ⑷ 원격(preview) Supabase 대상 미실행 |
+| **Maestro E2E (부분)** | **iOS 흐름 01~05 + Android 흐름 01~06 완주.** 같은 흐름 파일이 양쪽에서 돈다 — 플랫폼별 매처 차이는 `subflows/assert-*.yaml`이 `${E2E_PLATFORM}`으로 흡수한다. `scripts/e2e.sh` + `npm run e2e:{ios,android}` + `.github/workflows/e2e.yml`. 이 실행들이 앱 결함 6건을 찾아냈다. ✅로 올리지 않는 이유 — ⑴ **e2e 워크플로가 아직 러너에서 돌지 않았다**(원격은 연결됐고 ci는 실행됐다), ⑵ 실물 기기 미검증, ⑶ 원격(preview) Supabase 대상 미실행 |
 | 동시성 테스트 | `02_routine_concurrency.test.sql` — "완료자 안내" assert 없음, 순차 시뮬레이션 |
 | 추모 경계 | `0001:112` 7일 **초과** 거부 분기 무커버 |
 | 신고 티어 | `report_tier_for`(SQL) ↔ `report-tiers.ts` 교차 검증 부재, T2 무검증 |
@@ -241,10 +246,18 @@ pgTAP **7파일 40 assertion**(v0.2 대비 +9), vitest **41 통과**/1 스킵, E
    Node는 full ICU, Hermes는 역사적으로 미탑재. 결함은 아니다(흐름 01·02가 `slotFor` 실행을
    요구하므로 시뮬레이터에서 사실상 검증됐다). 다만 **검증한 주체가 테스트 스위트가 아니라
    E2E 실행이라는 점이 이 항목의 논지 그 자체**다.
-4. **E2E는 CI에 붙였지만 아직 돌지 않았다.** `.github/workflows/e2e.yml`을 추가하고
-   로컬에서 `npm run e2e:ios`(5/5)·`npm run e2e:android`(2/2)로 워크플로가 부르는 명령을
-   확인했으나, git 원격이 없어 Actions에서 실행된 적은 없다. 즉 "게이트"로서는 아직
-   작동하지 않는다 — 지금 회귀를 막고 있는 것은 사람이 돌리는 로컬 실행이다.
+4. **E2E 워크플로는 아직 러너에서 돌지 않았다.** 원격(`baedeul/lobit`, private)을 연결해
+   `ci`는 실제로 실행됐고 — 첫 실행에서 CI/로컬 Supabase CLI 버전 드리프트를 잡아냈다 —
+   `e2e`는 `workflow_dispatch` 대기 상태다. 로컬에서는 `npm run e2e:ios`(5/5)·
+   `npm run e2e:android`(6/6)로 워크플로가 부르는 명령을 확인했다.
+5. **v0.9가 같은 클래스를 하나 더 확인했다.** `@react-native-google-signin`의
+   `errors/errorCodes.js`는 **모듈 평가 시점에** `NativeModule.getConstants()`를 부른다.
+   최상위에서 import했다면 네이티브 모듈이 없는 빌드에서 `auth-service`를 읽는 순간
+   앱이 실행 즉시 죽고, **typecheck·eslint·vitest는 셋 다 통과한다** — `crypto.randomUUID`와
+   정확히 같은 구조다. 이번에는 사전에 피해(캐시하는 lazy 로더) 결함이 되지 않았지만,
+   **막은 것은 규칙이 아니라 사람의 주의였다.** 1·2번이 지적한 구조적 공백은 그대로다.
+   같은 이유로 취소 코드도 하드코딩하지 않았다 — 네이티브 상수라 플랫폼마다 다르다
+   (Android `12501`, iOS `-5`).
 
 ---
 
@@ -293,7 +306,15 @@ TCP 연결 타임아웃이 만료될 때까지(Android 에뮬레이터 실측 �
 `routine_logs=0`으로 시작 상태 복원.
 
 **FR-01·FR-06은 ⚠️ 유지지만 사유가 바뀌었다.** FR-01의 세션 지속은 `auth-storage.ts` +
-흐름 02~05의 앱 재시작 통과로 해소됐고, 잔여는 Kakao·Google 미착수다. FR-06의 v0.3 사유는
+흐름 02~05의 앱 재시작 통과로 해소됐다.
+
+> **FR-01 — v0.9에서 사유가 다시 바뀌었다.** Apple은 실물 iPhone 통과로 완결됐고,
+> Kakao·Google은 "미착수"에서 **"코드 완료, 콘솔 키 대기"**가 됐다. 여전히 ⚠️인 이유는
+> 하나다 — **한 번도 실행된 적이 없다.** 키가 없으면 버튼 자체가 렌더되지 않으므로
+> 단위 테스트 12건이 검증하는 것은 분기 로직이지 로그인 성공이 아니다.
+> 키 배선 + 실기기 통과 시 ✅로 올라가며 총괄은 **+0.5%p(85.6%)**, 🔴은 6건 → 5건이 된다.
+
+FR-06의 v0.3 사유는
 "streak 미구현"이었으나 실제로는 기능 전체가 죽어 있었다. 지금은 실행 검증됐고
 잔여 갭은 원래 적혀 있던 streak 하나다 — **숫자는 같고 사유가 처음으로 사실과 일치한다.**
 
@@ -319,8 +340,8 @@ v0.2의 8건 중 3건이 해소되고, 신규 1건이 추가됐다.
 |:--:|---|---|:--:|---|
 | **9** | **환경 분리 (신규)** | `eas.json` · `apps/mobile/.env` · `scripts/preflight-release.mjs` | ⚠️ 부분 | **개발 경로는 해소.** development·development-simulator 프로파일과 로컬 `.env`를 로컬 Supabase 스택(`http://127.0.0.1:54321`)으로 전환했다. 번들에 원격 URL이 0회, 로컬 URL이 2회 포함되는 것으로 검증. preflight에 분리 검사를 추가해 개발↔출시 백엔드가 같아지면 실패한다(회귀 재현으로 확인). **preview도 전용 프로젝트로 분리 완료**(`yuowtahjkfzqhcgqluoi`, ap-northeast-2 서울 — 처리방침 기재와 일치). 4개 프로파일이 3개 백엔드(로컬 / preview / production)로 갈라졌고 preflight 경고도 해소. preview 프로젝트에 **스키마 12개 마이그레이션 + Edge Function 4종 적용 완료**(관리 API 경유, production과 테이블 23·함수 24·트리거 8·정책 34 일치, EF sha256 동일). 두 프로젝트 모두 Apple provider 활성화(`apple=true`, Client IDs `app.lobit.mobile`) |
 | 4 | 루틴 알림 전 경로 미작동 | `push-dispatch/index.ts:21-26` FCM TODO / 마이그레이션 12개에 `cron.schedule` **0건** (`0010:91`의 "0011에 위임" 미이행) | ❌ | Firebase 대기 |
-| 5 | E2E 흐름 — 실기기·Android 미검증 | `.maestro/README.md:222-264` | ⚠️ 부분 | **흐름 01~05 시뮬레이터 5/5 완주**(iPhone 15 Pro, iOS 17.0, dev-client, 로컬 스택). 서버 도달까지 대조. OTP는 인증 우회 없이 `otp-server.py`가 DB의 `sha224(email+otp)` 해시를 역산해 해결. **이 실행이 앱 결함 4건을 찾아냈다**(루틴 완료 미도달·세션 미저장·온보딩 Alert 차단·`tabBarButtonTestID`) — 전부 수정. **잔여: 실물 기기 1회, Android, 원격 Supabase, CI 연결.** Android는 iOS 속성 제약 때문에 매처를 그대로 옮길 수 없다 |
-| 6 | 소셜 로그인 | Apple 구현 완료 / Kakao·Google 미착수 | ⚠️ 부분 | **Apple 구현 완료** — `expo-apple-authentication` 도입, `auth-service.signInWithApple()`(identityToken → `signInWithIdToken`), 신규 EF `apple-token-exchange`(authorization code → refresh token 저장, preview 배포·대조 완료), 온보딩에 Apple 버튼(미지원 기기에서는 숨김, 시뮬레이터 실행으로 확인). **잔여**: Supabase 대시보드 Apple provider 활성화(현재 `apple:false`), 실기기 검증, Kakao(OIDC 키)·Google(google-services.json) |
+| 5 | E2E 흐름 — 실기기·Android 미검증 | `.maestro/README.md:222-264` | ⚠️ 부분 | **흐름 01~05 시뮬레이터 5/5 완주**(iPhone 15 Pro, iOS 17.0, dev-client, 로컬 스택). 서버 도달까지 대조. OTP는 인증 우회 없이 `otp-server.py`가 DB의 `sha224(email+otp)` 해시를 역산해 해결. **이 실행이 앱 결함 4건을 찾아냈다**(루틴 완료 미도달·세션 미저장·온보딩 Alert 차단·`tabBarButtonTestID`) — 전부 수정. **잔여(v0.9 기준): 실물 기기 흐름 1회, Android 흐름 02~05, 원격(preview) Supabase, CI 실행.** Android 경로는 v0.6·v0.7에서 흐름 01·06으로 개통됐고 CI 워크플로는 v0.8에서 붙었으나 원격이 없어 아직 돌지 않았다. Android는 iOS 속성 제약 때문에 매처를 그대로 옮길 수 없다. **v0.9에서 실물 iPhone 구동 자체는 확인됐다**(Apple 로그인 수동 검증) — 다만 그것은 Maestro 흐름 실행이 아니므로 이 항목은 ⚠️ 유지다 |
+| 6 | 소셜 로그인 | Apple 완결 / Kakao·Google 코드 완료·키 대기 | ⚠️ 부분 | **Apple 완결(v0.9).** 구현에 더해 **실물 iPhone에서 로그인 통과를 확인**했다 — 이 갭의 Apple 부분은 코드·provider·실기기 3박자가 모두 닫혔다(v0.4가 "현재 `apple:false`"로 적어둔 것은 낡은 기록이다. #9가 기록한 대로 두 프로젝트 모두 `apple=true`이며, 실기기 통과가 이를 실행으로 재확인한다). **Kakao·Google은 v0.9에서 코드 완료** — `@react-native-seoul/kakao-login`·`@react-native-google-signin/google-signin` 네이티브 SDK로 OIDC idToken을 받아 Apple과 같은 `signInWithIdToken`에 넘긴다. env가 곧 기능 스위치라 키가 없으면 `app.config.ts`가 플러그인을 빼고 버튼도 함께 숨는다(빌드와 UI가 같은 조건). preflight가 세 변수 부재를 출시 차단으로 잡는다. 단위 테스트 12건. **잔여: 콘솔 키 발급 → 배선 → dev-client 재빌드 → 실기기 검증.** 절차는 [social-login-setup.md](../social-login-setup.md) |
 | 7 | 계측 실수집 0건 | `eas.json` 전 프로파일 `EXPO_PUBLIC_POSTHOG_KEY` 부재 → `services/analytics.ts:30` 조기 반환 | ⚠️ 부분 | 키 발급 대기. preflight가 감지하나 빌드 경로 미연결이라 실질 게이트 아님 |
 | 8 | crash-free 측정 불가 | `eas.json` 전 프로파일 `EXPO_PUBLIC_SENTRY_DSN` 부재 → `lib/sentry.ts:7` 조기 반환 | ⚠️ 부분 | 동일 |
 
@@ -423,7 +444,7 @@ media-ingest 전 포맷 JPEG 강제로 PNG 투명도 손실(`media-ingest:64`) �
 |---|:--:|:--:|---|
 | 2.1 In Scope 전체 구현 | ❌ | ❌ | 소셜 로그인·FCM+cron·care_schedules UI·i18n 기반·시드 콘텐츠 미충족 |
 | crash-free 99.5% | ❌ | ❌ | DSN 미설정. preflight는 감지만 하고 빌드 경로에 연결돼 있지 않다 |
-| 계정 삭제 스토어 심사 | ⚠️ | ⚠️ | **서버·클라 재인증 경로 코드 완성(개선).** 다만 Apple 로그인 부재로 revoke 미검증, 삭제 완결은 E2E 자동화 밖(취소 경로만) |
+| 계정 삭제 스토어 심사 | ⚠️ | ⚠️ | **서버·클라 재인증 경로 코드 완성.** v0.9에서 "Apple 로그인 부재" 사유는 사라졌다(실기기 통과). 잔여는 **revoke 실행 검증** 하나다 — 실기기에서 Apple 계정으로 로그인한 뒤 계정 삭제까지 완주해 `apple-token-exchange`가 저장한 refresh token으로 revoke가 실제로 나가는지 확인해야 한다. 삭제 완결은 E2E 자동화 밖(취소 경로만) |
 | EXIF 제거 QA | ✅ | ✅ | `media-ingest:50-64` + `ci.yml:42-58` 차단 게이트 |
 | 이벤트 태소노미 가동 | ❌ | ❌ | 19/20 발행하나 키 부재로 실수집 0 |
 | 법무 (24.3·24.4·24.7) | 미확인 | 미확인 | 코드 범위 밖. 법적 문서는 `lobit-legal.vercel.app`에 배포됐으나 법무 검토 전 DRAFT |
@@ -459,15 +480,25 @@ lint·typecheck 양쪽에서 제외), EAS Build는 시뮬레이터 프로파일�
    규칙이 없으면 이번 결함 클래스가 그대로 재발한다
 6. **streak 구현** (C·H 동시, +1.0%p) — `routine_logs`에 데이터가 있어 서버 작업이 작다
 7. **`resetAnalytics` 로그아웃 배선** · **`post_media` 보상 처리**
+8. ~~**Kakao·Google 구현**~~ (🔴#6) — **코드 완료(v0.9).** 남은 것은 개발이 아니라
+   콘솔 작업이다 → [social-login-setup.md](../social-login-setup.md)
 
-4~7을 모두 처리해도 #4(FCM+cron)·#6(소셜 2종)이 외부 계정에 막혀 총괄은 **87~88%대**다.
-**90% 게이트 도달에는 FCM+cron 또는 Kakao/Google 중 최소 하나가 필요하다** — v0.3의 결론 그대로다.
+**v0.9에서 최단 경로의 성격이 바뀌었다.** v0.3 이래 "90% 게이트에는 FCM+cron 또는
+Kakao/Google 중 최소 하나가 필요하다"가 결론이었고, 둘 다 **외부 계정에 막힌 개발 과제**였다.
+지금 소셜 2종은 개발이 끝났고 **콘솔 키 발급 → 배선 → 재빌드 → 실기기 1회**만 남았다.
+Firebase 프로젝트를 새로 파고 FCM 발송·cron 스케줄을 구현하는 #4보다 도달 비용이 훨씬 작다.
+
+다만 **소셜 2종만으로 90%에 닿지는 않는다.** FR-01 하나가 ✅로 올라가 85.6%다.
+90%까지는 4~7과 #4가 여전히 필요하다 — 바뀐 것은 순서지 총량이 아니다.
 
 ---
 
 ## 미확인 영역 (판정에서 제외)
 
-- **실물 기기·Android 실행** — 시뮬레이터(iPhone 15 Pro, iOS 17.0)만 검증됨
+- **실물 기기 E2E 흐름** — 앱 구동과 Apple 로그인은 v0.9에서 실물 iPhone으로 확인됐으나,
+  Maestro 흐름은 여전히 시뮬레이터(iPhone 15 Pro, iOS 17.0)·Android 에뮬레이터만이다
+- **Kakao·Google 로그인 실행** — 코드만 있고 한 번도 실행되지 않았다(콘솔 키 대기).
+  카카오톡 앱 전환은 `LSApplicationQueriesSchemes` 주입까지만 확인됐고 실제 전환은 미검증
 - **원격(preview) Supabase 대상 E2E** — 로컬 스택으로만 돌렸다
 - EAS 프로덕션 빌드 실행 이력 (시뮬레이터 프로파일만 FINISHED)
 - 법무 진행(OQ-1·OQ-3), 시드 콘텐츠 운영 준비, 모더레이션 가이드라인
@@ -485,6 +516,7 @@ lint·typecheck 양쪽에서 제외), EAS Build는 시뮬레이터 프로파일�
 | 0.1 | 2026-08-07 | Initial gap analysis — Match Rate 61.0% (100항목) | gap-detector |
 | 0.2 | 2026-08-09 | Act 사이클 6회 반영 재산정 — **82.2%** (101항목). 항목 재구성 + E2E 실체·cron 스케줄·계측 SDK 실배선 신규 점검. 🔴 8건 도출, 이전 🔴 2건 해소 확인. 기록돼 있던 90%는 과대 산정으로 정정 | gap-detector + 메인 세션 코드 재확인 |
 | 0.3 | 2026-08-09 | 차단 갭 조치 반영 — **85.1%** (101항목). ❌ 2건 → 0건. 🔴 #1·#2·#3 해소, #5·#7·#8 부분. 신규 🔴 #9(환경 분리 없음) 도출. gap-detector의 "0012가 0011 하드닝을 되돌림" 지적은 오탐으로 확인해 제외(권한 재조회). 신고 사유 분모 4/8 → 4/10 정정 | gap-detector + 메인 세션 코드·DB 재확인 |
+| 0.9 | 2026-08-10 | Apple 실기기 검증 + Kakao·Google 구현 — **85.1%** (변동 없음). Apple 로그인이 **실물 iPhone에서 통과**해 🔴#6의 Apple 부분이 완결됐고, v0.4의 "현재 `apple:false`" 기록이 낡은 것임을 확인했다. Kakao·Google은 네이티브 SDK(OIDC idToken → `signInWithIdToken`)로 **코드 완료**하고 `app.json` → `app.config.ts`로 옮겨 env 조건부 플러그인 구성을 만들었다 — 키가 없으면 플러그인도 버튼도 함께 빠지므로 키 없는 dev-client·CI 경로가 그대로 산다. preflight에 세 변수 추가, 단위 테스트 12건(57 → 69). **총괄은 움직이지 않는다** — Kakao·Google은 실행 검증 0건이고, "코드가 있다"는 이 문서에서 ✅의 근거가 아니다(v0.3의 교훈). 부수적으로 `google-services.json` 전제가 소멸했다(플러그인 `iosUrlScheme` 모드는 Firebase 비의존). F에 신규 관찰 1건 — `errorCodes.js`의 import-time 네이티브 접근이 `crypto.randomUUID`와 같은 클래스이며 정적 검사 3종을 모두 통과한다 | 메인 세션 실행 + 사용자 실기기 확인 |
 | 0.8 | 2026-08-10 | E2E를 CI에 연결 — `scripts/e2e.sh`(로컬·CI 공용) + `npm run e2e:{ios,android}` + `.github/workflows/e2e.yml`(수동·야간·`e2e` 라벨 PR, Android 에뮬레이터). `otp-server.py`에 `DATABASE_URL` 경로와 `/health` 추가, `reset-app-session.sh`에 Android 지원 추가. 로컬에서 두 npm 스크립트 모두 통과 확인(iOS 5/5, Android 2/2). **워크플로 자체는 git 원격이 없어 실행하지 못했다** — F의 Maestro 항목은 그래서 ⚠️ 유지. Match Rate 변동 없음(85.1%) | 메인 세션 실행 |
 | 0.7 | 2026-08-10 | 오프라인 durability 수정 + 흐름 06 완주 — **85.1%** (▲0.4). v0.6이 찾은 🔴(오프라인 완료가 약 3분간 유실 가능)을 `RPC_TIMEOUT_MS` 8초로 해소하고 회귀 테스트 4건 추가. 같은 실행에서 flush 후 쿼리 미무효화도 발견·수정. 흐름 06이 Android에서 2회 연속 완주(38스텝)해 **FR-07 ⚠️ → ✅**. 공유 코드를 건드렸으므로 iOS 01~05도 재실행해 5/5 재확인. typecheck·eslint 클린, vitest 57 통과 | 메인 세션 실행 |
 | 0.6 | 2026-08-10 | Android 경로 개통 — 에뮬레이터에서 흐름 01 완주, **FR-07 오프라인 재동기화를 처음으로 실행 검증**(기내 모드 4건 → 큐 적재 → flush → `routine_logs=4`). v0.4가 강등 근거로 삼은 "오프라인 분기 실행 이력 0"은 해소. 다만 **신규 🔴 발견** — RN fetch에 타임아웃이 없어 오프라인 완료가 약 3분간 어디에도 저장되지 않고, 그 사이 앱 종료 시 유실된다. 흐름 06은 작성·타임아웃 실측 반영했으나 자동 완주 미확인이라 FR-07은 ⚠️ 유지. Match Rate 변동 없음(84.7%) | 메인 세션 실행 |

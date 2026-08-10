@@ -1,0 +1,39 @@
+# 스위치가 켜졌는지/꺼졌는지 확인한다. ${SWITCH_ID}와 ${STATE}('on'|'off')를 받는다.
+#
+# 플랫폼마다 상태가 실리는 곳이 다르다 (.maestro/README.md의 "Android에서 다르게 동작하는 것").
+#   iOS     — Maestro의 checked 속성이 RN의 accessibilityState를 반영하지 않는다.
+#             대신 UISwitch의 접근성 값이 text에 '1'/'0'으로 들어온다.
+#   Android — checked 속성이 정상 동작한다.
+#
+# 리터럴 값을 그대로 쓰는 이유: `checked: ${STATE == 'on'}` 같은 식은 치환 결과가
+# 문자열이라 boolean으로 강제되는지 보장할 수 없다. 분기를 늘리고 값을 고정한다.
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow:
+    when:
+      true: ${E2E_PLATFORM == 'ios' && STATE == 'on'}
+    commands:
+      - assertVisible:
+          id: ${SWITCH_ID}
+          text: '1'
+- runFlow:
+    when:
+      true: ${E2E_PLATFORM == 'ios' && STATE == 'off'}
+    commands:
+      - assertVisible:
+          id: ${SWITCH_ID}
+          text: '0'
+- runFlow:
+    when:
+      true: ${E2E_PLATFORM != 'ios' && STATE == 'on'}
+    commands:
+      - assertVisible:
+          id: ${SWITCH_ID}
+          checked: true
+- runFlow:
+    when:
+      true: ${E2E_PLATFORM != 'ios' && STATE == 'off'}
+    commands:
+      - assertVisible:
+          id: ${SWITCH_ID}
+          checked: false

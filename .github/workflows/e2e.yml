@@ -1,4 +1,4 @@
-# lobit E2E (Maestro) — Android 에뮬레이터에서 흐름 01·06을 돌린다.
+# lobit E2E (Maestro) — Android 에뮬레이터에서 흐름 01~06을 돌린다.
 #
 # ci.yml과 분리한 이유: 앱 빌드 + 에뮬레이터 부팅까지 20~40분이 걸린다.
 # 매 PR에 물리면 피드백이 너무 느려져, 기본은 수동 실행과 야간 실행으로 둔다.
@@ -8,6 +8,7 @@
 #   - Supabase 로컬 스택이 Docker를 요구한다. GitHub의 macOS 러너에는 Docker가 없다.
 #   - 흐름 06(오프라인 재동기화)의 setAirplaneMode가 Android 전용이다.
 #   iOS 흐름 01~05는 아직 로컬 수동 실행이다 (.maestro/README.md 검증 현황 참조).
+#   흐름은 플랫폼별 매처를 E2E_PLATFORM으로 고른다 (subflows/assert-*.yaml).
 name: e2e
 
 on:
@@ -40,6 +41,11 @@ jobs:
           distribution: temurin
           java-version: 17 # Maestro 2.x는 17 이상, AGP도 17을 쓴다
       - uses: supabase/setup-cli@v1
+        with:
+          # 로컬과 버전을 맞춘다. setup-cli 기본값은 config.toml의 최신 키
+          # (local_smtp·oauth_server·s3_protocol 등)를 모르는 구버전이라
+          # `supabase start`가 "failed to parse config"로 죽는다(CI 첫 실행에서 확인).
+          version: 2.112.0
 
       - run: npm ci --legacy-peer-deps
 

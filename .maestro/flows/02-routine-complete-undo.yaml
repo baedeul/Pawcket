@@ -24,11 +24,9 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: 'tab-today'
 
-# 완료 여부는 today-progress의 "n / 5 완료"로 판정한다.
-# checked: false/true를 쓰지 않는 이유: iOS에서 Maestro의 checked 속성은 RN
-# accessibilityState.checked를 반영하지 않는다 — 카드가 실제로 완료돼도 checked=false로
-# 덤프된다(실행으로 확인). 진행률은 TodayScreen이 직접 렌더하는 값이라 서버 왕복 결과를
-# 그대로 보여주고, 취소까지 되돌아왔는지도 한 번에 드러난다.
+# 완료 여부는 today-progress의 "n / 5 완료"로 판정한다. 앱이 직접 렌더하는 값이라
+# 서버 왕복 결과를 그대로 보여주고, 양쪽 플랫폼에서 동일하며, 취소까지 되돌아왔는지도
+# 한 번에 드러난다. 카드 단위 상태는 assert-routine-done subflow가 본다.
 
 # ── 시작 상태 고정: 완료 0건
 - assertVisible:
@@ -41,16 +39,11 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible:
     id: 'today-progress'
     text: '1 / 5 완료'
-# 카드 자체의 상태도 확인한다. 'checkbox, checked'는 RN이 accessibilityRole·
-# accessibilityState를 iOS 접근성 값으로 직렬화한 문자열이지 화면 문구가 아니다.
-# 카드 안의 "완료 · 탭해서 취소"로 확인할 수 없는 이유: RoutineCard가
-# accessibilityLabel을 가진 단일 접근성 요소라 자식 Text가 계층에 올라오지 않는다.
-#
-# ⚠️ 이 한 줄은 iOS 전용이다. Android에서는 상태가 checked 속성에 제대로 실리므로
-#    `checked: true`로 바꿔야 한다. 위 진행률 assertion만으로도 완료는 판정된다.
-- assertVisible:
-    id: 'routine-card-0'
-    text: 'checkbox, checked'
+# 카드 자체의 상태도 확인한다. 상태가 실리는 곳이 플랫폼마다 달라 subflow로 분기한다.
+- runFlow:
+    file: ../subflows/assert-routine-done.yaml
+    env:
+      CARD_ID: 'routine-card-0'
 
 # ── 완료 취소 (네이티브 Alert 경유 — OS 다이얼로그라 testID 부여 불가, README 참조)
 - runFlow:

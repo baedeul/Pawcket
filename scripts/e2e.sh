@@ -2,7 +2,7 @@
 # lobit E2E 실행기 — 로컬과 CI가 같은 경로를 쓴다.
 #
 #   ./scripts/e2e.sh ios        # 흐름 01~05 (시뮬레이터)
-#   ./scripts/e2e.sh android    # 흐름 01·06 (에뮬레이터, 기내 모드 필요)
+#   ./scripts/e2e.sh android    # 흐름 01~06 (에뮬레이터, 06은 기내 모드 필요)
 #
 # 사전 조건과 배경은 .maestro/README.md를 볼 것. 요약하면:
 #   - 앱이 기기에 설치돼 있고 dev-client라면 Metro가 떠 있어야 한다
@@ -11,6 +11,9 @@
 #
 # 흐름을 디렉터리째 넘기지 않고 하나씩 도는 이유: 순서가 보장되지 않는다.
 # 흐름 02~06은 흐름 01이 만든 세션을 이어 쓴다.
+#
+# E2E_PLATFORM은 흐름이 플랫폼별 매처를 고르는 데 쓴다 (subflows/assert-*.yaml).
+# iOS와 Android는 Maestro가 상태를 싣는 속성이 달라 같은 assertion을 쓸 수 없다.
 set -euo pipefail
 
 PLATFORM="${1:-ios}"
@@ -30,8 +33,8 @@ case "$PLATFORM" in
     DEV_SERVER="${E2E_DEV_SERVER:-http://localhost:8081}"
     ;;
   android)
-    # 흐름 02~05는 iOS 전용 매처(checked/enabled 대체)를 써서 아직 Android로 못 옮겼다.
-    FLOWS=(01-onboarding-signup 06-offline-resync-android)
+    FLOWS=(01-onboarding-signup 02-routine-complete-undo 03-consent-toggle
+           04-account-delete-guard 05-family-invite 06-offline-resync-android)
     DEV_SERVER="${E2E_DEV_SERVER:-http://10.0.2.2:8082}"
     ;;
   *)
@@ -83,7 +86,8 @@ for flow in "${FLOWS[@]}"; do
       -e E2E_EMAIL="$EMAIL" \
       -e E2E_HANDLE="$HANDLE" \
       -e E2E_PET_NAME="$PET_NAME" \
-      -e E2E_DEV_SERVER="$DEV_SERVER"; then
+      -e E2E_DEV_SERVER="$DEV_SERVER" \
+      -e E2E_PLATFORM="$PLATFORM"; then
     echo "  ✅ $flow"
   else
     echo "  ❌ $flow"

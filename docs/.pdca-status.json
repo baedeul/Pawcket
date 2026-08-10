@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-10T12:38:58.544Z",
+  "lastUpdated": "2026-08-10T14:02:52.653Z",
   "activeFeatures": [
     "lobit",
     "mobile",
@@ -51,9 +51,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:06.169Z",
-        "lastUpdated": "2026-08-10T12:09:40.980Z"
+        "lastUpdated": "2026-08-10T13:57:35.025Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/app/App.tsx"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/app.config.ts"
     },
     "routines": {
       "phase": "do",
@@ -116,9 +116,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:29:06.967Z",
-        "lastUpdated": "2026-08-09T04:46:57.733Z"
+        "lastUpdated": "2026-08-10T14:02:52.653Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/auth/services/auth-service.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/auth/services/__tests__/auth-service.social.test.ts"
     },
     "pets": {
       "phase": "do",
@@ -259,7 +259,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-10T12:38:58.544Z"
+    "lastActivity": "2026-08-10T14:02:52.653Z"
   },
   "history": [
     {
@@ -1711,6 +1711,78 @@
     {
       "timestamp": "2026-08-10T12:38:58.544Z",
       "feature": "scripts",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T13:55:08.549Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T13:57:30.525Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T13:57:35.025Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T13:57:58.580Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T13:58:05.768Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T13:58:19.662Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T13:58:52.656Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T13:59:09.570Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T13:59:45.835Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T14:00:03.273Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T14:00:12.839Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T14:02:52.653Z",
+      "feature": "auth",
       "phase": "do",
       "action": "updated"
     }

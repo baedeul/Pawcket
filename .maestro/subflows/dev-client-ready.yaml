@@ -11,6 +11,15 @@
 # 첫 assertVisible이 타임아웃되기 쉽다.
 appId: ${MAESTRO_APP_ID}
 ---
+# 런처는 launchApp 직후가 아니라 스플래시가 끝난 뒤에 뜬다. 기다리지 않고 아래 조건을
+# 검사하면 전부 헛쳐서, 흐름은 "dev-client-ready COMPLETED"인데 화면은 런처인 상태로
+# 첫 assertion에서 실패한다(Android 실행으로 확인).
+# optional이라 런처가 없는 preview 빌드에서는 이 대기가 만료돼도 흐름을 막지 않는다.
+- extendedWaitUntil:
+    visible: 'DEVELOPMENT SERVERS'
+    timeout: 15000
+    optional: true
+
 # (c) 시뮬레이터·에뮬레이터를 재기동하면 dev-client가 안내 시트를 한 번 더 띄운다.
 #     Close 버튼이 없고 Continue만 있어 아래 (b)로는 닫히지 않는다.
 #     조건을 'Runtime version'으로 잡는 이유: iOS는 본문("This is the developer menu…")이

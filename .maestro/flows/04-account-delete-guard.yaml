@@ -27,8 +27,14 @@ appId: ${MAESTRO_APP_ID}
 - runFlow: ../subflows/dismiss-push-prompt.yaml
 - tapOn:
     id: 'tab-profile'
-- assertVisible:
-    id: 'profile-delete-account'
+# 삭제 버튼은 프로필 화면 아래쪽에 있다. Android 에뮬레이터에서는 화면 밖이라
+# 곧바로 assertVisible하면 실패한다(실행으로 확인). iOS 시뮬레이터는 화면이 길어
+# 보이지만, 이미 보이면 scrollUntilVisible이 즉시 끝나므로 양쪽에 안전하다.
+- scrollUntilVisible:
+    element:
+      id: 'profile-delete-account'
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     id: 'profile-delete-account'
 
@@ -41,5 +47,8 @@ appId: ${MAESTRO_APP_ID}
 - tapOn: '취소'
 - assertVisible:
     id: 'profile-delete-account'
-- assertVisible:
-    id: 'profile-point-balance'
+- scrollUntilVisible:
+    element:
+      id: 'profile-point-balance'
+    direction: UP
+    timeout: 20000
