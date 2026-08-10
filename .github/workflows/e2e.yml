@@ -1,0 +1,106 @@
+# lobit E2E (Maestro) — Android 에뮬레이터에서 흐름 01·06을 돌린다.
+#
+# ci.yml과 분리한 이유: 앱 빌드 + 에뮬레이터 부팅까지 20~40분이 걸린다.
+# 매 PR에 물리면 피드백이 너무 느려져, 기본은 수동 실행과 야간 실행으로 둔다.
+# PR에서 돌리고 싶으면 `e2e` 라벨을 붙인다.
+#
+# Android를 고른 이유
+#   - Supabase 로컬 스택이 Docker를 요구한다. GitHub의 macOS 러너에는 Docker가 없다.
+#   - 흐름 06(오프라인 재동기화)의 setAirplaneMode가 Android 전용이다.
+#   iOS 흐름 01~05는 아직 로컬 수동 실행이다 (.maestro/README.md 검증 현황 참조).
+name: e2e
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 18 * * *' # 03:00 KST
+  pull_request:
+    types: [labeled, synchronize]
+
+jobs:
+  android:
+    # 라벨이 붙은 PR에서만 돈다. 수동·야간 실행은 그대로 통과시킨다.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MAESTRO_APP_ID: app.lobit.mobile
+      E2E_EMAIL: e2e@lobit.test
+      E2E_DEV_SERVER: http://10.0.2.2:8082
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17 # Maestro 2.x는 17 이상, AGP도 17을 쓴다
+      - uses: supabase/setup-cli@v1
+
+      - run: npm ci --legacy-peer-deps
+
+      - name: Start local Supabase
+        run: supabase start
+
+      # 앱은 에뮬레이터에서 10.0.2.2로 호스트를 본다. 127.0.0.1은 기기 자신의
+      # 루프백이라 도달하지 않는다. 셸 환경변수로는 덮이지 않아 .env.local을 쓴다 —
+      # Expo가 process.env 주입과 .env 파일 내용을 둘 다 번들에 넣고 파일 쪽이 이긴다.
+      - name: Point the app at the host Supabase
+        run: |
+          STATUS=$(supabase status --output json)
+          ANON_KEY=$(echo "$STATUS" | jq -r '.ANON_KEY')
+          {
+            echo "EXPO_PUBLIC_SUPABASE_URL=http://10.0.2.2:54321"
+            echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+          } > apps/mobile/.env.local
+          echo "DATABASE_URL=$(echo "$STATUS" | jq -r '.DB_URL')" >> "$GITHUB_ENV"
+
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Build debug APK
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild --platform android --no-install
+          # 에뮬레이터 ABI 하나만 빌드한다 — 4종을 다 만들면 시간과 디스크를 크게 쓴다.
+          sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=x86_64/' android/gradle.properties
+          ./android/gradlew -p android assembleDebug
+
+      - name: Start Metro
+        working-directory: apps/mobile
+        run: |
+          npx expo start --dev-client --port 8082 > "$RUNNER_TEMP/metro.log" 2>&1 &
+          # 첫 번들 빌드가 끝나기 전에 흐름을 돌리면 앱이 로그인 화면에 머문다
+          # (실행으로 확인 — 흐름이 통째로 실패한다).
+          for _ in $(seq 1 60); do
+            curl -sf "http://localhost:8082/status" >/dev/null 2>&1 && break
+            sleep 5
+          done
+
+      - name: Run flows on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          emulator-options: -no-window -no-snapshot -no-audio -gpu swiftshader_indirect
+          script: |
+            adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            npm run e2e:android
+
+      - name: Collect artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-logs
+          path: |
+            ~/.maestro/tests/
+            ${{ runner.temp }}/metro.log
+          retention-days: 7

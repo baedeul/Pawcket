@@ -105,30 +105,46 @@ GoTrue는 OTP를 평문이 아니라 `sha224(email + otp)`로 저장한다.
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21
 export PATH="$JAVA_HOME/bin:$HOME/.maestro/bin:$PATH"
 
-# 1) 데이터·세션 초기화 (아래 절 참조)
-docker exec -i supabase_db_lobit psql -U postgres -d postgres \
-  -v email=e2e@lobit.test < .maestro/reset-test-data.sql
-./.maestro/reset-app-session.sh app.lobit.mobile
-
-# 2) OTP 서버
-python3 .maestro/otp-server.py &
-
-# 3) 흐름 실행 — 순서대로
-for f in 01-onboarding-signup 02-routine-complete-undo 03-consent-toggle \
-         04-account-delete-guard 05-family-invite; do
-  maestro test ".maestro/flows/$f.yaml" \
-    -e MAESTRO_APP_ID=app.lobit.mobile -e E2E_EMAIL=e2e@lobit.test
-done
+npm run e2e:ios        # 흐름 01~05 (시뮬레이터)
+npm run e2e:android    # 흐름 01·06 (에뮬레이터 — Android 절 참조)
 ```
 
-`maestro test .maestro/flows`로 디렉터리를 통째로 넘기면 순서가 보장되지 않으니
-위처럼 하나씩 돌린다.
+`scripts/e2e.sh`가 데이터·세션 초기화, OTP 서버 기동, 흐름 순차 실행까지 한다.
+**CI도 같은 스크립트를 부른다** — 로컬에서 되는 것과 CI에서 도는 것이 갈라지지 않게 하려는 것이다.
+
+흐름을 디렉터리째 넘기지 않는 이유는 순서가 보장되지 않아서다. 흐름 02~06은
+흐름 01이 만든 세션을 이어 쓴다.
+
+개별 흐름만 돌릴 때:
+
+```bash
+maestro test --platform ios .maestro/flows/02-routine-complete-undo.yaml \
+  -e MAESTRO_APP_ID=app.lobit.mobile
+```
+
+기기가 둘 이상 붙어 있으면 `--platform`이 필요하다. iOS 시뮬레이터와 Android
+에뮬레이터가 함께 떠 있으면 Maestro가 아무 쪽이나 고른다.
 
 작성 중 선택자를 확인할 때는 화면 계층을 직접 들여다본다.
 
 ```bash
-maestro hierarchy
+maestro --platform ios hierarchy
 ```
+
+## CI
+
+`.github/workflows/e2e.yml`이 Android 에뮬레이터에서 `npm run e2e:android`를 돌린다.
+
+- **언제**: 수동 실행(`workflow_dispatch`), 매일 03:00 KST, 그리고 `e2e` 라벨이 붙은 PR
+- **왜 ci.yml과 분리했나**: 앱 빌드 + 에뮬레이터 부팅까지 20~40분이라 매 PR에 물리면
+  피드백이 너무 느려진다
+- **왜 Android인가**: Supabase 로컬 스택이 Docker를 요구하는데 GitHub의 macOS 러너에는
+  Docker가 없다. 흐름 06의 `setAirplaneMode`도 Android 전용이다
+
+> **이 워크플로는 아직 한 번도 돌지 않았다.** 저장소에 git 원격이 없어 Actions를 띄울 수
+> 없었다. 로컬에서 확인한 것은 워크플로가 부르는 명령(`npm run e2e:android`)과
+> 그것이 의존하는 것들(Metro의 `/status`, `supabase status --output json`의
+> `ANON_KEY`·`DB_URL` 키, YAML 파싱)이다. 러너 환경 자체는 미검증이다.
 
 ## Android (흐름 06 전용)
 

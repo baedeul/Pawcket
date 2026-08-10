@@ -26,7 +26,7 @@
         84.7,
         85.1
       ],
-      "note": "v0.7 85.1% — 오프라인 durability 수정(RPC_TIMEOUT_MS 8초 + withTimeout, 회귀 테스트 4건)으로 FR-07 ✅. Maestro 흐름 06(Android 오프라인 재동기화) 2회 연속 완주. iOS 01~05도 5/5 재확인. 남은 90% 게이트는 FCM+cron 또는 소셜 2종(외부 계정 대기)",
+      "note": "v0.8 85.1% — E2E를 CI에 연결(scripts/e2e.sh 로컬·CI 공용, npm run e2e:{ios,android}, .github/workflows/e2e.yml Android 에뮬레이터). 로컬 확인: iOS 5/5, Android 2/2. 워크플로 자체는 git 원격이 없어 미실행. 90% 게이트는 FCM+cron 또는 소셜 2종 필요",
       "gapSummary": {
         "blocking": 6,
         "blockingActionable": 3,

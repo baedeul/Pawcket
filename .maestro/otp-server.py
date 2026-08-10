@@ -22,13 +22,18 @@ signInWithOtp → verifyOtp 경로를 그대로 통과하고, 이 서버는 사�
 """
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
 
-PORT = 8474
-DB_CONTAINER = "supabase_db_lobit"
+PORT = int(os.environ.get("E2E_OTP_PORT", "8474"))
+
+# 접속 경로 두 가지 — 로컬은 docker exec, CI는 psql이 붙는 DATABASE_URL.
+# CI에서는 컨테이너 이름이 프로젝트마다 달라 docker exec에 기댈 수 없다.
+DB_CONTAINER = os.environ.get("SUPABASE_DB_CONTAINER", "supabase_db_lobit")
+DATABASE_URL = os.environ.get("DATABASE_URL")
 
 
 def fetch_token_hash(email: str) -> str | None:
@@ -37,12 +42,14 @@ def fetch_token_hash(email: str) -> str | None:
         "select coalesce(nullif(recovery_token,''), nullif(confirmation_token,'')) "
         f"from auth.users where email = '{email}';"
     )
+    argv = (
+        ["psql", DATABASE_URL, "-A", "-t", "-c", sql]
+        if DATABASE_URL
+        else ["docker", "exec", "-i", DB_CONTAINER, "psql", "-U", "postgres",
+              "-d", "postgres", "-A", "-t", "-c", sql]
+    )
     try:
-        out = subprocess.run(
-            ["docker", "exec", "-i", DB_CONTAINER, "psql", "-U", "postgres",
-             "-d", "postgres", "-A", "-t", "-c", sql],
-            capture_output=True, text=True, timeout=15,
-        )
+        out = subprocess.run(argv, capture_output=True, text=True, timeout=15)
     except Exception:
         return None
     value = out.stdout.strip()
@@ -62,6 +69,8 @@ def crack(email: str, token_hash: str) -> str | None:
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler 규약)
         parsed = urlparse(self.path)
+        if parsed.path == "/health":
+            return self._json({"ok": True})
         if parsed.path != "/otp":
             return self._json({"error": "use /otp?email=..."}, 404)
 

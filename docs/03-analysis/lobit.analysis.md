@@ -5,11 +5,11 @@
 > **Project**: lobit
 > **Version**: 0.1.0 (pre-release)
 > **Analyst**: gap-detector agent (Claude) — 주요 판정은 메인 세션에서 코드 재확인
-> **Date**: 2026-08-10 (v0.7 — 오프라인 durability 수정 + 흐름 06 완주)
+> **Date**: 2026-08-10 (v0.8 — E2E를 CI에 연결)
 > **Design Doc**: [lobit.design.md](../02-design/features/lobit.design.md)
 > **Plan Doc**: [lobit.plan.md](../01-plan/features/lobit.plan.md)
 > **Overall Match Rate**: **85.1%** (✅71 / ⚠️30 / ❌0, 101항목)
-> **산정 이력**: 61.0% → 82.2% → 85.1% → 84.2% → 84.7% (v0.5·v0.6) → **85.1% (v0.7)**
+> **산정 이력**: 61.0% → 82.2% → 85.1% → 84.2% → 84.7% → **85.1% (v0.7·v0.8)**
 
 ---
 
@@ -211,7 +211,7 @@ pgTAP **7파일 40 assertion**(v0.2 대비 +9), vitest **41 통과**/1 스킵, E
 
 | 항목 | 내용 |
 |---|---|
-| **Maestro E2E (부분)** | **흐름 01~05가 시뮬레이터에서 5/5 완주했다.** 서버 도달까지 대조(가입 후 `users=1/profiles=1/pets=1/pet_routines=5`, kong 로그 RPC 각 1회, 종료 후 `routine_logs=0`). 이 실행이 앱 결함 4건을 찾아냈다. 그러나 **실물 기기·Android·원격 Supabase 미검증**이라 ✅로 올리지 않는다. Android는 iOS의 `checked`/`enabled` 속성 제약이 반대로 동작할 수 있어 `text: '1'` 매처를 그대로 옮길 수 없다(`.maestro/README.md:258-264`). CI·npm 스크립트도 여전히 미연결 — `ci.yml`에 maestro 스텝 0건 |
+| **Maestro E2E (부분)** | **iOS 흐름 01~05 5/5 + Android 흐름 01·06 완주.** 서버 도달까지 대조했고, 이 실행들이 앱 결함 6건을 찾아냈다. `scripts/e2e.sh` + `npm run e2e:{ios,android}`로 묶고 `.github/workflows/e2e.yml`을 추가해 **CI·npm 스크립트 미연결은 해소**했다. 그러나 ✅로 올리지 않는다 — ⑴ **워크플로가 한 번도 돌지 않았다**(저장소에 git 원격이 없어 Actions 실행 불가, 로컬에서 확인한 것은 워크플로가 부르는 명령과 그 전제뿐), ⑵ 실물 기기 미검증, ⑶ Android 흐름 02~05는 iOS 전용 매처 때문에 아직 못 옮겼다, ⑷ 원격(preview) Supabase 대상 미실행 |
 | 동시성 테스트 | `02_routine_concurrency.test.sql` — "완료자 안내" assert 없음, 순차 시뮬레이션 |
 | 추모 경계 | `0001:112` 7일 **초과** 거부 분기 무커버 |
 | 신고 티어 | `report_tier_for`(SQL) ↔ `report-tiers.ts` 교차 검증 부재, T2 무검증 |
@@ -241,7 +241,10 @@ pgTAP **7파일 40 assertion**(v0.2 대비 +9), vitest **41 통과**/1 스킵, E
    Node는 full ICU, Hermes는 역사적으로 미탑재. 결함은 아니다(흐름 01·02가 `slotFor` 실행을
    요구하므로 시뮬레이터에서 사실상 검증됐다). 다만 **검증한 주체가 테스트 스위트가 아니라
    E2E 실행이라는 점이 이 항목의 논지 그 자체**다.
-4. 그리고 그 E2E는 아직 CI에 없다.
+4. **E2E는 CI에 붙였지만 아직 돌지 않았다.** `.github/workflows/e2e.yml`을 추가하고
+   로컬에서 `npm run e2e:ios`(5/5)·`npm run e2e:android`(2/2)로 워크플로가 부르는 명령을
+   확인했으나, git 원격이 없어 Actions에서 실행된 적은 없다. 즉 "게이트"로서는 아직
+   작동하지 않는다 — 지금 회귀를 막고 있는 것은 사람이 돌리는 로컬 실행이다.
 
 ---
 
@@ -482,6 +485,7 @@ lint·typecheck 양쪽에서 제외), EAS Build는 시뮬레이터 프로파일�
 | 0.1 | 2026-08-07 | Initial gap analysis — Match Rate 61.0% (100항목) | gap-detector |
 | 0.2 | 2026-08-09 | Act 사이클 6회 반영 재산정 — **82.2%** (101항목). 항목 재구성 + E2E 실체·cron 스케줄·계측 SDK 실배선 신규 점검. 🔴 8건 도출, 이전 🔴 2건 해소 확인. 기록돼 있던 90%는 과대 산정으로 정정 | gap-detector + 메인 세션 코드 재확인 |
 | 0.3 | 2026-08-09 | 차단 갭 조치 반영 — **85.1%** (101항목). ❌ 2건 → 0건. 🔴 #1·#2·#3 해소, #5·#7·#8 부분. 신규 🔴 #9(환경 분리 없음) 도출. gap-detector의 "0012가 0011 하드닝을 되돌림" 지적은 오탐으로 확인해 제외(권한 재조회). 신고 사유 분모 4/8 → 4/10 정정 | gap-detector + 메인 세션 코드·DB 재확인 |
+| 0.8 | 2026-08-10 | E2E를 CI에 연결 — `scripts/e2e.sh`(로컬·CI 공용) + `npm run e2e:{ios,android}` + `.github/workflows/e2e.yml`(수동·야간·`e2e` 라벨 PR, Android 에뮬레이터). `otp-server.py`에 `DATABASE_URL` 경로와 `/health` 추가, `reset-app-session.sh`에 Android 지원 추가. 로컬에서 두 npm 스크립트 모두 통과 확인(iOS 5/5, Android 2/2). **워크플로 자체는 git 원격이 없어 실행하지 못했다** — F의 Maestro 항목은 그래서 ⚠️ 유지. Match Rate 변동 없음(85.1%) | 메인 세션 실행 |
 | 0.7 | 2026-08-10 | 오프라인 durability 수정 + 흐름 06 완주 — **85.1%** (▲0.4). v0.6이 찾은 🔴(오프라인 완료가 약 3분간 유실 가능)을 `RPC_TIMEOUT_MS` 8초로 해소하고 회귀 테스트 4건 추가. 같은 실행에서 flush 후 쿼리 미무효화도 발견·수정. 흐름 06이 Android에서 2회 연속 완주(38스텝)해 **FR-07 ⚠️ → ✅**. 공유 코드를 건드렸으므로 iOS 01~05도 재실행해 5/5 재확인. typecheck·eslint 클린, vitest 57 통과 | 메인 세션 실행 |
 | 0.6 | 2026-08-10 | Android 경로 개통 — 에뮬레이터에서 흐름 01 완주, **FR-07 오프라인 재동기화를 처음으로 실행 검증**(기내 모드 4건 → 큐 적재 → flush → `routine_logs=4`). v0.4가 강등 근거로 삼은 "오프라인 분기 실행 이력 0"은 해소. 다만 **신규 🔴 발견** — RN fetch에 타임아웃이 없어 오프라인 완료가 약 3분간 어디에도 저장되지 않고, 그 사이 앱 종료 시 유실된다. 흐름 06은 작성·타임아웃 실측 반영했으나 자동 완주 미확인이라 FR-07은 ⚠️ 유지. Match Rate 변동 없음(84.7%) | 메인 세션 실행 |
 | 0.5 | 2026-08-09 | §6.2 위반 일괄 수정 반영 — **84.7%** (▲0.5). 전면 재스캔이 아니라 해당 항목만 갱신. `feed-service` 6·`settings-service` 2·`push.ts` 2·`routine-service` 4 지점 수정, `services/session.ts` 신설(`currentUserId`, 401/403↔네트워크 구분), 서비스 계층 한정 `no-non-null-assertion` 규칙 추가(위반 주입으로 동작 확인), `vitest.config.ts`에 `@` alias 추가해 서비스 계층 테스트 가능해짐. typecheck·eslint 클린, vitest 53 통과, Maestro 5/5 재통과 | 메인 세션 |
