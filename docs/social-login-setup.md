@@ -41,8 +41,8 @@ Supabase Google provider의 **Authorized Client IDs**에 **둘 다** 넣지 않�
 1. [Kakao Developers](https://developers.kakao.com) → 내 애플리케이션 → 애플리케이션 추가
 2. **앱 키** → `네이티브 앱 키` 복사 → `EXPO_PUBLIC_KAKAO_APP_KEY`
 3. **플랫폼** 등록
-   - iOS 번들 ID: `app.lobit.mobile`
-   - Android 패키지명: `app.lobit.mobile`
+   - iOS 번들 ID: `app.pawcket.mobile`
+   - Android 패키지명: `app.pawcket.mobile`
    - Android **키 해시** 등록 — debug·release 둘 다. EAS 관리 키스토어의 SHA-1은
      `eas credentials`로 확인한 뒤 base64로 변환한다:
      ```bash
@@ -66,9 +66,9 @@ Supabase Google provider의 **Authorized Client IDs**에 **둘 다** 넣지 않�
 2. API 및 서비스 → 사용자 인증 정보 → **OAuth 클라이언트 ID** 3개 생성
    | 유형 | 입력값 | 결과 |
    |---|---|---|
-   | iOS | 번들 ID `app.lobit.mobile` | → `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` |
+   | iOS | 번들 ID `app.pawcket.mobile` | → `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` |
    | 웹 애플리케이션 | 리디렉션 URI에 Supabase callback | → `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` + 시크릿 |
-   | Android | 패키지명 `app.lobit.mobile` + SHA-1 지문 | 등록만 (코드에서 안 쓴다) |
+   | Android | 패키지명 `app.pawcket.mobile` + SHA-1 지문 | 등록만 (코드에서 안 쓴다) |
 
    `google-services.json`은 **필요 없다.** 플러그인에 `iosUrlScheme`을 주면 Firebase
    비의존 모드로 동작한다 (`withGoogleSignIn.js`의 `withGoogleSignInWithoutFirebase`).

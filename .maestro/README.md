@@ -1,4 +1,4 @@
-# lobit E2E (Maestro)
+# Pawcket E2E (Maestro)
 
 게이트 1 출시 판정에 필요한 사용자 흐름 5개를 다룬다.
 pgTAP은 DB 계약을, vitest는 순수 로직을 덮는다. 여기서는 **탭 → 서버 → 화면 재반영**처럼
@@ -87,8 +87,8 @@ GoTrue는 OTP를 평문이 아니라 `sha224(email + otp)`로 저장한다.
 
 | 변수 | 용도 | 기본값 | 예시 |
 |---|---|---|---|
-| `MAESTRO_APP_ID` | 대상 앱 번들 ID | 없음 (필수) | `app.lobit.mobile` |
-| `E2E_EMAIL` | 테스트 계정 이메일 | `e2e@lobit.test` | — |
+| `MAESTRO_APP_ID` | 대상 앱 번들 ID | 없음 (필수) | `app.pawcket.mobile` |
+| `E2E_EMAIL` | 테스트 계정 이메일 | `e2e@pawcket.test` | — |
 | `E2E_HANDLE` | 가입 시 사용할 핸들 | `e2etester` | — |
 | `E2E_PET_NAME` | 등록할 반려동물 이름 | `테스트견` | — |
 
@@ -119,7 +119,7 @@ npm run e2e:android    # 흐름 01·06 (에뮬레이터 — Android 절 참조)
 
 ```bash
 maestro test --platform ios .maestro/flows/02-routine-complete-undo.yaml \
-  -e MAESTRO_APP_ID=app.lobit.mobile
+  -e MAESTRO_APP_ID=app.pawcket.mobile
 ```
 
 기기가 둘 이상 붙어 있으면 `--platform`이 필요하다. iOS 시뮬레이터와 Android
@@ -205,12 +205,12 @@ cd apps/mobile && npx expo run:android --no-bundler
 
 ```bash
 # 흐름 01로 계정을 만든 뒤 06을 돌린다 (Android 기기에는 세션이 없다)
-docker exec -i supabase_db_lobit psql -U postgres -d postgres \
-  -v email=e2e@lobit.test < .maestro/reset-test-data.sql
+docker exec -i supabase_db_pawcket psql -U postgres -d postgres \
+  -v email=e2e@pawcket.test < .maestro/reset-test-data.sql
 python3 .maestro/otp-server.py &
 
-maestro test .maestro/flows/01-onboarding-signup.yaml -e MAESTRO_APP_ID=app.lobit.mobile
-maestro test .maestro/flows/06-offline-resync-android.yaml -e MAESTRO_APP_ID=app.lobit.mobile
+maestro test .maestro/flows/01-onboarding-signup.yaml -e MAESTRO_APP_ID=app.pawcket.mobile
+maestro test .maestro/flows/06-offline-resync-android.yaml -e MAESTRO_APP_ID=app.pawcket.mobile
 ```
 
 기기가 둘 이상 붙어 있으면 `--device <id>`로 지정한다.
@@ -268,14 +268,14 @@ media-ingest·EXIF 통합 테스트를 로컬에서 돌리려면 colima를 aarch
 흐름 1은 계정이 없는 상태에서만 성립한다. 회귀를 돌리기 전에 실행한다.
 
 ```bash
-psql "$DATABASE_URL" -v email=e2e@lobit.test -f .maestro/reset-test-data.sql
+psql "$DATABASE_URL" -v email=e2e@pawcket.test -f .maestro/reset-test-data.sql
 ```
 
 로컬 스택을 쓴다면:
 
 ```bash
-docker exec -i supabase_db_lobit psql -U postgres -d postgres \
-  -v email=e2e@lobit.test < .maestro/reset-test-data.sql
+docker exec -i supabase_db_pawcket psql -U postgres -d postgres \
+  -v email=e2e@pawcket.test < .maestro/reset-test-data.sql
 ```
 
 `-v email=` 값에 따옴표를 씌우지 않는다. 스크립트가 `set_config`로 세션에 실어
@@ -295,7 +295,7 @@ DB만 비우면 부족하다. 앱은 로그인 세션을 기기 SQLite에 들고
 로그인 화면 대신 프로필 화면에서 시작해 실패한다.
 
 ```bash
-./.maestro/reset-app-session.sh app.lobit.mobile
+./.maestro/reset-app-session.sh app.pawcket.mobile
 ```
 
 `clearState: true`를 쓰지 않는 이유: dev-client의 **저장된 개발 서버 주소까지** 지워

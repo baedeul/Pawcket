@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lobit_landing_web에서 법적 문서 전용 정적 사이트(L-0)를 조립한다.
+"""pawcket_landing_web에서 법적 문서 전용 정적 사이트(L-0)를 조립한다.
 
 랜딩 본체(index.html)는 아직 미출시 앱의 스토어 다운로드 CTA를 포함하므로 제외하고,
 스토어 제출에 필요한 문서 4종 + 고객지원 페이지만 담은 사이트를 만든다.
@@ -9,12 +9,12 @@ import shutil
 import sys
 from pathlib import Path
 
-SRC = Path("/Volumes/DevSSD/dev/lobit/lobit_landing_web")
-OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "./lobit-legal").resolve()
+SRC = Path("/Volumes/DevSSD/dev/lobit/pawcket_landing_web")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "./pawcket-legal").resolve()
 
-# canonical 기준 주소. lobitapp.com 연결 후 이 값만 바꾸고 다시 빌드·배포하면 된다.
-BASE_URL = sys.argv[2] if len(sys.argv) > 2 else "https://lobit-legal.vercel.app"
-SOURCE_BASE = "https://lobitapp.com"
+# canonical 기준 주소. pawcketapp.com 연결 후 이 값만 바꾸고 다시 빌드·배포하면 된다.
+BASE_URL = sys.argv[2] if len(sys.argv) > 2 else "https://pawcket-legal.vercel.app"
+SOURCE_BASE = "https://pawcketapp.com"
 
 COPY = [
     "privacy.html",
@@ -64,11 +64,11 @@ def build() -> None:
     head = shell[shell.index("<!DOCTYPE html>"):shell.index("<main>")]
     tail = shell[shell.index("</main>") + len("</main>"):]
     head = (head
-            .replace("<title>개인정보 처리방침 — LoBit</title>",
-                     "<title>LoBit 법적 고지 — 처리방침·약관·계정 삭제</title>")
-            .replace("LoBit 개인정보 처리방침. 처리 목적·항목·보유기간·위탁·정보주체 권리 안내.",
-                     "LoBit의 개인정보 처리방침, 서비스 이용약관, 위치기반서비스 약관, 계정 삭제 안내 모음.")
-            .replace("https://lobitapp.com/privacy.html", "https://lobitapp.com/"))
+            .replace("<title>개인정보 처리방침 — Pawcket</title>",
+                     "<title>Pawcket 법적 고지 — 처리방침·약관·계정 삭제</title>")
+            .replace("Pawcket 개인정보 처리방침. 처리 목적·항목·보유기간·위탁·정보주체 권리 안내.",
+                     "Pawcket의 개인정보 처리방침, 서비스 이용약관, 위치기반서비스 약관, 계정 삭제 안내 모음.")
+            .replace("https://pawcketapp.com/privacy.html", "https://pawcketapp.com/"))
 
     items = "\n".join(
         f'          <li><a class="legal-index-card" href="{href}">\n'
@@ -82,7 +82,7 @@ def build() -> None:
       <div class="container">
         <p class="pill">LEGAL</p>
         <h1 class="feature-title">법적 고지</h1>
-        <p class="subpage-sub">LoBit 서비스에 적용되는 약관과 개인정보 처리 기준입니다.</p>
+        <p class="subpage-sub">Pawcket 서비스에 적용되는 약관과 개인정보 처리 기준입니다.</p>
       </div>
     </section>
 
@@ -93,7 +93,7 @@ def build() -> None:
 {items}
         </ul>
         <div class="legal-meta">
-          개인정보처리자: BAE DEUL · 문의: <a href="mailto:privacy@lobitapp.com">privacy@lobitapp.com</a><br />
+          개인정보처리자: BAE DEUL · 문의: <a href="mailto:privacy@pawcketapp.com">privacy@pawcketapp.com</a><br />
           최종 수정일: 2026-08-09
         </div>
       </article>

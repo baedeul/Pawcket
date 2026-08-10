@@ -1,8 +1,8 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-10T14:02:52.653Z",
+  "lastUpdated": "2026-08-10T15:13:22.675Z",
   "activeFeatures": [
-    "lobit",
+    "pawcket",
     "mobile",
     "routines",
     "media-ingest",
@@ -13,24 +13,25 @@
     "feed",
     "points",
     "settings",
-    "lobit_landing_web",
+    "pawcket_landing_web",
     "lobit-landing",
     "_shared",
     "apple-token-exchange",
     ".maestro",
-    "scripts"
+    "scripts",
+    "scratchpad"
   ],
-  "primaryFeature": "lobit",
+  "primaryFeature": "pawcket",
   "features": {
-    "lobit": {
+    "pawcket": {
       "phase": "do",
       "startedAt": "2026-08-06T13:00:00.000Z",
       "documents": {
-        "plan": "docs/01-plan/features/lobit.plan.md",
-        "design": "docs/02-design/features/lobit.design.md",
-        "analysis": "docs/03-analysis/lobit.analysis.md"
+        "plan": "docs/01-plan/features/pawcket.plan.md",
+        "design": "docs/02-design/features/pawcket.design.md",
+        "analysis": "docs/03-analysis/pawcket.analysis.md"
       },
-      "baseline": "docs/lobit-PRD-v1.1.md",
+      "baseline": "docs/pawcket-PRD-v1.1.md",
       "scope": "gate-1 (PRD 27.1: 계정·루틴·가족 공유·단순 피드)",
       "phaseNumber": 3,
       "lastFile": "/Volumes/DevSSD/dev/lobit/vitest.config.ts",
@@ -51,7 +52,7 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:06.169Z",
-        "lastUpdated": "2026-08-10T13:57:35.025Z"
+        "lastUpdated": "2026-08-10T15:13:12.412Z"
       },
       "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/app.config.ts"
     },
@@ -116,9 +117,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:29:06.967Z",
-        "lastUpdated": "2026-08-10T14:02:52.653Z"
+        "lastUpdated": "2026-08-10T15:13:22.675Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/auth/services/__tests__/auth-service.social.test.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/auth/screens/OnboardingScreen.tsx"
     },
     "pets": {
       "phase": "do",
@@ -142,9 +143,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:29:42.510Z",
-        "lastUpdated": "2026-08-09T01:56:27.862Z"
+        "lastUpdated": "2026-08-10T15:13:16.644Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/feed/components/ReportSheet.tsx"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/feed/services/feed-service.ts"
     },
     "points": {
       "phase": "do",
@@ -172,7 +173,7 @@
       },
       "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/settings/screens/ConsentSettingsScreen.tsx"
     },
-    "lobit_landing_web": {
+    "pawcket_landing_web": {
       "phase": "do",
       "phaseNumber": 3,
       "matchRate": null,
@@ -183,7 +184,7 @@
         "started": "2026-08-07T12:56:17.044Z",
         "lastUpdated": "2026-08-08T12:18:23.890Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/lobit_landing_web/app.js"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/pawcket_landing_web/app.js"
     },
     "lobit-landing": {
       "phase": "do",
@@ -249,6 +250,19 @@
         "lastUpdated": "2026-08-10T12:38:58.543Z"
       },
       "lastFile": "/Volumes/DevSSD/dev/lobit/scripts/e2e.sh"
+    },
+    "scratchpad": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-08-10T15:12:44.861Z",
+        "lastUpdated": "2026-08-10T15:12:44.861Z"
+      },
+      "lastFile": "/private/tmp/claude-501/-Volumes-DevSSD-dev-pawcket/d1af71de-f15f-443e-8b05-d7cf451635df/scratchpad/rename.py"
     }
   },
   "pipeline": {
@@ -259,7 +273,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-10T14:02:52.653Z"
+    "lastActivity": "2026-08-10T15:13:22.675Z"
   },
   "history": [
     {
@@ -318,7 +332,7 @@
     },
     {
       "timestamp": "2026-08-06T13:17:29.937Z",
-      "feature": "lobit",
+      "feature": "pawcket",
       "phase": "do",
       "action": "updated"
     },
@@ -552,7 +566,7 @@
     },
     {
       "timestamp": "2026-08-06T20:31:14.805Z",
-      "feature": "lobit",
+      "feature": "pawcket",
       "phase": "act",
       "action": "updated"
     },
@@ -642,7 +656,7 @@
     },
     {
       "timestamp": "2026-08-06T20:38:23.569Z",
-      "feature": "lobit",
+      "feature": "pawcket",
       "phase": "do",
       "action": "updated"
     },
@@ -654,7 +668,7 @@
     },
     {
       "timestamp": "2026-08-06T20:40:27.997Z",
-      "feature": "lobit",
+      "feature": "pawcket",
       "phase": "do",
       "action": "updated"
     },
@@ -672,7 +686,7 @@
     },
     {
       "timestamp": "2026-08-06T20:46:52.361Z",
-      "feature": "lobit",
+      "feature": "pawcket",
       "phase": "do",
       "action": "updated"
     },
@@ -738,7 +752,7 @@
     },
     {
       "timestamp": "2026-08-06T21:26:10.404Z",
-      "feature": "lobit",
+      "feature": "pawcket",
       "phase": "do",
       "action": "updated"
     },
@@ -852,25 +866,25 @@
     },
     {
       "timestamp": "2026-08-07T12:56:17.044Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-07T12:57:08.970Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-07T13:38:07.927Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-08T02:04:41.204Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
@@ -1134,37 +1148,37 @@
     },
     {
       "timestamp": "2026-08-08T06:23:04.915Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-08T06:23:08.472Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-08T06:23:11.343Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-08T06:23:14.415Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-08T06:23:29.607Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-08T11:02:55.298Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
@@ -1176,31 +1190,31 @@
     },
     {
       "timestamp": "2026-08-08T12:17:56.768Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-08T12:17:58.971Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-08T12:18:12.004Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-08T12:18:13.315Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-08T12:18:23.890Z",
-      "feature": "lobit_landing_web",
+      "feature": "pawcket_landing_web",
       "phase": "do",
       "action": "updated"
     },
@@ -1662,13 +1676,13 @@
     },
     {
       "timestamp": "2026-08-09T14:39:12.780Z",
-      "feature": "lobit",
+      "feature": "pawcket",
       "phase": "do",
       "action": "updated"
     },
     {
       "timestamp": "2026-08-09T14:39:21.553Z",
-      "feature": "lobit",
+      "feature": "pawcket",
       "phase": "do",
       "action": "updated"
     },
@@ -1782,6 +1796,42 @@
     },
     {
       "timestamp": "2026-08-10T14:02:52.653Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T15:12:44.861Z",
+      "feature": "scratchpad",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T15:13:12.412Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T15:13:13.646Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T15:13:15.047Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T15:13:16.644Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-10T15:13:22.675Z",
       "feature": "auth",
       "phase": "do",
       "action": "updated"

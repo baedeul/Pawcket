@@ -1,13 +1,13 @@
-# lobit Analysis Report
+# Pawcket Analysis Report
 
 > **Analysis Type**: Gap Analysis (PDCA Check)
 >
-> **Project**: lobit
+> **Project**: Pawcket
 > **Version**: 0.1.0 (pre-release)
 > **Analyst**: gap-detector agent (Claude) — 주요 판정은 메인 세션에서 코드 재확인
 > **Date**: 2026-08-10 (v0.9 — Apple 실기기 검증 + Kakao·Google 구현)
-> **Design Doc**: [lobit.design.md](../02-design/features/lobit.design.md)
-> **Plan Doc**: [lobit.plan.md](../01-plan/features/lobit.plan.md)
+> **Design Doc**: [pawcket.design.md](../02-design/features/pawcket.design.md)
+> **Plan Doc**: [pawcket.plan.md](../01-plan/features/pawcket.plan.md)
 > **Overall Match Rate**: **85.1%** (✅71 / ⚠️30 / ❌0, 101항목)
 > **산정 이력**: 61.0% → 82.2% → 85.1% → 84.2% → 84.7% → **85.1% (v0.7·v0.8·v0.9)**
 
@@ -156,7 +156,7 @@ care_schedules 생성·편집 UI도 부재 — `careService.create` 호출자 0(
 
 ### §6.2 Result throw 금지 — v0.4 ⚠️ → v0.5 ✅
 
-`lobit.design.md:340`은 "서비스 계층은 `Result<T, AppError>` 반환(throw 금지)"다.
+`pawcket.design.md:340`은 "서비스 계층은 `Result<T, AppError>` 반환(throw 금지)"다.
 루틴 완료 결함(`crypto.randomUUID`)은 **고립된 실수가 아니라 패턴이었다.** v0.4의 전수 점검이
 서비스 파일 11개 중 4개에서 같은 클래스를 찾아냈고, v0.5에서 전부 수정했다.
 
@@ -246,7 +246,7 @@ EXIF 통합 테스트가 CI에서 실제 실행 (`ci.yml:42-58`, `test -n "$TOKE
    Node는 full ICU, Hermes는 역사적으로 미탑재. 결함은 아니다(흐름 01·02가 `slotFor` 실행을
    요구하므로 시뮬레이터에서 사실상 검증됐다). 다만 **검증한 주체가 테스트 스위트가 아니라
    E2E 실행이라는 점이 이 항목의 논지 그 자체**다.
-4. **E2E 워크플로는 아직 러너에서 돌지 않았다.** 원격(`baedeul/lobit`, private)을 연결해
+4. **E2E 워크플로는 아직 러너에서 돌지 않았다.** 원격(`baedeul/pawcket`, private)을 연결해
    `ci`는 실제로 실행됐고 — 첫 실행에서 CI/로컬 Supabase CLI 버전 드리프트를 잡아냈다 —
    `e2e`는 `workflow_dispatch` 대기 상태다. 로컬에서는 `npm run e2e:ios`(5/5)·
    `npm run e2e:android`(6/6)로 워크플로가 부르는 명령을 확인했다.
@@ -318,7 +318,7 @@ FR-06의 v0.3 사유는
 "streak 미구현"이었으나 실제로는 기능 전체가 죽어 있었다. 지금은 실행 검증됐고
 잔여 갭은 원래 적혀 있던 streak 하나다 — **숫자는 같고 사유가 처음으로 사실과 일치한다.**
 
-> **FR 번호 주의.** Plan 정본(`lobit.plan.md:74-76`)에서 FR-05는 수명주기(memorial),
+> **FR 번호 주의.** Plan 정본(`pawcket.plan.md:74-76`)에서 FR-05는 수명주기(memorial),
 > **FR-06이 일일 루틴 체크**, FR-07이 오프라인 기록이다. "완료 취소"는 독립 FR이 없고
 > Design §5.2의 Act-4 결정 사항이라 C 카테고리 항목이다.
 
@@ -338,7 +338,7 @@ v0.2의 8건 중 3건이 해소되고, 신규 1건이 추가됐다.
 
 | # | 갭 | 파일 | 상태 | 조치 |
 |:--:|---|---|:--:|---|
-| **9** | **환경 분리 (신규)** | `eas.json` · `apps/mobile/.env` · `scripts/preflight-release.mjs` | ⚠️ 부분 | **개발 경로는 해소.** development·development-simulator 프로파일과 로컬 `.env`를 로컬 Supabase 스택(`http://127.0.0.1:54321`)으로 전환했다. 번들에 원격 URL이 0회, 로컬 URL이 2회 포함되는 것으로 검증. preflight에 분리 검사를 추가해 개발↔출시 백엔드가 같아지면 실패한다(회귀 재현으로 확인). **preview도 전용 프로젝트로 분리 완료**(`yuowtahjkfzqhcgqluoi`, ap-northeast-2 서울 — 처리방침 기재와 일치). 4개 프로파일이 3개 백엔드(로컬 / preview / production)로 갈라졌고 preflight 경고도 해소. preview 프로젝트에 **스키마 12개 마이그레이션 + Edge Function 4종 적용 완료**(관리 API 경유, production과 테이블 23·함수 24·트리거 8·정책 34 일치, EF sha256 동일). 두 프로젝트 모두 Apple provider 활성화(`apple=true`, Client IDs `app.lobit.mobile`) |
+| **9** | **환경 분리 (신규)** | `eas.json` · `apps/mobile/.env` · `scripts/preflight-release.mjs` | ⚠️ 부분 | **개발 경로는 해소.** development·development-simulator 프로파일과 로컬 `.env`를 로컬 Supabase 스택(`http://127.0.0.1:54321`)으로 전환했다. 번들에 원격 URL이 0회, 로컬 URL이 2회 포함되는 것으로 검증. preflight에 분리 검사를 추가해 개발↔출시 백엔드가 같아지면 실패한다(회귀 재현으로 확인). **preview도 전용 프로젝트로 분리 완료**(`yuowtahjkfzqhcgqluoi`, ap-northeast-2 서울 — 처리방침 기재와 일치). 4개 프로파일이 3개 백엔드(로컬 / preview / production)로 갈라졌고 preflight 경고도 해소. preview 프로젝트에 **스키마 12개 마이그레이션 + Edge Function 4종 적용 완료**(관리 API 경유, production과 테이블 23·함수 24·트리거 8·정책 34 일치, EF sha256 동일). 두 프로젝트 모두 Apple provider 활성화(`apple=true`, Client IDs `app.pawcket.mobile`) |
 | 4 | 루틴 알림 전 경로 미작동 | `push-dispatch/index.ts:21-26` FCM TODO / 마이그레이션 12개에 `cron.schedule` **0건** (`0010:91`의 "0011에 위임" 미이행) | ❌ | Firebase 대기 |
 | 5 | E2E 흐름 — 실기기·Android 미검증 | `.maestro/README.md:222-264` | ⚠️ 부분 | **흐름 01~05 시뮬레이터 5/5 완주**(iPhone 15 Pro, iOS 17.0, dev-client, 로컬 스택). 서버 도달까지 대조. OTP는 인증 우회 없이 `otp-server.py`가 DB의 `sha224(email+otp)` 해시를 역산해 해결. **이 실행이 앱 결함 4건을 찾아냈다**(루틴 완료 미도달·세션 미저장·온보딩 Alert 차단·`tabBarButtonTestID`) — 전부 수정. **잔여(v0.9 기준): 실물 기기 흐름 1회, Android 흐름 02~05, 원격(preview) Supabase, CI 실행.** Android 경로는 v0.6·v0.7에서 흐름 01·06으로 개통됐고 CI 워크플로는 v0.8에서 붙었으나 원격이 없어 아직 돌지 않았다. Android는 iOS 속성 제약 때문에 매처를 그대로 옮길 수 없다. **v0.9에서 실물 iPhone 구동 자체는 확인됐다**(Apple 로그인 수동 검증) — 다만 그것은 Maestro 흐름 실행이 아니므로 이 항목은 ⚠️ 유지다 |
 | 6 | 소셜 로그인 | Apple 완결 / Kakao·Google 코드 완료·키 대기 | ⚠️ 부분 | **Apple 완결(v0.9).** 구현에 더해 **실물 iPhone에서 로그인 통과를 확인**했다 — 이 갭의 Apple 부분은 코드·provider·실기기 3박자가 모두 닫혔다(v0.4가 "현재 `apple:false`"로 적어둔 것은 낡은 기록이다. #9가 기록한 대로 두 프로젝트 모두 `apple=true`이며, 실기기 통과가 이를 실행으로 재확인한다). **Kakao·Google은 v0.9에서 코드 완료** — `@react-native-seoul/kakao-login`·`@react-native-google-signin/google-signin` 네이티브 SDK로 OIDC idToken을 받아 Apple과 같은 `signInWithIdToken`에 넘긴다. env가 곧 기능 스위치라 키가 없으면 `app.config.ts`가 플러그인을 빼고 버튼도 함께 숨는다(빌드와 UI가 같은 조건). preflight가 세 변수 부재를 출시 차단으로 잡는다. 단위 테스트 12건. **잔여: 콘솔 키 발급 → 배선 → dev-client 재빌드 → 실기기 검증.** 절차는 [social-login-setup.md](../social-login-setup.md) |
@@ -447,7 +447,7 @@ media-ingest 전 포맷 JPEG 강제로 PNG 투명도 손실(`media-ingest:64`) �
 | 계정 삭제 스토어 심사 | ⚠️ | ⚠️ | **서버·클라 재인증 경로 코드 완성.** v0.9에서 "Apple 로그인 부재" 사유는 사라졌다(실기기 통과). 잔여는 **revoke 실행 검증** 하나다 — 실기기에서 Apple 계정으로 로그인한 뒤 계정 삭제까지 완주해 `apple-token-exchange`가 저장한 refresh token으로 revoke가 실제로 나가는지 확인해야 한다. 삭제 완결은 E2E 자동화 밖(취소 경로만) |
 | EXIF 제거 QA | ✅ | ✅ | `media-ingest:50-64` + `ci.yml:42-58` 차단 게이트 |
 | 이벤트 태소노미 가동 | ❌ | ❌ | 19/20 발행하나 키 부재로 실수집 0 |
-| 법무 (24.3·24.4·24.7) | 미확인 | 미확인 | 코드 범위 밖. 법적 문서는 `lobit-legal.vercel.app`에 배포됐으나 법무 검토 전 DRAFT |
+| 법무 (24.3·24.4·24.7) | 미확인 | 미확인 | 코드 범위 밖. 법적 문서는 `pawcket-legal.vercel.app`에 배포됐으나 법무 검토 전 DRAFT |
 | 운영 인력·모더레이션 | ❌ | ❌ | `apps/` 하위는 `mobile` 단독 — `apps/admin` 부재 |
 | 수명주기 상태 머신 QA | ✅ | ✅ | pgTAP `03`·`06` |
 

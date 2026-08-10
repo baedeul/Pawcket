@@ -38,5 +38,5 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ]);
   }
 
-  return { ...config, name: config.name ?? 'lobit', slug: config.slug ?? 'lobit', plugins };
+  return { ...config, name: config.name ?? 'Pawcket', slug: config.slug ?? 'pawcket', plugins };
 };

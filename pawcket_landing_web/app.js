@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════
-   LoBit 랜딩 — anime.js v4 모션 레이어 (Figma 99:3 기준)
+   Pawcket 랜딩 — anime.js v4 모션 레이어 (Figma 99:3 기준)
    원칙: transform·opacity만 / 절제된 에디토리얼 모션 /
         prefers-reduced-motion에서 무한 모션 전면 제거
    ═══════════════════════════════════════════════════════ */
@@ -407,10 +407,10 @@
   // 전송 대상은 support.html의 <form action="…"> 한 곳에서만 관리한다.
   // action이 아직 자리표시자면 Formspree 미개통으로 보고 메일 앱 방식으로 되돌린다.
   var FORM_PLACEHOLDER = 'FORMSPREE_FORM_ID';
-  var SUPPORT_EMAIL = 'support@lobitapp.com';
+  var SUPPORT_EMAIL = 'support@pawcketapp.com';
 
   function contactSubject(d) {
-    return '[LoBit 문의] ' + d.get('type') + ' — ' + d.get('name');
+    return '[Pawcket 문의] ' + d.get('type') + ' — ' + d.get('name');
   }
 
   function contactMailto(d) {

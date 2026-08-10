@@ -17,7 +17,7 @@ signInWithOtp → verifyOtp 경로를 그대로 통과하고, 이 서버는 사�
 사용
 ----
     python3 .maestro/otp-server.py &
-    curl 'http://127.0.0.1:8474/otp?email=e2e@lobit.test'
+    curl 'http://127.0.0.1:8474/otp?email=e2e@pawcket.test'
     → {"otp": "499739"}
 """
 import hashlib
@@ -32,7 +32,7 @@ PORT = int(os.environ.get("E2E_OTP_PORT", "8474"))
 
 # 접속 경로 두 가지 — 로컬은 docker exec, CI는 psql이 붙는 DATABASE_URL.
 # CI에서는 컨테이너 이름이 프로젝트마다 달라 docker exec에 기댈 수 없다.
-DB_CONTAINER = os.environ.get("SUPABASE_DB_CONTAINER", "supabase_db_lobit")
+DB_CONTAINER = os.environ.get("SUPABASE_DB_CONTAINER", "supabase_db_pawcket")
 DATABASE_URL = os.environ.get("DATABASE_URL")
 
 

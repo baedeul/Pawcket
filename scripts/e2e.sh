@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lobit E2E 실행기 — 로컬과 CI가 같은 경로를 쓴다.
+# Pawcket E2E 실행기 — 로컬과 CI가 같은 경로를 쓴다.
 #
 #   ./scripts/e2e.sh ios        # 흐름 01~05 (시뮬레이터)
 #   ./scripts/e2e.sh android    # 흐름 01~06 (에뮬레이터, 06은 기내 모드 필요)
@@ -20,8 +20,8 @@ PLATFORM="${1:-ios}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-APP_ID="${MAESTRO_APP_ID:-app.lobit.mobile}"
-EMAIL="${E2E_EMAIL:-e2e@lobit.test}"
+APP_ID="${MAESTRO_APP_ID:-app.pawcket.mobile}"
+EMAIL="${E2E_EMAIL:-e2e@pawcket.test}"
 HANDLE="${E2E_HANDLE:-e2etester}"
 PET_NAME="${E2E_PET_NAME:-테스트견}"
 OTP_PORT="${E2E_OTP_PORT:-8474}"
@@ -50,7 +50,7 @@ run_sql_file() {
   if [ -n "${DATABASE_URL:-}" ] && command -v psql >/dev/null 2>&1; then
     psql "$DATABASE_URL" -v email="$EMAIL" -q -f "$1"
   else
-    docker exec -i "${SUPABASE_DB_CONTAINER:-supabase_db_lobit}" \
+    docker exec -i "${SUPABASE_DB_CONTAINER:-supabase_db_pawcket}" \
       psql -U postgres -d postgres -v email="$EMAIL" -q < "$1"
   fi
 }
@@ -67,7 +67,7 @@ if curl -s -m 3 "http://127.0.0.1:${OTP_PORT}/health" >/dev/null 2>&1; then
   echo "▶ OTP 서버 재사용 (:${OTP_PORT})"
 else
   echo "▶ OTP 서버 기동 (:${OTP_PORT})"
-  python3 .maestro/otp-server.py >/tmp/lobit-otp.log 2>&1 &
+  python3 .maestro/otp-server.py >/tmp/pawcket-otp.log 2>&1 &
   OTP_PID=$!
   for _ in $(seq 1 20); do
     curl -s -m 2 "http://127.0.0.1:${OTP_PORT}/health" >/dev/null 2>&1 && break

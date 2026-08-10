@@ -1,14 +1,14 @@
-# lobit Design Document
+# Pawcket Design Document
 
 > **Summary**: 게이트 1(계정·루틴·가족 공유·단순 피드) 기술 설계 — Expo RN + Supabase, 멱등성 기반 루틴 동시성, 수명주기 상태 머신, EXIF 제거 파이프라인
 >
-> **Project**: lobit
+> **Project**: Pawcket
 > **Version**: 0.1.0 (pre-release)
 > **Author**: baedeul
 > **Date**: 2026-08-06
 > **Status**: Draft
-> **Planning Doc**: [lobit.plan.md](../../01-plan/features/lobit.plan.md)
-> **Baseline PRD**: [lobit-PRD-v1.1.md](../../lobit-PRD-v1.1.md)
+> **Planning Doc**: [pawcket.plan.md](../../01-plan/features/pawcket.plan.md)
+> **Baseline PRD**: [pawcket-PRD-v1.1.md](../../pawcket-PRD-v1.1.md)
 
 ### Pipeline References
 

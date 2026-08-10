@@ -11,12 +11,12 @@
 #   ./.maestro/reset-app-session.sh [bundle-id] [ios|android]
 set -euo pipefail
 
-BUNDLE_ID="${1:-app.lobit.mobile}"
+BUNDLE_ID="${1:-app.pawcket.mobile}"
 PLATFORM="${2:-ios}"
 
 if [ "$PLATFORM" = "android" ]; then
   # run-as는 debuggable 빌드에서만 동작한다 — dev-client·debug APK가 여기 해당한다.
-  removed=$(adb shell "run-as $BUNDLE_ID sh -c 'rm -f files/SQLite/lobit-auth.db*; ls files/SQLite/ 2>/dev/null | grep -c lobit-auth || true'" 2>/dev/null | tr -d '\r')
+  removed=$(adb shell "run-as $BUNDLE_ID sh -c 'rm -f files/SQLite/pawcket-auth.db*; ls files/SQLite/ 2>/dev/null | grep -c pawcket-auth || true'" 2>/dev/null | tr -d '\r')
   if [ "${removed:-0}" = "0" ]; then
     echo "앱 세션 초기화 완료 (android)"
   else
@@ -35,7 +35,7 @@ removed=0
 while IFS= read -r f; do
   rm -f "$f"
   removed=$((removed + 1))
-done < <(find "$container" -name 'lobit-auth.db*' 2>/dev/null)
+done < <(find "$container" -name 'pawcket-auth.db*' 2>/dev/null)
 
 if [ "$removed" -gt 0 ]; then
   echo "앱 세션 초기화 완료 — 파일 ${removed}개 삭제"

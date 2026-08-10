@@ -1,4 +1,4 @@
--- lobit migration 0011: 보안 하드닝 (Supabase advisor 지적 반영 — Phase B-2)
+-- Pawcket migration 0011: 보안 하드닝 (Supabase advisor 지적 반영 — Phase B-2)
 -- 1) create or replace가 기본 실행권(PUBLIC)을 복원하는 회귀 차단:
 --    definer 함수 전체에서 PUBLIC·anon 회수, 필요한 롤에만 명시 부여
 -- 2) 트리거 함수는 RPC 노출 불필요 — 전면 회수 (트리거는 소유자 권한으로 실행되므로 무영향)

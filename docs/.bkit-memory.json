@@ -1,21 +1,21 @@
 {
-  "sessionCount": 71,
+  "sessionCount": 73,
   "lastSession": {
-    "startedAt": "2026-08-10T14:50:58.580Z",
+    "startedAt": "2026-08-10T15:11:15.939Z",
     "platform": "claude",
     "level": "Dynamic"
   },
   "pdca": null,
   "pdcaHistory": [
     {
-      "feature": "lobit",
+      "feature": "pawcket",
       "phase": "check",
       "matchRate": 85.1,
       "iterationCount": 7,
-      "analysisDoc": "docs/03-analysis/lobit.analysis.md",
-      "planDoc": "docs/01-plan/features/lobit.plan.md",
-      "designDoc": "docs/02-design/features/lobit.design.md",
-      "baseline": "docs/lobit-PRD-v1.1.md",
+      "analysisDoc": "docs/03-analysis/pawcket.analysis.md",
+      "planDoc": "docs/01-plan/features/pawcket.plan.md",
+      "designDoc": "docs/02-design/features/pawcket.design.md",
+      "baseline": "docs/pawcket-PRD-v1.1.md",
       "updatedAt": "2026-08-09T14:20:00.000Z",
       "matchRateHistory": [
         61,
@@ -33,14 +33,14 @@
         "qa": 12,
         "backlog": 8
       },
-      "reportDoc": "docs/04-report/features/lobit.report.md"
+      "reportDoc": "docs/04-report/features/pawcket.report.md"
     },
     {
       "feature": "lobit-landing",
       "phase": "archived",
       "planDoc": "docs/01-plan/features/lobit-landing.plan.md",
       "designDoc": "docs/02-design/features/lobit-landing.design.md",
-      "baseline": "Figma RMwjucJ1ldvC6rRKnr4iW6 node 99:3 (신규 랜딩 디자인) + docs/lobit-PRD-v1.1.md",
+      "baseline": "Figma RMwjucJ1ldvC6rRKnr4iW6 node 99:3 (신규 랜딩 디자인) + docs/pawcket-PRD-v1.1.md",
       "updatedAt": "2026-08-08T12:45:00.000Z",
       "matchRate": 96.1,
       "matchRateAdjusted": 71.6,

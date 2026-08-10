@@ -2,7 +2,7 @@
 import * as SQLite from 'expo-sqlite';
 import type { QueueItem, QueueStore } from './offline-queue';
 
-export async function createSqliteQueueStore(dbName = 'lobit-queue.db'): Promise<QueueStore> {
+export async function createSqliteQueueStore(dbName = 'pawcket-queue.db'): Promise<QueueStore> {
   const db = await SQLite.openDatabaseAsync(dbName);
   await db.execAsync(`
     create table if not exists queue (

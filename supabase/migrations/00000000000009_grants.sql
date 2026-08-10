@@ -1,4 +1,4 @@
--- lobit migration 0009: 테이블 레벨 GRANT (pgTAP 실전 검증에서 발견 — Act-4)
+-- Pawcket migration 0009: 테이블 레벨 GRANT (pgTAP 실전 검증에서 발견 — Act-4)
 -- Supabase 권한 모델: 테이블 GRANT는 허용, 행 접근은 RLS가 통제.
 -- 쓰기 제한 테이블(routine_logs·point_transactions·pets INSERT·pet_guardians)은
 -- 해당 RLS 정책이 없으므로 GRANT가 있어도 직접 쓰기가 차단된다 (RPC 전용 유지).

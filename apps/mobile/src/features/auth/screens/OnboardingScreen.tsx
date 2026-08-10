@@ -87,7 +87,7 @@ function LoginStep() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title} testID="onboarding-title">
-        lobit
+        Pawcket
       </Text>
       <Text style={styles.subtitle}>매일의 돌봄이 추억이 되고, 그 추억이 다른 동물을 돕는 앱</Text>
 
@@ -267,7 +267,7 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
             return;
           }
           if (!isOldEnough(parsed)) {
-            Alert.alert('가입 불가', 'lobit은 만 14세 이상만 이용할 수 있어요.');
+            Alert.alert('가입 불가', 'Pawcket은 만 14세 이상만 이용할 수 있어요.');
             return;
           }
           if (!agreeTos || !agreePrivacy) {

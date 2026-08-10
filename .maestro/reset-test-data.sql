@@ -3,7 +3,7 @@
 -- 흐름 1(온보딩)은 계정이 없는 상태에서만 성립하므로 매 회귀 전에 이 스크립트를 돌린다.
 -- :email 파라미터로 대상 계정을 지정한다 — 다른 계정은 건드리지 않는다.
 --
---   psql "$DATABASE_URL" -v email=e2e@lobit.test -f .maestro/reset-test-data.sql
+--   psql "$DATABASE_URL" -v email=e2e@pawcket.test -f .maestro/reset-test-data.sql
 --
 -- 따옴표를 붙이지 않는다. :'email' 이 인용을 붙여 주므로 호출부에서 또 감싸면
 -- 값 안에 따옴표가 남아 계정을 찾지 못한다.

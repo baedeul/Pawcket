@@ -170,11 +170,11 @@ export const feedService = {
     return ok(new Set((data ?? []).map((s) => s.post_id)));
   },
 
-  /** 외부 공유 — OS 공유 시트 + 딥링크(app.json scheme: lobit) */
+  /** 외부 공유 — OS 공유 시트 + 딥링크(app.json scheme: pawcket) */
   async sharePost(post: Post): Promise<Result<void>> {
     try {
       const result = await Share.share({
-        message: `${post.body ?? 'lobit에서 확인해 보세요'}\nlobit://post/${post.id}`,
+        message: `${post.body ?? 'Pawcket에서 확인해 보세요'}\npawcket://post/${post.id}`,
       });
       if (result.action === Share.sharedAction) track('post_shared');
       return ok(undefined);

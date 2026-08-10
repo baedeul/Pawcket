@@ -1,4 +1,4 @@
--- lobit migration 0005: Act-1 갭 수정 (docs/03-analysis/lobit.analysis.md)
+-- Pawcket migration 0005: Act-1 갭 수정 (docs/03-analysis/pawcket.analysis.md)
 -- ① pet_guardians RLS 치명 결함 ② 루틴 생성 경로 ③ comments blocks 필터
 -- ④ 공동 보호자 프로필 조회 ⑤ reports 클라 placeholder 제거 ⑥ due_notifications 자정 wrap
 -- ⑦ transfer_pet RPC

@@ -1,4 +1,4 @@
--- lobit migration 0010: Rate limit (Act-5 A-1 — Design §7, 분석 잔여 E)
+-- Pawcket migration 0010: Rate limit (Act-5 A-1 — Design §7, 분석 잔여 E)
 -- 대상: 신고 10건/시간, 가족 초대 5건/일, media-ingest 20건/시간
 
 create table public.rate_limit_events (

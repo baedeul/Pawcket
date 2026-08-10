@@ -12,7 +12,7 @@
 // 민감도가 더 올라가면 expo-secure-store로 옮길 것 (네이티브 의존성 추가 → 재빌드 필요).
 import * as SQLite from 'expo-sqlite';
 
-const DB_NAME = 'lobit-auth.db';
+const DB_NAME = 'pawcket-auth.db';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 

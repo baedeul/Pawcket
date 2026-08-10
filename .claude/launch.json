@@ -4,7 +4,7 @@
     {
       "name": "landing",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "python3 -m http.server \"${PORT:-4173}\" -d lobit_landing_web"],
+      "runtimeArgs": ["-c", "python3 -m http.server \"${PORT:-4173}\" -d pawcket_landing_web"],
       "port": 4173,
       "autoPort": true
     }

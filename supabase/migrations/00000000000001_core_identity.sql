@@ -1,5 +1,5 @@
--- lobit migration 0001: 계정·프로필·동의·반려동물·수명주기
--- Design §3 (docs/02-design/features/lobit.design.md)
+-- Pawcket migration 0001: 계정·프로필·동의·반려동물·수명주기
+-- Design §3 (docs/02-design/features/pawcket.design.md)
 
 create extension if not exists citext;
 

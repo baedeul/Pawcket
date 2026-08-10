@@ -1,4 +1,4 @@
--- lobit migration 0004: Edge Function 헬퍼 RPC (service role 전용)
+-- Pawcket migration 0004: Edge Function 헬퍼 RPC (service role 전용)
 
 -- 계정 삭제: 단독 guardian pets 정리 (account-delete EF — Design §6.3)
 create or replace function public.delete_sole_guardian_pets(p_user_id uuid)

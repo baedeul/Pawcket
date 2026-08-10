@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "lobit",
-    "slug": "lobit",
+    "name": "Pawcket",
+    "slug": "pawcket",
     "version": "0.1.0",
     "orientation": "portrait",
-    "scheme": "lobit",
+    "scheme": "pawcket",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "splash": {
@@ -13,14 +13,14 @@
       "backgroundColor": "#faf9f6"
     },
     "ios": {
-      "bundleIdentifier": "app.lobit.mobile",
+      "bundleIdentifier": "app.pawcket.mobile",
       "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "app.lobit.mobile",
+      "package": "app.pawcket.mobile",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#235a46"

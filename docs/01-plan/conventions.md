@@ -1,4 +1,4 @@
-# lobit Coding Conventions
+# Pawcket Coding Conventions
 
 > Design 문서 §10에서 분리. 모든 PR은 이 규칙을 따른다.
 

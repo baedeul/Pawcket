@@ -1,8 +1,8 @@
-# lobit Planning Document
+# Pawcket Planning Document
 
 > **Summary**: 반려동물 일상 관리·AI 릴스·지역 길동물 공동 돌봄을 하나의 반복 사용 구조로 연결하는 모바일 앱 — 본 Plan은 게이트 1(1차 공개 출시)을 구현 범위로 한다
 >
-> **Project**: lobit
+> **Project**: Pawcket
 > **Version**: 0.1.0 (pre-release)
 > **Author**: baedeul
 > **Date**: 2026-08-06
@@ -26,7 +26,7 @@
 
 ### 1.3 Related Documents
 
-- **기준 PRD**: [docs/lobit-PRD-v1.1.md](../../lobit-PRD-v1.1.md) — 본 Plan의 모든 섹션 번호 참조는 이 문서 기준
+- **기준 PRD**: [docs/pawcket-PRD-v1.1.md](../../pawcket-PRD-v1.1.md) — 본 Plan의 모든 섹션 번호 참조는 이 문서 기준
 - 검토 이력: PRD v1.0 → 8관점 검토(48건) → v1.1 반영 → 3중 검증(17건 수정)
 - 미해결 항목: PRD 32장 Open Questions (OQ-1~11)
 
@@ -54,9 +54,9 @@
 
 ### 2.2 Out of Scope (별도 PDCA 사이클)
 
-- 릴스 생성·템플릿·렌더링 Worker·음원 (게이트 2 — `lobit-reels`로 분리 예정)
-- 길동물 등록·돌봄팀·흐린 지도·위치 접근 통제 (게이트 3 — `lobit-care`로 분리 예정)
-- Plus 구독·크레딧·기부 적립 (게이트 4 — `lobit-monetization`으로 분리 예정)
+- 릴스 생성·템플릿·렌더링 Worker·음원 (게이트 2 — `pawcket-reels`로 분리 예정)
+- 길동물 등록·돌봄팀·흐린 지도·위치 접근 통제 (게이트 3 — `pawcket-care`로 분리 예정)
+- Plus 구독·크레딧·기부 적립 (게이트 4 — `pawcket-monetization`으로 분리 예정)
 - 광고 SDK, 추천 알고리즘 피드, 공개 DM, 자동 트렌드 분석 (PRD 27.5 전 게이트 공통 제외)
 
 ---
@@ -124,7 +124,7 @@
 
 | Risk | Impact | Likelihood | Mitigation |
 |------|--------|------------|------------|
-| 상표(lobit) 충돌·스토어 명칭 불가 | High | Medium | 개발 착수 전 KIPRIS·USPTO 검색·출원 (OQ-1, PRD 24.7) |
+| 상표(Pawcket) 충돌·스토어 명칭 불가 | High | Medium | 개발 착수 전 KIPRIS·USPTO 검색·출원 (OQ-1, PRD 24.7) |
 | 계정 삭제·연령 게이트 미비로 심사 반려 | High | Medium | FR-02·FR-13을 1차 출시 필수로 고정, 사전 심사 체크리스트 (PRD 24.3) |
 | 루틴 동시성 결함 → 핵심 가치(중복 방지) 훼손 | High | Medium | 스키마 단계에서 유니크 제약·멱등키 확정, 동시성 시나리오 테스트 (PRD 7.2.1) |
 | 피드 콜드스타트 → 초기 이탈 | Medium | High | 큐레이션+시간순 피드, 시드 콘텐츠 운영, 릴스 도구 중심 포지셔닝 (PRD 4.2, 28.3) |
@@ -221,9 +221,9 @@ docs/                # PDCA 문서
 ## 8. Next Steps
 
 1. [ ] **Open Question 선행 해소**: OQ-1(상표 검색), OQ-3(법률 자문 착수) — 개발과 병행 가능하나 착수는 즉시
-2. [ ] Design 문서 작성: `/pdca design lobit` — 스키마(22.1 + 유니크·멱등키), 상태 머신(9장), 동의·연령 게이트 플로우, 이벤트 태소노미를 우선 설계
+2. [ ] Design 문서 작성: `/pdca design Pawcket` — 스키마(22.1 + 유니크·멱등키), 상태 머신(9장), 동의·연령 게이트 플로우, 이벤트 태소노미를 우선 설계
 3. [ ] 프로젝트 스캐폴딩 (Expo + Supabase + 컨벤션)
-4. [ ] 구현 시작: `/pdca do lobit`
+4. [ ] 구현 시작: `/pdca do Pawcket`
 
 ---
 

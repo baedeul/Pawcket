@@ -1,8 +1,8 @@
-# lobit Gate 1 PDCA Cycle Report
+# Pawcket Gate 1 PDCA Cycle Report
 
 > **Summary**: 게이트 1(계정·루틴·가족 공유·단순 피드) 개발 중간 결산. Match Rate 82.2%로 90% 출시 게이트 미달, 도출 갭 8건 중 3건은 코드 수정, 2건은 시크릿 설정, 3건은 외부 계정 대기.
 >
-> **Project**: lobit (lobit-PRD-v1.1.md 기준)
+> **Project**: Pawcket (pawcket-PRD-v1.1.md 기준)
 > **Report Version**: 0.1.0 (Check Phase → Act Iteration 6회 반영)
 > **Report Author**: gap-detector agent + 메인 세션 코드 재확인
 > **Date**: 2026-08-09
@@ -16,12 +16,12 @@
 
 | 단계 | 일시 | 내용 | 산출물 |
 |---|---|---|---|
-| Plan | 2026-08-06 | FR-01~16, NFR, DoD 정의 | docs/01-plan/features/lobit.plan.md |
-| Design | 2026-08-06 | 스키마(23테이블, RLS), RPC/EF 설계, 상태 머신 | docs/02-design/features/lobit.design.md |
+| Plan | 2026-08-06 | FR-01~16, NFR, DoD 정의 | docs/01-plan/features/pawcket.plan.md |
+| Design | 2026-08-06 | 스키마(23테이블, RLS), RPC/EF 설계, 상태 머신 | docs/02-design/features/pawcket.design.md |
 | Do | 2026-08-07 ~ 2026-08-08 | 마이그레이션 11개, RN 앱, Admin, 테스트 | 코드베이스 구현 |
-| Check | 2026-08-07 | 초차 분석: 61.0% (100항목) | docs/03-analysis/lobit.analysis.md v0.1 |
+| Check | 2026-08-07 | 초차 분석: 61.0% (100항목) | docs/03-analysis/pawcket.analysis.md v0.1 |
 | Act 1~6 | 2026-08-08 ~ 2026-08-09 | 코드 수정·통합 테스트 추가 → 90.0% 기록 → 재산정 82.2% | 커밋 반영 |
-| **이번 Check** | **2026-08-09** | **재산정 (항목 101개, 갭 재구성)** | **docs/03-analysis/lobit.analysis.md v0.2** |
+| **이번 Check** | **2026-08-09** | **재산정 (항목 101개, 갭 재구성)** | **docs/03-analysis/pawcket.analysis.md v0.2** |
 
 ### 1.2 Match Rate 추이
 
@@ -156,7 +156,7 @@
 | **계정 삭제 스토어 심사 통과** | ⚠️ | 부분 | 서버 기능 완비하나 🔴#1(재인증 미동작), 🔴#6(Apple 로그인 부재)로 실제 삭제 대부분 실패 예상 |
 | **EXIF 제거 파이프라인 QA 통과** | ✅ | 충족 | `media-ingest:50-64` 구현 + CI 차단 게이트 + 픽스처 자체검증 |
 | **이벤트 태소노미 가동** | ❌ | 미충족 | 코드는 17/18 발행하나 PostHog 키 미설정으로 실수집 0건(🔴#7) |
-| **법무 완료** (24.3·24.4·24.7 / OQ-1·OQ-3) | ❓ | 미확인 | 저장소 밖 항목. 법적 문서는 https://lobit-legal.vercel.app 배포됨(DRAFT 상태), 법무 자문 진행 상황 미확인 |
+| **법무 완료** (24.3·24.4·24.7 / OQ-1·OQ-3) | ❓ | 미확인 | 저장소 밖 항목. 법적 문서는 https://pawcket-legal.vercel.app 배포됨(DRAFT 상태), 법무 자문 진행 상황 미확인 |
 | **운영 인력·모더레이션 가이드라인 확정** | ❌ | 미충족 | `apps/admin` 부재, 가이드라인 문서 없음 |
 | **수명주기 상태 머신 QA 시나리오** | ✅ | 충족 | `03_lifecycle_reports.test.sql` + `06_memorial_notifications.test.sql` 전수 검증 |
 
@@ -329,11 +329,11 @@
 ### 8.2 부수 정보
 
 #### 법적·도메인
-- **법적 문서**: 배포 완료 (https://lobit-legal.vercel.app)
+- **법적 문서**: 배포 완료 (https://pawcket-legal.vercel.app)
   - 개인정보처리방침, 이용약관, 위치정보이용약관, 계정삭제 안내, 고객지원
   - **상태**: DRAFT — 법무 검토 미완료 (OQ-3)
-- **도메인**: lobitapp.com 미구매
-- **연락처**: privacy@lobitapp.com 미수신 상태
+- **도메인**: pawcketapp.com 미구매
+- **연락처**: privacy@pawcketapp.com 미수신 상태
 
 #### 빌드·배포
 - **EAS 빌드**:
@@ -395,8 +395,8 @@
 
 ## 부록: 참고 링크
 
-- **Plan**: docs/01-plan/features/lobit.plan.md
-- **Design**: docs/02-design/features/lobit.design.md
-- **Analysis (최신)**: docs/03-analysis/lobit.analysis.md (v0.2, 2026-08-09)
-- **PRD**: docs/lobit-PRD-v1.1.md §27 (출시 게이트 정의)
-- **메모리**: docs/.bkit-memory.json (pdcaHistory.lobit)
+- **Plan**: docs/01-plan/features/pawcket.plan.md
+- **Design**: docs/02-design/features/pawcket.design.md
+- **Analysis (최신)**: docs/03-analysis/pawcket.analysis.md (v0.2, 2026-08-09)
+- **PRD**: docs/pawcket-PRD-v1.1.md §27 (출시 게이트 정의)
+- **메모리**: docs/.bkit-memory.json (pdcaHistory.pawcket)
