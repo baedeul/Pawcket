@@ -47,11 +47,21 @@ jobs:
       - name: EXIF integration (media-ingest — FR-12, skip 방지)
         run: |
           npm ci --legacy-peer-deps
-          supabase functions serve media-ingest > functions.log 2>&1 &
-          sleep 8
           STATUS=$(supabase status --output json)
           API_URL=$(echo "$STATUS" | jq -r '.API_URL')
           ANON_KEY=$(echo "$STATUS" | jq -r '.ANON_KEY')
+
+          # `functions serve`는 번들 edge-runtime을 내리고 자기 것을 띄운다. 그 사이
+          # Kong에 업스트림이 없어 503이 온다. 고정 대기(8초)로는 모자라 테스트가
+          # 503을 받고 죽었다(CI 실행으로 확인) — 준비될 때까지 폴링한다.
+          # 인증 없이 부르면 함수가 살아난 뒤에는 401 같은 다른 코드가 온다.
+          supabase functions serve media-ingest > functions.log 2>&1 &
+          for _ in $(seq 1 60); do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' -m 5 \
+              -X POST "$API_URL/functions/v1/media-ingest" -H "apikey: $ANON_KEY" || echo 000)
+            case "$CODE" in 503|000|502|504) sleep 3 ;; *) break ;; esac
+          done
+          echo "media-ingest 준비 (마지막 응답 코드: $CODE)"
           TOKEN=$(curl -s -X POST "$API_URL/auth/v1/signup" \
             -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
             -d '{"email":"exif-ci@test.local","password":"test-password-123"}' \
