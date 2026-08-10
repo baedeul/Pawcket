@@ -245,6 +245,22 @@ maestro test .maestro/flows/06-offline-resync-android.yaml -e MAESTRO_APP_ID=app
 | `maestro`가 iOS 시뮬레이터를 골라감 | 두 기기가 동시에 붙어 있음 | `--platform android` |
 | 에뮬레이터가 앱 실행 시점에 죽음 | 호스트 메모리 부족 (16GB에 colima 6GB + 에뮬레이터 + Metro) | iOS 시뮬레이터·Metro를 내리고 실행 |
 
+### 로컬 storage 컨테이너가 unhealthy할 때
+
+`config.toml`의 `[storage] enabled`는 **건드리지 않는다.** 마이그레이션 `0003`이
+`storage.buckets`에 media 버킷을 만들기 때문에 끄면 CI의 `supabase start`가
+`relation "storage.buckets" does not exist`로 죽는다 — 실제로 그렇게 새어 나갔다.
+
+로컬만 해당 컨테이너를 빼고 띄운다.
+
+```bash
+supabase start -x storage-api,imgproxy
+```
+
+(이 환경에서 unhealthy한 이유는 colima가 x86_64로 떠 있어 Apple Silicon에서
+에뮬레이션되기 때문으로 보인다. 흐름 01~06은 업로드를 쓰지 않아 영향이 없다.
+media-ingest·EXIF 통합 테스트를 로컬에서 돌리려면 colima를 aarch64로 다시 만들어야 한다.)
+
 ## 테스트 데이터 초기화
 
 ### DB
