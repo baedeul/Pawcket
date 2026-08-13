@@ -317,6 +317,8 @@ function Composer({
         value={body}
         onChangeText={setBody}
         multiline
+        testID="composer-body-input"
+        accessibilityLabel="게시물 내용"
       />
       {photoUri && <Image source={{ uri: photoUri }} style={styles.composerPreview} />}
       {joinedChallenges.length > 0 && (

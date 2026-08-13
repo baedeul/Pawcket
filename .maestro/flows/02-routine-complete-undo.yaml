@@ -37,9 +37,20 @@ appId: ${MAESTRO_APP_ID}
 # ── 완료
 - tapOn:
     id: 'routine-card-0'
+# Act-2: 게임화 실행 근거 — XP 토스트는 서버 적립(is_new)과 동일 조건, 2.5초 노출.
+# 탭 직후 바로 확인한다 (Design v2.0 §5.4).
+- assertVisible:
+    id: 'today-xp-toast'
+    text: '+10 XP'
 - assertVisible:
     id: 'today-progress'
     text: '1 / 5 완료'
+# 스트릭은 서버 계산 단일 소스(get_streak) — 오늘 첫 완료로 🔥 1일이 떠야 한다
+- extendedWaitUntil:
+    visible:
+      id: 'today-streak'
+      text: '🔥 1일'
+    timeout: 15000
 # 카드 자체의 상태도 확인한다. 상태가 실리는 곳이 플랫폼마다 달라 subflow로 분기한다.
 - runFlow:
     file: ../subflows/assert-routine-done.yaml

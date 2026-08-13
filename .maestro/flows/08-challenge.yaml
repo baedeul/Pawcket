@@ -1,0 +1,68 @@
+# 흐름 8 — 챌린지 참가 + 태그 인증 게시 (FR-23, PRD v2.0 §7.1) — Act-2 신규
+#
+# 시작 상태: 흐름 01의 세션 유지. walk-7days가 active여야 한다
+# (0020은 draft로 시드 — reset-test-data.sql이 로컬에서 active로 강제).
+# 검증: ① 발견 탭 챌린지 노출 ② join_challenge 멱등 참가(Alert) ③ 버튼 '참가 중 ✓'
+#       ④ Composer 챌린지 태그 게시 ⑤ 피드 카드에 인증 라벨
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'tab-discover'
+    timeout: 60000
+- tapOn:
+    id: 'tab-discover'
+
+- extendedWaitUntil:
+    visible: '#7일산책챌린지'
+    timeout: 30000
+- tapOn:
+    id: 'challenge-join-walk-7days'
+
+# 참가 완료 Alert — 확인 버튼 문구는 시뮬레이터 언어를 따른다 (흐름 05와 동일)
+- extendedWaitUntil:
+    visible: '참가 완료!'
+    timeout: 15000
+- tapOn: 'OK|확인'
+# 참가 버튼(Pressable)의 accessibilityLabel이 자식 텍스트를 병합한다 — 라벨 전체 일치로 확인
+# (participations 쿼리 무효화 → 재조회 반영까지 대기)
+- extendedWaitUntil:
+    visible: '#7일산책챌린지 참가 중'
+    timeout: 15000
+
+# ── 홈에서 챌린지 태그 인증 게시 (posts.challenge_id — 참가 펫만 허용, 0017 정책)
+- tapOn:
+    id: 'tab-home'
+- extendedWaitUntil:
+    visible:
+      id: 'composer-challenge-walk-7days'
+    timeout: 15000
+- tapOn:
+    id: 'composer-challenge-walk-7days'
+# 입력은 포커스 레이스가 있다 — 값 확인 후 실패 시 재시도 (흐름 01의 검증된 패턴)
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'composer-body-input'
+      - eraseText
+      - inputText: '산책 인증 완료!'
+      - assertVisible:
+          id: 'composer-body-input'
+          text: '산책 인증 완료!'
+# 키보드는 비인터랙티브 텍스트 탭으로 닫는다 (제목 탭 패턴의 홈 버전)
+- tapOn:
+    id: 'home-acting-as'
+- tapOn: '게시'
+
+# 새 게시물이 피드에 인증 라벨과 함께 나타난다.
+# 순위 주의: 공식 시드 6건이 official 부스트(+0.8)로 새 글(최신성만)보다 위라
+# 화면 밖에 있다 — 스크롤로 찾는다 (For You 점수식의 실측 결과).
+- scrollUntilVisible:
+    element:
+      text: '🏆 #7일산책챌린지 인증'
+    direction: DOWN
+    timeout: 40000
+- assertVisible: '산책 인증 완료!'

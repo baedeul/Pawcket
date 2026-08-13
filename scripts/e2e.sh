@@ -29,7 +29,8 @@ OTP_PORT="${E2E_OTP_PORT:-8474}"
 case "$PLATFORM" in
   ios)
     FLOWS=(01-onboarding-signup 02-routine-complete-undo 03-consent-toggle
-           04-account-delete-guard 05-family-invite)
+           04-account-delete-guard 05-family-invite
+           07-follow 08-challenge 09-shorts)
     DEV_SERVER="${E2E_DEV_SERVER:-http://localhost:8081}"
     ;;
   android)

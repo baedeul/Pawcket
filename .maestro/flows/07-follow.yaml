@@ -1,0 +1,46 @@
+# 흐름 7 — pet↔pet 팔로우 (FR-19·FR-20, PRD v2.0 §7.1·§7.5) — Act-2 신규
+#
+# 시작 상태: 흐름 01이 만든 세션 유지 (로그인 + 펫 1마리).
+# 검증: ① For You 콜드스타트 — 팔로잉 0이어도 공식 시드(0021)가 피드를 채운다
+#       ② 작성자 탭 → 펫 공개 프로필 모달 ③ 활성 펫 명의 팔로우 → 버튼 상태 전환
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'tab-home'
+    timeout: 60000
+- tapOn:
+    id: 'tab-home'
+
+# ── For You 기본 세그먼트에 공식 시드 게시물이 보여야 한다 (🔴#3 콜드스타트의 실행 검증)
+# iOS는 작성자 행(Pressable)의 accessibilityLabel이 자식 텍스트를 병합한다 —
+# Maestro 텍스트 매칭은 전체 일치라 라벨 문자열로 잡는다 (실행으로 확인).
+- extendedWaitUntil:
+    visible: 'Pawcket Daily 프로필 보기'
+    timeout: 30000
+
+# ── 작성자 행 탭 → 공개 프로필 모달
+- tapOn:
+    text: 'Pawcket Daily 프로필 보기'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'public-profile-name'
+    timeout: 15000
+- assertVisible: '@pawcket_daily'
+
+# ── 팔로우 (활성 펫 명의 — follows RLS가 guardian·actor를 강제)
+# RN Button의 접근성 라벨은 title 그대로다 — '팔로잉 ✓' 전체 일치가 성립한다
+- tapOn:
+    id: 'public-profile-follow'
+- extendedWaitUntil:
+    visible: '팔로잉 ✓'
+    timeout: 15000
+- tapOn:
+    id: 'public-profile-close'
+
+# ── 종료 상태: 홈 유지 + 주체 표시(다두 오조작 방지 §5.2)
+- assertVisible:
+    id: 'home-acting-as'

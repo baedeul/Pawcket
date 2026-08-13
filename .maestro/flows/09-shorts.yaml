@@ -1,0 +1,40 @@
+# 흐름 9 — 숏폼 세로 피드 UI (FR-24, PRD v2.0 §7.3) — Act-2 신규
+#
+# 이 머신은 storage-api가 부팅 불가라 실제 영상 업로드·재생은 실기 QA 범위다.
+# 여기서는 시드 숏폼(reset-test-data.sql)이 세로 피드로 렌더되고
+# 액션 레일(좋아요·댓글·공유·신고)과 업로드 진입점이 동작 가능한 상태인지 검증한다.
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'tab-shorts'
+    timeout: 60000
+- tapOn:
+    id: 'tab-shorts'
+
+# 시드 숏폼 렌더 (author 오버레이 텍스트)
+- extendedWaitUntil:
+    visible: 'E2E 숏폼 시드 — 액션 레일 검증'
+    timeout: 30000
+- assertVisible: 'Pawcket Daily @pawcket_daily'
+
+# 액션 레일 + 업로드 진입점
+- assertVisible:
+    id: 'short-share'
+- assertVisible:
+    id: 'short-report'
+- assertVisible: '영상 올리기'
+
+# 신고 시트가 숏폼에서도 열리고 T1 사유가 상단 그룹에 있다 (§17.1 — 영상 동일 적용)
+- tapOn:
+    id: 'short-report'
+- extendedWaitUntil:
+    visible:
+      id: 'report-sheet'
+    timeout: 15000
+- assertVisible:
+    id: 'report-reason-abuse_ongoing'
+- tapOn:
+    id: 'report-cancel'

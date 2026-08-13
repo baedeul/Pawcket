@@ -35,6 +35,10 @@ begin
     return;
   end if;
 
+  -- 0) v2.0: 계정의 게시물 먼저 정리 — user 삭제는 actor를 set null로 익명화만 하므로
+  --    반복 실행 시 '삭제된 프로필' 글이 피드에 쌓인다 (흐름 07·08의 판정 오염 방지)
+  delete from public.posts where actor_user_id = v_user;
+
   -- 1) 단독 보호 pet 삭제 (계정 삭제 EF와 같은 경로 — cascade가 루틴·기록까지 정리)
   perform public.delete_sole_guardian_pets(v_user);
 
@@ -50,5 +54,23 @@ begin
 
   raise notice '초기화 완료: %', v_email;
 end $$;
+
+-- ── v2.0 E2E 픽스처 (Act-2) — 멱등, 공식 계정 기반이라 사용자 초기화와 무관 ─────────
+-- 흐름 08: 챌린지가 draft면 참가 불가 — 로컬은 active로 강제 (0020은 draft로 시드한다)
+update public.challenges set status = 'active'
+where slug = 'walk-7days' and status = 'draft';
+
+-- 흐름 09: 숏폼 UI 검증용 시드 — 이 머신은 storage-api가 없어 실제 영상 업로드가 불가하므로
+-- 고정 행으로 세로 피드·액션 레일 렌더를 검증한다 (영상 재생 자체는 실기 QA 범위).
+insert into public.posts (id, actor_user_id, author_pet_id, body, kind, featured)
+select 'e0000000-0000-0000-0000-000000000001', null, p.id,
+       'E2E 숏폼 시드 — 액션 레일 검증', 'short', false
+from public.pets p where p.handle = 'pawcket_daily' and p.is_official
+on conflict (id) do nothing;
+
+insert into public.post_media (id, post_id, storage_path, media_type, duration_seconds)
+values ('e0000000-0000-0000-0000-000000000002',
+        'e0000000-0000-0000-0000-000000000001', 'seed/e2e-short.mp4', 'video', 12.0)
+on conflict (id) do nothing;
 
 commit;
