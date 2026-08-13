@@ -1,7 +1,7 @@
 -- pgTAP: pet↔pet 소셜 그래프 (0014·0015) — 팔로우·게시 주체·좋아요 계정당 1회 (Design v2.0 §8.2)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'a@test.local'),
@@ -112,6 +112,21 @@ select throws_ok(
             '00000000-0000-0000-0000-000000000002' $$,
   '23505', null,
   '펫을 바꿔도 계정당 1회 (다두 어뷰징 차단)'
+);
+
+-- ⑪ 언팔로우 → 카운터 감소 (Act-1: 감소 경로 검증 추가)
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';
+select lives_ok(
+  $$ delete from follows
+     where follower_pet_id = (select id from tp where h='choco')
+       and followee_pet_id = (select id from tp where h='nabi') $$,
+  '언팔로우 (A의 초코 명의 — guardian 삭제 정책)'
+);
+reset role;
+select is(
+  (select follower_count from pets where handle = 'nabi'),
+  0,
+  '언팔로우 시 follower_count 감소'
 );
 
 select * from finish();

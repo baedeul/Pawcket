@@ -35,22 +35,26 @@ update posts set featured = true where id = 'a0000000-0000-0000-0000-00000000000
 -- ① A(강아지 초코) 시점: featured + 같은 종(강아지) 부스트를 받은 콩이 글이 1위
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';
+-- 0021 시드 게시물이 상주하므로 판정은 이 테스트가 만든 3건으로 스코프한다 (limit 50)
 select is(
-  (select id from for_you_feed((select id from tp where h='choco'), null, 10) limit 1),
+  (select id from for_you_feed((select id from tp where h='choco'), null, 50)
+   where id::text like 'a0000000-%' limit 1),
   'a0000000-0000-0000-0000-000000000002',
   'featured + 종 매칭 부스트가 1위'
 );
 
 -- ② 펫 없이도 동작 (개인화 없이 featured 부스트만)
 select is(
-  (select id from for_you_feed(null, null, 10) limit 1),
+  (select id from for_you_feed(null, null, 50)
+   where id::text like 'a0000000-%' limit 1),
   'a0000000-0000-0000-0000-000000000002',
   'p_pet_id 없이도 동작 (featured 1위)'
 );
 
 -- ③ 전체 3건 노출
 select is(
-  (select count(*)::int from for_you_feed((select id from tp where h='choco'), null, 10)),
+  (select count(*)::int from for_you_feed((select id from tp where h='choco'), null, 50)
+   where id::text like 'a0000000-%'),
   3,
   '차단 없는 상태에서 전체 노출'
 );
@@ -62,7 +66,8 @@ select lives_ok(
   '차단 등록'
 );
 select is(
-  (select count(*)::int from for_you_feed((select id from tp where h='choco'), null, 10)),
+  (select count(*)::int from for_you_feed((select id from tp where h='choco'), null, 50)
+   where id::text like 'a0000000-%'),
   1,
   '차단한 보호자의 게시물 제외 (posts_select RLS 상속)'
 );
