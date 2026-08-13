@@ -15,7 +15,7 @@ set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","
 select lives_ok($$ select create_pet('몽이', 'dog') $$, 'A가 pet 생성');
 
 reset role;
-create temporary table tpet as select id from pets limit 1;
+create temporary table tpet as select id from pets where name = '몽이';
 grant select on tpet to authenticated;
 
 -- ---------------------------------------------------------------------------
