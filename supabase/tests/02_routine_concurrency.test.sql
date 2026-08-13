@@ -1,7 +1,7 @@
--- pgTAP: 루틴 동시성·멱등성 (Design §8.2-①·② — 본 설계의 핵심 제약)
+-- pgTAP: 루틴(미션) 동시성·멱등성 (Design §8.2-①·②) + v2.0 XP 원장 (0016)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(10);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'a@test.local'),
@@ -14,14 +14,14 @@ select create_pet('몽이', 'dog');
 -- B를 가족으로 등록 (RPC 경유가 정석이나 테스트는 definer 우회)
 reset role;
 insert into pet_guardians (pet_id, user_id, role)
-select id, '00000000-0000-0000-0000-000000000002', 'family' from pets;
+select id, '00000000-0000-0000-0000-000000000002', 'family' from pets where name = '몽이';
 
 -- A가 완료
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';
 select is(
   (select (complete_routine('10000000-0000-0000-0000-000000000001',
-    (select id from pets limit 1),
+    (select id from pets where name = '몽이'),
     (select id from pet_routines order by sort_order limit 1),
     current_date, 'daily'))->>'is_new'),
   'true',
@@ -32,7 +32,7 @@ select is(
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}';
 select is(
   (select (complete_routine('10000000-0000-0000-0000-000000000002',
-    (select id from pets limit 1),
+    (select id from pets where name = '몽이'),
     (select id from pet_routines order by sort_order limit 1),
     current_date, 'daily'))->>'is_new'),
   'false',
@@ -55,11 +55,41 @@ select is(
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';
 select is(
   (select (complete_routine('10000000-0000-0000-0000-000000000001',
-    (select id from pets limit 1),
+    (select id from pets where name = '몽이'),
     (select id from pet_routines order by sort_order limit 1),
     current_date, 'daily'))->>'is_new'),
   'false',
   '동일 멱등키 재전송은 흡수'
+);
+
+-- ── v2.0: XP 원장 (0016) — 신규 완료 1건에 XP도 정확히 1회
+select is(
+  (select count(*)::int from pet_xp_ledger where reason = 'mission_complete'),
+  1,
+  'XP도 정확히 1회 적립 (pet에게)'
+);
+select is(
+  (select (pet_level((select id from pets where name = '몽이'))).xp),
+  10,
+  'pet_level XP 합계 = 10'
+);
+
+-- 스트릭: 오늘 1건 완료 → 1
+select is(
+  (select get_streak((select id from pets where name = '몽이'))),
+  1,
+  '오늘 완료 → 스트릭 1'
+);
+
+-- undo → XP 반대 원장 append + 합계 0 (취소→재완료 farming 차단의 전제)
+select lives_ok(
+  $$ select undo_routine((select id from routine_logs limit 1)) $$,
+  'undo 실행'
+);
+select is(
+  (select (pet_level((select id from pets where name = '몽이'))).xp),
+  0,
+  'undo 후 XP 합계 0 (정정 원장)'
 );
 
 select * from finish();
