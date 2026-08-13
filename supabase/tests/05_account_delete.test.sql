@@ -29,7 +29,7 @@ select complete_routine('40000000-0000-0000-0000-000000000001',
    where p.name = '공동이' order by pr.sort_order limit 1),
   current_date, 'daily');
 reset role;
-insert into posts (id, author_id, body)
+insert into posts (id, actor_user_id, body)
 values ('40000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002', 'B의 글');
 
 -- === B 계정 삭제 시퀀스 (EF와 동일 순서) ===
@@ -50,9 +50,9 @@ select is(
   '공동 pet 루틴 기록은 completed_by=NULL로 익명 보존'
 );
 select is(
-  (select author_id from posts where id = '40000000-0000-0000-0000-000000000002'),
+  (select actor_user_id from posts where id = '40000000-0000-0000-0000-000000000002'),
   null,
-  '게시물 author_id NULL 익명화 (keep_posts 경로)'
+  '게시물 actor_user_id NULL 익명화 (keep_posts 경로)'
 );
 select is(
   (select count(*)::int from pet_guardians

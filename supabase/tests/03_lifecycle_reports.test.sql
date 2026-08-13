@@ -38,7 +38,7 @@ select is(
 
 -- T1 신고: 즉시 숨김 + 1시간 SLA (§17.1)
 reset role;
-insert into posts (id, author_id, body)
+insert into posts (id, actor_user_id, body)
 values ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', '테스트');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';

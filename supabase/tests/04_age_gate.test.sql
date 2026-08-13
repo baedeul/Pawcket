@@ -37,7 +37,7 @@ select lives_ok(
 
 -- ④⑤ 신고 rate limit: 10건/시간 — 11건째 거부 (0010 트리거)
 reset role;
-insert into posts (id, author_id, body)
+insert into posts (id, actor_user_id, body)
 values ('30000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', '대상');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';
