@@ -1,365 +1,478 @@
 # Pawcket Design Document
 
-> **Summary**: 게이트 1(계정·루틴·가족 공유·단순 피드) 기술 설계 — Expo RN + Supabase, 멱등성 기반 루틴 동시성, 수명주기 상태 머신, EXIF 제거 파이프라인
+> **Summary**: 게이트 1′(Animal SNS V1) 기술 설계 — pet↔pet 소셜 그래프 전환, 펫 프로필 승격, For You 휴리스틱, XP·챌린지·스트릭, 숏폼 파이프라인. 게이트 1 구현(멱등 미션 엔진·오프라인 큐·EXIF 파이프라인) 위에 증축한다
 >
 > **Project**: Pawcket
 > **Version**: 0.1.0 (pre-release)
 > **Author**: baedeul
-> **Date**: 2026-08-06
-> **Status**: Draft
-> **Planning Doc**: [pawcket.plan.md](../../01-plan/features/pawcket.plan.md)
-> **Baseline PRD**: [pawcket-PRD-v1.1.md](../../pawcket-PRD-v1.1.md)
+> **Date**: 2026-08-13
+> **Status**: Active (v2.0 — Animal SNS 전환)
+> **Planning Doc**: [pawcket.plan.md](../../01-plan/features/pawcket.plan.md) (v2.0)
+> **Baseline PRD**: [pawcket-PRD-v2.0.md](../../pawcket-PRD-v2.0.md)
 
 ### Pipeline References
 
 | Phase | Document | Status |
 |-------|----------|--------|
-| Phase 1 | Schema Definition | 본 문서 §3이 게이트 1 스키마를 겸함 (별도 문서 생략) |
-| Phase 2 | Coding Conventions | ✅ [conventions.md](../../01-plan/conventions.md) 분리 완료 (ESLint로 강제) |
-| Phase 3 | Mockup | N/A (게이트 1은 표준 패턴 UI, 필요 시 화면별 추가) |
+| Phase 1 | Schema Definition | 본 문서 §3 — 게이트 1 스키마(마이그레이션 0001~0012, 구현 완료)와 v2.0 전환 스키마(0013~0020, 본 사이클) |
+| Phase 2 | Coding Conventions | ✅ [conventions.md](../../01-plan/conventions.md) (ESLint로 강제) — v2.0 추가 규칙은 Plan §7.2 |
+| Phase 3 | Mockup | Figma V3 페이지(fileKey RMwjucJ1ldvC6rRKnr4iW6) — 신규 화면은 표준 패턴 우선, 필요 시 추가 |
 | Phase 4 | API Spec | 본 문서 §4가 겸함 |
 
 ---
 
 ## 1. Overview
 
-### 1.1 Design Goals
+### 1.1 Design Goals (v2.0)
 
-1. **동시성 무결성**: 가족 2인이 동시에 같은 루틴을 체크해도 기록·포인트가 정확히 1회만 남는다 (PRD 7.2.1).
-2. **오프라인 우선**: 네트워크 없이 루틴 기록이 가능하고, 재동기화가 중복을 만들지 않는다.
-3. **수명주기 안전**: memorial 전환 즉시 모든 자동 트리거가 멈춘다 — DB 레벨에서 보장 (PRD 9.1).
-4. **프라이버시 내장**: EXIF 제거·계정 삭제·분리 동의를 사후 부착이 아니라 파이프라인에 내장 (PRD 12.2, 24.3).
-5. **확장 대비**: 게이트 2(릴스)·3(돌봄)이 이 스키마 위에 증축된다 — pets/미디어/계측 구조는 확장을 전제로 설계.
+1. **주체 전환의 무결성**: 소셜 표시 주체(pet)와 법적 책임·감사(actor_user_id, 사람)를 모든 소셜 테이블에서 분리 기록한다 (PRD §22.1).
+2. **기존 엔진 무손상**: 미션(루틴) 멱등키·슬롯 유니크·오프라인 큐·가족 동시성은 시그니처 불변으로 유지한다 — `complete_routine` 확장은 원장 append 추가에 한정.
+3. **빈 화면 없는 발견**: For You는 팔로잉 0이어도 공식·featured 콘텐츠로 항상 채워진다. RLS 차단 필터를 우회하지 않는다(security invoker).
+4. **프라이버시 유지 확장**: 펫 공개 프로필은 공개 컬럼 한정 뷰로만 노출 — 돌봄 필드(체중·중성화)는 guardian 전용. 영상은 위치 메타데이터 서버 검증 없이는 저장되지 않는다 (PRD §12.2).
+5. **어뷰징 선차단**: 좋아요 계정당 1회, XP·챌린지 보상 원장 유니크, 차단 보호자 단위 — 다두 우회를 스키마 레벨에서 막는다.
+6. **게이트 1 설계 원칙 승계**: RLS가 유일한 인가 경계 / 충돌은 멱등 흡수 / 상태 전이는 트리거 가드 / 계측은 기능 코드와 같은 PR.
 
-### 1.2 Design Principles
+### 1.2 전환 전략
 
-- RLS(Row Level Security)가 유일한 인가 경계다. 클라이언트 검증은 UX용, 보안은 전부 DB·Edge Function에서.
-- 쓰기 충돌은 "막기"보다 "멱등하게 흡수"한다 (unique 제약 + idempotency key + upsert).
-- 상태 전이(수명주기·신고 처리)는 명시적 상태 머신으로만 변경한다 — 자유 UPDATE 금지(트리거 가드).
-- 계측 이벤트는 기능 코드와 같은 PR에서 함께 작성한다 (나중에 추가 금지 — PRD 15.5 교훈).
+- 마이그레이션은 **증분(0013~0020)**, 파괴적 변경 허용(실사용자 0 — 테스트 identity 2개). backfill은 형식적.
+- **preview(`yuowtahjkfzqhcgqluoi`)에만 순차 적용, production(`obvptavokimkssaxdmdf`)은 P7 일괄 적용** — 앱-스키마 불일치 창 차단.
+- pgTAP는 스키마와 같은 커밋으로 개정한다(01·03 갱신 + 08·09 신규).
 
 ---
 
 ## 2. Architecture
 
-### 2.1 Component Diagram
+### 2.1 Component Diagram (v2.0 — 신규 요소 ★)
 
 ```
-┌──────────────────────┐        ┌───────────────────────────────┐
-│  Expo RN App (iOS/And)│        │           Supabase            │
-│  ├ features/*         │ PostgREST│  ├ Auth (Apple/Kakao/Google/ │
-│  ├ offline queue      │──RLS──▶│  │        Email)              │
-│  ├ PostHog/Sentry SDK │        │  ├ Postgres (+RLS,RPC,trigger)│
-│  └ push (FCM/APNs)    │        │  ├ Storage (media buckets)    │
-└──────────┬───────────┘        │  ├ Edge Functions             │
-           │ upload             │  │   ├ media-ingest (EXIF 제거)│
-           ▼                    │  │   ├ account-delete          │
-┌──────────────────────┐        │  │   └ push-dispatch           │
-│ media-ingest (EF)     │───────▶│  └ Realtime (한정: 루틴 공유) │
-└──────────────────────┘        └──────────────┬────────────────┘
-                                               │ service role
-                                ┌──────────────▼────────────────┐
-                                │  Next.js Admin (운영자)        │
-                                │  신고 큐·티어 SLA·감사 로그    │
-                                └───────────────────────────────┘
+┌────────────────────────────┐      ┌──────────────────────────────────┐
+│  Expo RN App (iOS/Android) │      │             Supabase             │
+│  ├ features/* (5탭)        │PostgREST │ ├ Auth (Apple/Kakao/Google/Email)│
+│  ├ ★active-pet-context     │─RLS─▶│  ├ Postgres (+RLS,RPC,trigger)   │
+│  ├ offline queue (미션)     │      │  │   ★for_you_feed, get_streak,  │
+│  ├ ★클라 영상 재인코딩      │      │  │    join_challenge, XP 원장     │
+│  └ PostHog/Sentry SDK      │      │  ├ Storage (media 버킷)          │
+└──────────┬─────────────────┘      │  ├ Edge Functions                │
+           │ upload                 │  │   ├ media-ingest (사진 EXIF)  │
+           ▼                        │  │   ├ ★video-ingest (영상 검증) │
+┌────────────────────────────┐      │  │   ├ ★og-card (공유 미리보기)  │
+│ media-ingest / video-ingest│─────▶│  │   ├ account-delete            │
+└────────────────────────────┘      │  │   └ push-dispatch             │
+                                    └──────────────────────────────────┘
+┌────────────────────────────┐
+│ pawcket_landing_web         │  ★universal link (AASA/assetlinks)
+│  /p/{id}, /@{handle} → og-card EF → 미설치: 스토어 / 설치: pawcket:// │
+└────────────────────────────┘
 ```
 
-### 2.2 Data Flow (핵심 3개)
+### 2.2 Data Flow (v2.0 핵심 4개 — 기존 3개는 v0.1 승계)
 
 ```
-[루틴 완료]
-탭 → 로컬 큐 enqueue(idempotency_key 생성) → 온라인이면 즉시 flush
- → RPC complete_routine(key, pet, routine, slot)
- → INSERT ... ON CONFLICT DO NOTHING (unique: pet+routine+slot)
- → 신규면 포인트 적립(동일 트랜잭션), 충돌이면 기존 기록 반환
- → 응답의 completed_by가 타인이면 "OO님이 이미 완료했어요" 표시
- → Realtime으로 가족 기기에 반영
+[미션 완료 — v0.1 흐름 유지 + XP 훅]
+탭 → 큐 enqueue(멱등키) → RPC complete_routine
+ → routine_logs INSERT (on conflict 무시) → 신규면 포인트(user) + ★XP(pet) 동시 적립
+ → 스트릭·레벨은 조회 시 서버 계산 (get_streak, pet_level)
 
-[미디어 업로드 (사진 — 게이트 1은 사진만, 영상은 게이트 2)]
-클라이언트 → media-ingest Edge Function (multipart)
- → sharp로 재인코딩(EXIF/GPS/기기 메타데이터 전량 소거, 리사이즈)
- → Storage `media` 버킷 저장 → post_media 행 생성 → URL 반환
- ※ 클라이언트 직접 Storage 업로드 금지 (버킷 정책으로 차단)
+[팔로우]
+프로필 [팔로우] → follows INSERT(follower_pet=활성 펫, followee_pet, actor_user=본인)
+ → 카운터 트리거가 pets.follower_count/following_count 갱신
+ → 맞팔 여부(친구)는 조회 시 판정
 
-[신고]
-제출 → reports INSERT(티어 자동 분류) → T1이면 트리거가 대상 콘텐츠
- status='hidden_pending' 즉시 전환 → Admin 큐 + SLA 타이머 → 운영자 판정
+[숏폼 업로드]
+영상 선택 → 클라 재인코딩(720p H.264 ≤60s — 메타데이터 소거)
+ → video-ingest EF: JWT·rate limit·크기·길이 검증 + ★MP4 위치 atom 스캔(잔존 시 VIDEO_REJECTED)
+ → Storage 저장 → post_media(media_type='video') 반환 → posts(kind='short') 생성
+
+[공유 카드]
+게시물·프로필 공유 → https://pawcket.app/p/{id} | /@{handle}
+ → og-card EF가 OG 태그 HTML 렌더(공개 뷰 조회) → 설치: universal link로 앱 진입 / 미설치: 스토어
 ```
 
-### 2.3 Dependencies
+### 2.3 Dependencies (v2.0 추가분)
 
 | Component | Depends On | Purpose |
 |-----------|-----------|---------|
-| RN App | @supabase/supabase-js, TanStack Query, Zustand, expo-sqlite | 데이터 접근·서버 상태·로컬 상태·오프라인 큐 |
-| media-ingest | sharp (Deno compatible: ImageMagick WASM 또는 sharp 대체 검증) | EXIF 소거·재인코딩 |
-| account-delete | Apple REST API (token revoke) | PRD 24.3 |
-| push-dispatch | FCM HTTP v1, APNs | 루틴 리마인더·가족 활동 |
-| Admin | Next.js, service role key | 신고·감사 대시보드 |
+| RN App | `react-native-compressor`(영상 재인코딩), `expo-video`(재생), AsyncStorage(활성 펫 persist) | 숏폼·활성 펫 컨텍스트 |
+| video-ingest | Deno 표준(바이너리 스캔 — ffmpeg 불필요) | MP4 위치 atom 검증 |
+| og-card | service role(공개 뷰 조회만) | 공유 미리보기 |
+| 기존 | v0.1 §2.3 승계 (Zustand 항목은 폐기 — 미사용 확정, 활성 펫은 Context) | |
 
 ---
 
-## 3. Data Model (게이트 1 스키마)
+## 3. Data Model
 
-### 3.1 Entity Overview
+### 3.1 Entity Overview (v2.0)
 
 ```
-auth.users 1─1 profiles ─┬─N pet_guardians N─1 pets 1─N pet_routines 1─N routine_logs
-                         ├─N consents                │
-                         ├─N push_tokens             ├─N care_schedules (예방접종·투약·미용)
-                         ├─N follows (follower→followee)
-                         ├─N posts 1─N post_media / comments / likes / saves
-                         ├─N reports
-                         ├─N blocks
-                         └─N point_transactions
-guardian_invites: pets 1─N (가족 초대)
+auth.users 1─1 profiles ─┬─N pet_guardians N─1 pets ──┬─N pet_routines 1─N routine_logs
+                         ├─N consents                 ├─N care_schedules
+                         ├─N push_tokens              ├─N pet_xp_ledger      ★XP 원장 (pet 귀속)
+                         ├─N blocks (user↔user 유지)  ├─N pet_badges N─1 badges ★
+                         ├─N saves (user 유지)        ├─N follows ★(pet↔pet, actor_user 병기)
+                         ├─N reports (target: +pet)   ├─N posts ★(author_pet_id 주체)
+                         └─N point_transactions       └─N challenge_participants N─1 challenges ★
+                              (user 귀속 — 불변)
+posts 1─N post_media(★image|video) / comments(★pet 주체) / likes(★pet 주체+계정당 1회)
+posts N─1 challenges (★challenge_id 태그 — 챌린지 인증)
+pet_public_profiles ★공개 조회 전용 뷰 (돌봄 필드 제외)
 ```
 
-### 3.2 핵심 테이블 DDL (제약이 설계의 본체)
+**주체·책임 분리 원칙**: follows·posts·comments·likes·challenge_participants는 표시 주체 `*_pet_id`와 행위자 `actor_user_id`를 모두 기록한다. 모더레이션·차단·탈퇴 익명화는 actor_user_id 축으로 동작한다.
+
+### 3.2 전환 마이그레이션 DDL (0013~0020 — 제약이 설계의 본체)
+
+게이트 1 스키마(0001~0012)는 구현 완료 상태를 기준으로 하며 아래는 **델타 전문**이다.
+
+#### 0013_pet_identity.sql — 펫 프로필 승격
 
 ```sql
--- 반려동물 + 수명주기 (PRD 9.1)
-create type pet_status as enum ('active', 'memorial', 'transferred');
+-- SNS 프로필 필드 (PRD 7.5). handle은 pets 독립 네임스페이스 — profiles.handle은 내부용 격하
+alter table pets
+  add column handle       citext unique check (handle ~ '^[a-z0-9_.]{3,30}$'),
+  add column avatar_path  text,             -- media-ingest 경유 경로만 (EXIF 소거 보장)
+  add column bio          text check (char_length(bio) <= 200),
+  add column breed        text,
+  add column is_official  boolean not null default false,  -- 공식 계정 (service role 시드만)
+  add column follower_count  int not null default 0,       -- 트리거 유지 카운터 캐시
+  add column following_count int not null default 0;
+-- handle은 nullable로 시작(기존 행) — create_pet v2가 신규 행에 필수 요구.
+-- 기존 행 backfill: 이름 기반 자동 생성 (실사용자 0 — 형식적)
 
-create table pets (
-  id          uuid primary key default gen_random_uuid(),
-  status      pet_status not null default 'active',
-  status_changed_at timestamptz,
-  name        text not null,
-  species     text not null check (species in ('dog','cat')),
-  birthdate   date,
-  weight_kg   numeric(5,2),
-  neutered    boolean,
-  created_at  timestamptz not null default now(),
-  updated_at  timestamptz not null default now()
+-- 공개 조회 경로: pets RLS(guardian 한정)를 직접 열지 않는다.
+-- 공개 컬럼 한정 뷰 — weight_kg·neutered 등 돌봄 필드 제외 (PRD 7.5)
+create view pet_public_profiles as
+  select id, handle, name, species, breed, birthdate, bio, avatar_path,
+         status, is_official, follower_count, following_count, created_at
+  from pets
+  where status in ('active','memorial');
+grant select on pet_public_profiles to authenticated;
+-- 뷰는 소유자 권한으로 실행(Postgres 기본) — pets RLS를 우회해 공개 컬럼만 노출하는 것이 의도.
+
+-- create_pet v2: handle·프로필 필드 추가. 기본 루틴 시드·owner 등록 로직 불변.
+-- handle 중복 시 raise exception ... hint = 'HANDLE_TAKEN'
+```
+
+#### 0014_social_graph_pets.sql — follows pet↔pet 전환
+
+```sql
+drop table follows;  -- user→user 구조 폐기 (파괴 허용 — 실사용자 0)
+
+create table follows (
+  follower_pet_id uuid not null references pets(id) on delete cascade,
+  followee_pet_id uuid not null references pets(id) on delete cascade,
+  actor_user_id   uuid not null references auth.users(id) on delete cascade,  -- 감사·책임
+  created_at      timestamptz not null default now(),
+  primary key (follower_pet_id, followee_pet_id),
+  check (follower_pet_id <> followee_pet_id)
 );
+-- RLS: INSERT/DELETE — is_guardian(follower_pet_id) and actor_user_id = auth.uid()
+--      SELECT — 공개 (팔로워 수·관계는 공개 정보. 차단 필터는 피드 조회에서 적용)
+-- 친구(맞팔) 판정은 조회 시: exists(역방향 행)
 
-create table pet_guardians (
+-- 카운터 트리거 (0003 likes 카운터 패턴 복제):
+-- INSERT → followee.follower_count+1, follower.following_count+1 / DELETE → 감소
+```
+
+**blocks는 user↔user 유지(확정)** — 펫 축 차단은 다두 우회 가능 + guardian 조인으로 RLS 비용 폭발. 게시물 노출 필터는 `posts.actor_user_id` 기준으로 기존 서브쿼리 재사용. UI 문구는 "이 펫의 보호자를 차단"으로 표기.
+
+#### 0015_content_pets.sql — 콘텐츠 주체 전환
+
+```sql
+-- posts: 표시 주체 pet 승격 + 감사 축 보존
+alter table posts rename column author_id to actor_user_id;      -- 법적 책임·차단·익명화 축
+alter table posts rename column pet_id to author_pet_id;         -- nullable 태그 → 주체 승격
+-- author_pet_id는 nullable 유지: 펫 삭제 시 set null 익명화("삭제된 프로필") 경로 보존
+-- INSERT 정책 재정의: actor_user_id = auth.uid() AND is_guardian(author_pet_id)
+--                    AND author_pet_id의 status = 'active'  (memorial 펫 신규 게시 차단 — PRD 9.1)
+-- SELECT 차단 서브쿼리는 actor_user_id 기준으로 재정의(구조 동일)
+-- 인덱스: posts_author → (author_pet_id, created_at desc)
+
+-- likes: pet 주체 + 계정당 1회 (다두 어뷰징 차단 — PRD 30)
+drop table likes;
+create table likes (
+  post_id       uuid not null references posts(id) on delete cascade,
+  pet_id        uuid not null references pets(id) on delete cascade,   -- 표시 주체
+  actor_user_id uuid not null references auth.users(id) on delete cascade,
+  created_at    timestamptz not null default now(),
+  primary key (post_id, pet_id),
+  unique (post_id, actor_user_id)          -- ★ 보호자 계정당 게시물별 1회
+);
+-- like_count 카운터 트리거 재연결 (로직 동일)
+
+-- comments: 주체 병기 (탈퇴 익명화 규약 유지)
+alter table comments rename column author_id to actor_user_id;
+alter table comments add column author_pet_id uuid references pets(id) on delete set null;
+
+-- saves: user 축 유지 (개인 '나중에 보기' — 전환 불필요, 확정)
+
+-- reports: 펫 프로필 신고 (PRD 17.1)
+--   target_type check 재작성: ('post','comment','user','pet')
+--   T1 즉시 숨김 트리거에 pet 분기는 두지 않는다 — pet 대상 기본 T2, 운영 판정 경로
+```
+
+#### 0016_missions_xp.sql — XP·레벨·배지·스트릭
+
+```sql
+-- XP 원장 (pet 귀속) — point_transactions와 병존 (PRD 13.5 점수 분리)
+create table pet_xp_ledger (
+  id          uuid primary key default gen_random_uuid(),
   pet_id      uuid not null references pets(id) on delete cascade,
-  user_id     uuid not null references auth.users(id) on delete cascade,
-  role        text not null check (role in ('owner','family','sitter')),
-  created_at  timestamptz not null default now(),
-  primary key (pet_id, user_id)
-);
--- 무료 티어: pet당 owner 외 1인 제한은 RLS가 아니라 초대 RPC에서 검사 (PRD 19.1)
-
--- 루틴 정의 + 기록 (PRD 7.2.1 — 본 설계의 핵심 제약)
-create table pet_routines (
-  id          uuid primary key default gen_random_uuid(),
-  pet_id      uuid not null references pets(id) on delete cascade,
-  type        text not null,            -- meal, water, walk, litter, brush_teeth, grooming, play, medication, custom
-  label       text,
-  slot_scheme text not null default 'daily',  -- daily | per_time(HH:mm 목록)
-  slots       jsonb,                     -- per_time일 때 ["08:00","19:00"]
-  active      boolean not null default true,
-  sort_order  int not null default 0
-);
-
-create table routine_logs (
-  id              uuid primary key default gen_random_uuid(),
-  idempotency_key uuid not null unique,          -- 클라이언트 생성, 오프라인 재전송 흡수
-  pet_id          uuid not null references pets(id) on delete cascade,
-  routine_id      uuid not null references pet_routines(id) on delete cascade,
-  slot_date       date not null,                 -- 반려동물 로컬 타임존 기준 (가정: 가구 단일 TZ, profiles.timezone)
-  slot_key        text not null default 'daily', -- 'daily' 또는 'per_time:08:00'
-  completed_by    uuid not null references auth.users(id),
-  completed_at    timestamptz not null default now(),
-  unique (pet_id, routine_id, slot_date, slot_key)  -- ★ 가족 동시 체크 중복 차단
-);
-
--- 포인트 원장 — 이중 적립 원천 차단 (PRD 13장)
-create table point_transactions (
-  id          uuid primary key default gen_random_uuid(),
-  user_id     uuid not null references auth.users(id) on delete cascade,
-  amount      int not null,
-  reason      text not null,             -- routine_complete, streak_bonus, ...
-  source_type text not null,             -- 'routine_log' 등
+  amount      int not null check (amount <> 0),
+  reason      text not null,      -- mission_complete, mission_undo, streak_bonus,
+                                  -- challenge_join, challenge_complete, first_post, ...
+  source_type text not null,      -- 'routine_log', 'challenge', 'badge', ...
   source_id   uuid not null,
   created_at  timestamptz not null default now(),
-  unique (source_type, source_id, reason)  -- ★ 같은 기록으로 재적립 불가
+  unique (source_type, source_id, reason)   -- ★ 이중 적립 원천 차단 (0002 패턴)
 );
+-- 쓰기: RPC(security definer)만 — INSERT 정책 없음. SELECT: 공개 프로필이 합계만 노출하므로
+--   원장 행은 guardian만 SELECT, 합계는 pet_level() 경유
+-- PRD 13.1 "차감 없음" 해석: 제재성 감점이 없다는 뜻. 완료 취소(mission_undo)는
+--   감점이 아니라 적립 정정이며 음수 원장 append로 처리 — 취소→재완료 farming을 막는다.
 
--- 동의 (PRD 8.3 — 유형별 분리, 버전 추적)
-create table consents (
-  user_id     uuid not null references auth.users(id) on delete cascade,
-  consent_type text not null,  -- tos, privacy, location, location_third_party, media_ai_analysis, marketing
-  granted     boolean not null,
-  doc_version text not null,
-  decided_at  timestamptz not null default now(),
-  primary key (user_id, consent_type)
+create or replace function level_for_xp(xp int) returns int
+language sql immutable as $$
+  -- 단조 증가 곡선: 레벨 n 도달 누적 XP = 50·n·(n-1)  (Lv2=100, Lv5=1000, Lv10=4500)
+  select greatest(1, floor((1 + sqrt(1 + xp/12.5)) / 2)::int)
+$$;
+-- pet_level(p_pet_id): sum(ledger) → level_for_xp. 공개 프로필 노출용 (security definer, 합계만)
+
+-- 배지
+create table badges (
+  code        text primary key,      -- founding_pet, friends_1/3/5, streak_7/30/100,
+                                     -- challenge_finisher, first_post
+  name        text not null,
+  description text not null,
+  criteria    jsonb                  -- 서버 판정 조건 (운영 갱신 가능)
 );
--- 이력은 consents_history 테이블에 트리거로 append (감사 목적)
-
--- 프로필 + 연령 게이트 (PRD 5.3)
-create table profiles (
-  user_id     uuid primary key references auth.users(id) on delete cascade,
-  handle      citext unique not null,
-  display_name text not null,
-  birthdate   date not null,             -- 가입 시 필수. 만 14세 미만은 signup RPC에서 거부
-  -- is_minor는 STORED generated column 불가(current_date는 non-immutable).
-  -- STABLE 함수 public.is_minor(birthdate)로 조회 시 계산한다.
-  timezone    text not null default 'Asia/Seoul',
-  created_at  timestamptz not null default now()
+create table pet_badges (
+  pet_id     uuid not null references pets(id) on delete cascade,
+  badge_code text not null references badges(code),
+  granted_at timestamptz not null default now(),
+  primary key (pet_id, badge_code)
 );
+-- 부여: RPC·트리거(service definer)만. SELECT 공개(프로필 노출)
 
--- 피드 (PRD 7.1 — 게이트 1: 사진만)
-create table posts (
+-- 스트릭 — routine_logs 기반 서버 계산 단일 소스 (클라 계산 금지 — PRD 13.3)
+-- get_streak(p_pet_id) returns int: 오늘(보호자 타임존)부터 역방향으로
+--   "하루 1개 이상 완료" 연속일 수. 오늘 미완료면 어제까지의 연속으로 계산(오늘은 유예).
+--   stable sql function — 가족 중 누가 완료해도 유지(펫 단위)
+
+-- complete_routine v2: 기존 로직 끝에 XP append 추가 — 시그니처·멱등키·슬롯 유니크 불변
+--   신규 삽입 시에만: pet_xp_ledger(+10, 'mission_complete', 'routine_log', log.id)
+-- undo_routine v2: 포인트 반대 원장에 더해 XP 반대 원장(-10, 'mission_undo') append
+```
+
+#### 0017_challenges.sql — 챌린지
+
+```sql
+create table challenges (
   id          uuid primary key default gen_random_uuid(),
-  author_id   uuid references auth.users(id) on delete set null, -- 탈퇴 시 익명화(§6.3)와 정합
-  pet_id      uuid references pets(id) on delete set null,
-  body        text,
-  kind        text not null default 'photo' check (kind in ('photo','routine_proof')),
-  status      text not null default 'published'
-              check (status in ('published','hidden_pending','removed','deleted')),
-  featured    boolean not null default false,   -- 운영 큐레이션 플래그
-  like_count  int not null default 0,           -- 트리거 유지 카운터 캐시
-  comment_count int not null default 0,
-  created_at  timestamptz not null default now()
-);
-
-create table post_media (
-  id          uuid primary key default gen_random_uuid(),
-  post_id     uuid not null references posts(id) on delete cascade,
-  storage_path text not null,   -- media-ingest가 생성한 경로만 허용 (EXIF 소거 보장)
-  width int, height int,
-  sort_order  int not null default 0
-);
-
--- 신고 3티어 (PRD 17.1)
-create type report_tier as enum ('T1','T2','T3');
-
-create table reports (
-  id          uuid primary key default gen_random_uuid(),
-  reporter_id uuid not null references auth.users(id),
-  target_type text not null check (target_type in ('post','comment','user')),
-  target_id   uuid not null,
-  reason_code text not null,   -- abuse_ongoing, location_exposed, poison_trap, ... (사유→티어 매핑 테이블)
-  tier        report_tier not null,
-  status      text not null default 'open'
-              check (status in ('open','in_review','actioned','rejected')),
-  sla_due_at  timestamptz not null,  -- 트리거: T1=+1h, T2=+24h, T3=+72h
+  slug        text unique not null,
+  title       text not null,
+  description text,
+  starts_at   timestamptz not null,
+  ends_at     timestamptz not null,
+  status      text not null default 'draft' check (status in ('draft','active','ended')),
+  join_xp     int not null default 10,          -- 참가 XP
+  complete_xp int not null default 50,          -- 완주 XP (운영 판정 또는 조건 충족)
+  badge_code  text references badges(code),     -- 완주 배지 (옵션)
   created_at  timestamptz not null default now(),
-  resolved_at timestamptz
+  check (starts_at < ends_at)
 );
--- T1 INSERT 트리거: 대상 콘텐츠 status='hidden_pending' 즉시 전환 (무인 시간대 커버)
+-- 생성·수정: service role만 (운영 시드 — V1은 사용자 생성 챌린지 없음). SELECT: 공개(active·ended)
+
+create table challenge_participants (
+  challenge_id  uuid not null references challenges(id) on delete cascade,
+  pet_id        uuid not null references pets(id) on delete cascade,
+  actor_user_id uuid not null references auth.users(id) on delete cascade,
+  joined_at     timestamptz not null default now(),
+  completed_at  timestamptz,
+  primary key (challenge_id, pet_id)            -- ★ 참가 멱등
+);
+-- INSERT: join_challenge RPC만. SELECT: 공개(참가 동물 수·목록은 발견 요소)
+
+alter table posts add column challenge_id uuid references challenges(id) on delete set null;
+-- 챌린지 인증 = challenge_id 태그 게시물 (별도 제출 테이블 없음 — 확정)
+-- 태그 조건: 작성 펫이 해당 챌린지 참가자일 것 (INSERT 정책 또는 트리거 검증)
+
+-- join_challenge(p_challenge_id, p_pet_id) RPC:
+--   guardian 검증 → status='active' && now() ∈ [starts_at, ends_at) 검증 (위반: CHALLENGE_CLOSED)
+--   → participants INSERT (충돌 시 기존 반환 — 멱등)
+--   → 신규 참가 시 XP(+join_xp, 'challenge_join', 'challenge', challenge_id) — 원장 유니크가 재지급 차단
 ```
 
-기타 테이블(정의 생략, PRD 22.1 준수): `user_settings`(0007 — 알림 프롬프트 1회 노출 등), `blocks`, `follows`, `comments`, `likes`, `saves`, `guardian_invites`, `care_schedules`(예방접종·투약·미용 — FR-15), `push_tokens`, `notification_schedules`, `consents_history`. **`feed_events`는 게이트 2로 이연 확정**(게이트 1 계측은 PostHog 단독 — Act-3 결정).
+#### 0018_for_you.sql — For You 휴리스틱 피드
 
-### 3.3 수명주기 상태 머신 (PRD 9.1 — DB 트리거로 강제)
-
+```sql
+-- security invoker (RLS posts_select가 차단·상태 필터를 그대로 수행 — definer 불필요)
+-- keyset 페이지네이션: (score, created_at) 커서
+create or replace function for_you_feed(
+  p_pet_id uuid,                -- 활성 펫 (종 매칭·팔로우 가산 기준)
+  p_before timestamptz default null,
+  p_limit  int default 20
+) returns setof ... language sql stable as $$
+  -- score =
+  --   exp(-extract(epoch from now() - p.created_at) / (36*3600))          -- 최신성 (36h 반감)
+  --   + 0.3 * ln(1 + p.like_count) + 0.6 * ln(1 + p.comment_count)        -- 참여도
+  --   + 0.5 * (작성 펫 species = 활성 펫 species)                          -- 종 매칭
+  --   + 0.8 * (작성 펫 is_official or p.featured)                          -- 공식·큐레이션 부스트
+  --   + 0.4 * exists(follows: 활성 펫 → 작성 펫)                           -- 팔로우 가산
+  -- 가중치는 함수 상수 — 운영 튜닝 시 마이그레이션으로 갱신 (V1은 A/B 없음)
+$$;
+-- 성능 전환 기준(PRD 23.4): 피드 p95 1.5s 초과 또는 posts 10만 행 → materialized view 사전 계산
+-- 팔로잉 세그먼트는 기존 keyset 쿼리(follows 조인만 pet 축으로 교체)
 ```
-active ──(보호자 확인 다이얼로그)──▶ memorial ──(7일 내 취소 허용)──▶ active
-active ──(앱 밖 이전·파양 기록)────▶ transferred   ※ transfer_pet(권한 이관)은 상태 불변 — §4
-그 외 전이 금지 — pets_status_guard 트리거가 위반 UPDATE를 거부
+
+#### 0019_video_posts.sql — 숏폼
+
+```sql
+alter table post_media
+  add column media_type       text not null default 'image' check (media_type in ('image','video')),
+  add column duration_seconds numeric(5,1),
+  add column poster_path      text;            -- 목록 썸네일 (video-ingest가 생성)
+
+-- posts.kind check 재작성: ('photo','routine_proof','short')
+
+-- rate limit: check_rate_limit에 'video_ingest' 액션 추가 (5건/시간)
+-- 영상 Storage 쓰기는 video-ingest EF(service role)만 — 기존 "INSERT 정책 없음" 패턴 유지
 ```
 
-memorial 전환 트리거의 즉시 효과(동일 트랜잭션):
-1. `notification_schedules` 해당 pet 행 전체 비활성화 (루틴 리마인더·일정 알림 중단)
-2. `pet_routines.active=false`
-3. `pets.status_changed_at` 기록 → 클라이언트는 30일간 자동 제안 억제(PRD 9.1), 릴스 제안(게이트 2)도 이 필드를 참조
-4. 계측 이벤트 `pet_memorialized`는 **클라이언트(pet-service)가 발행** (확정 — DB 트리거 아님)
+#### 0020_seed_official.sql — 시드 (preview·production 공통)
 
-### 3.4 RLS 정책 요약 (전 테이블 RLS ON)
+```sql
+-- badges 시드: founding_pet, friends_1/3/5, streak_7/30/100, challenge_finisher, first_post
+-- 공식 펫 시드(is_official=true): @pawcket_daily, @pawcket_stories, @pawcket_challenge
+--   (service role 스크립트 — 공식 계정의 auth user는 운영 계정 1개에 guardian 연결)
+-- 첫 챌린지 시드: 예) 7일 산책 챌린지 (draft → 출시 시 active)
+```
+
+### 3.3 수명주기 상태 머신 (v0.1 승계 + 소셜 자산 규칙)
+
+`active ⇄ memorial`(7일 취소 창) / `active → transferred` — `pets_status_guard` 트리거 강제, 변경 없음.
+
+memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알림 중단·status_changed_at 기록.
+**v2.0 추가 규칙(트리거 추가 없이 정책·RLS로 처리)**:
+- 게시물·팔로우·XP·배지 **보존** — `pet_public_profiles` 뷰가 memorial을 포함하므로 추모 프로필 열람 가능
+- 신규 게시 차단 — posts INSERT 정책의 `status='active'` 조건 (0015)
+- 챌린지 참가 차단 — join_challenge의 guardian·pet 상태 검증
+- 스트릭 표시 중단 — 클라이언트(get_streak 호출 억제)
+
+### 3.4 RLS 정책 요약 (v2.0 변경분)
 
 | 테이블 | SELECT | INSERT/UPDATE/DELETE |
 |---|---|---|
-| pets, pet_routines, routine_logs, care_schedules | 해당 pet의 guardian만 | guardian만 (routine_logs UPDATE/DELETE는 본인 기록+당일만) |
-| posts (published) | 전체 (blocks 제외 뷰 경유) | 작성자만. status 변경은 운영자/트리거만 |
-| posts (hidden_pending/removed) | 작성자·운영자만 | — |
-| comments/likes/saves | 게시물 가시성 상속 | 본인만 |
-| reports | 본인 제출분·운영자 | INSERT만 (누구나), 처리·판정은 service role |
-| consents, push_tokens | 본인 | 본인 |
-| profiles | 본인 + **공동 guardian의 display_name**(0005 `profiles_select_coguardian` — "OO님이 완료" UX) | 본인 (birthdate는 UPDATE 불가 — 지원 문의 경유) |
-| point_transactions | 본인 | **클라이언트 쓰기 금지** — RPC(security definer)만 |
+| pets | guardian(전체 컬럼) / **공개는 pet_public_profiles 뷰 경유** | guardian (handle·프로필 필드 UPDATE 포함) |
+| follows | 공개 | guardian(follower_pet) + actor=uid. RPC 불요(단순 행) |
+| posts | published 공개(차단 필터: actor_user_id 축) | INSERT: actor=uid ∧ is_guardian(author_pet) ∧ pet active |
+| likes | 게시물 가시성 상속 | 본인(actor=uid ∧ guardian) — 계정당 1회 유니크 |
+| comments | 〃 | 〃 |
+| pet_xp_ledger | guardian만 (합계는 pet_level 공개) | **클라이언트 쓰기 금지** — RPC만 |
+| badges / pet_badges | 공개 | service role·RPC만 |
+| challenges | 공개(draft 제외) | service role만 |
+| challenge_participants | 공개 | join_challenge RPC만 |
+| pet_public_profiles(뷰) | authenticated 전체 | — (읽기 전용) |
+| 기존(guardians·routines·logs·points·consents 등) | v0.1 승계 — 변경 없음 | 〃 |
 
 ---
 
-## 4. API Specification
+## 4. API Specification (v2.0 변경·신규분)
 
-기본 CRUD는 Supabase PostgREST + RLS를 그대로 사용한다. 아래는 **RLS만으로 부족한 원자적·검증 연산**(RPC = Postgres function, EF = Edge Function).
+기존 RPC 9종은 유지하되 2종을 v2로 확장한다. 기본 CRUD는 PostgREST+RLS.
 
 | 유형 | 이름 | 역할 | 비고 |
 |------|------|------|------|
-| RPC | `complete_routine(idempotency_key, pet_id, routine_id, slot_date, slot_key)` | 기록 upsert + 신규 시 포인트 적립(동일 트랜잭션). 반환: `{log, is_new, completed_by}` | ★ 동시성 핵심. `on conflict do nothing` 후 기존 행 조회 |
-| RPC | `undo_routine(log_id)` | 본인 기록·**24시간 내** 취소, 포인트 반대 원장 append | Act-1에서 24h 창으로 확정 |
-| RPC | `create_pet(name, species, ...)` | pets 생성 + owner 등록 + **종별 기본 루틴 시드**를 원자 처리 | 클라 직접 INSERT 금지(0005) — RLS 탈취 결함 방지 |
-| RPC | `signup_complete(birthdate, handle, display_name, timezone, consents[])` | 연령 검증(만 14세 미만 거부), 프로필·동의 원자 생성 | 클라이언트 우회 불가 지점 |
-| RPC | `invite_guardian(pet_id, role)` / `accept_invite(code)` | **초대 코드 링크 방식**, 무료 1인 제한 검사(PRD 19.1) | invitee 직접 지정 아님(확정) |
-| RPC | `transfer_pet(pet_id, to_user)` | **수락된 공동 guardian에게 owner 권한 이관, pet은 active 유지** | `transferred` 상태는 앱 밖 이전·파양 전용으로 분리 |
-| (클라) | `set_memorial` / `undo_memorial` | **클라이언트 UPDATE + `pets_status_guard` 트리거가 최종 강제** (확정 방식) | 7일 취소 창은 도메인+DB 이중 강제. 계측은 클라 발행 |
-| RPC | `delete_sole_guardian_pets` / `due_notifications` | EF 전용 헬퍼 (service role, revoke from clients) | 0004·0005 |
-| RPC | `point_balance()` | 본인 포인트 전체 합산 (내역 조회는 limit, 잔액은 RPC — 0006) | Act-2 신설 |
-| EF | `media-ingest` | multipart 수신 → EXIF/GPS 소거 재인코딩 → Storage 저장 → post_media 생성 | 직접 업로드는 버킷 정책으로 차단 |
-| EF | `account-delete` | 재인증 확인 → Apple token revoke → 개인 데이터 삭제 + 공동 기록 익명화(§6.3) → auth user 삭제 | PRD 24.3 |
-| EF | `push-dispatch` | pg_cron 스케줄 → notification_schedules 조회 → FCM/APNs 발송 | memorial 자동 제외는 §3.3이 보장 |
+| RPC v2 | `create_pet(name, species, handle, breed?, bio?, avatar_path?)` | 기존(owner 등록+루틴 시드) + 프로필 필드. handle 충돌 시 `HANDLE_TAKEN` | 시그니처 확장 — 기존 호출부 동시 수정 |
+| RPC v2 | `complete_routine(...)` / `undo_routine(...)` | 기존 로직 + XP 원장 append(동일 트랜잭션) | **시그니처·멱등키 불변** — 오프라인 큐 무수정 |
+| RPC ★ | `join_challenge(challenge_id, pet_id)` | 참가 멱등 등록 + 참가 XP. 기간 위반 `CHALLENGE_CLOSED` | security definer |
+| RPC ★ | `for_you_feed(pet_id, before?, limit?)` | 휴리스틱 점수 정렬 피드 (keyset) | **security invoker** — RLS 필터 상속 |
+| RPC ★ | `get_streak(pet_id)` | 연속 활동일 (서버 단일 소스) | stable |
+| RPC ★ | `pet_level(pet_id)` | XP 합계 → 레벨 (공개 프로필용) | 합계만 노출 |
+| RPC ★ | `check_handle(handle)` | 온보딩 중복 검사 (가용 여부만 반환) | rate limit 적용 |
+| EF ★ | `video-ingest` | 영상 수신 → 크기(≤60MB)·길이(≤60s)·rate limit(5/h) 검증 → **MP4 위치 atom 바이너리 스캔(잔존 시 `VIDEO_REJECTED`)** → poster 추출 → Storage 저장 | media-ingest 골격 복제. ffmpeg 불사용 |
+| EF ★ | `og-card` | `/p/{post_id}`·`/@{handle}` → OG 태그 HTML (공개 뷰 조회) | 미설치 스토어 / 설치 딥링크 |
+| 유지 | `signup_complete`, `invite_guardian`, `accept_invite`, `transfer_pet`, `point_balance`, `delete_sole_guardian_pets`, `due_notifications`, media-ingest, account-delete, push-dispatch | 변경 없음 | account-delete는 펫 소셜 자산 처리(§22.3) 동작 점검만 |
 
-**에러 규약**: RPC는 `raise exception using errcode`로 아래 코드 반환, 클라이언트 서비스 계층이 Result 타입으로 매핑.
+**에러 규약**: v0.1 승계(`raise exception ... hint = 'CODE'` → 클라 `result.ts` SERVER_CODES 매핑). 신규 코드는 §6.1.
 
 ---
 
 ## 5. UI/UX Design
 
-### 5.1 화면 목록 (게이트 1)
+### 5.1 5탭 화면 목록 (게이트 1′)
 
-| 화면 | 주요 요소 | PRD |
-|---|---|---|
-| 온보딩 | Welcome → 로그인 → **연령 게이트** → 동의(**tos·privacy 각각 분리 토글** — Act-4 확정, 법무 감수는 OQ-3에 포함) → Pet Setup(다두 허용) → Ready. **알림 권한 설명·요청은 온보딩이 아니라 오늘 탭 첫 진입으로 확정**(가치 체감 후 요청 — Act-4 결정 ①) | 8.2 |
-| 오늘 탭 | 반려동물 전환, 루틴 카드(완료율·연속일), 타인 완료 표시("OO님이 완료"), 일정(예방접종 등) | 7.2 |
-| 피드 탭 | 팔로잉+큐레이션 목록, 빈 상태(운영 큐레이션), 게시물 작성(사진), 신고·차단 시트 | 7.1 |
-| 프로필 탭 | 내 프로필, 반려동물(수명주기 상태 표시), 포인트 내역, 설정(동의 관리, **계정 삭제**) | 7.5 |
-| 추모 플로우 | 상태 변경 확인 다이얼로그(되돌리기 안내) → 추모 프로필 뷰 | 9.1 |
-| 가족 초대 | 초대 링크 생성/수락, 멤버 목록 | 7.2.1 |
+초기 탭 **홈**. 릴스·돌봄 Placeholder 폐기. E2E testID는 코드 고정(navigation.tsx TAB_TEST_IDS).
 
-릴스·돌봄 탭은 셸만 존재("준비 중") — PRD 6.1. **"대기 신청"은 게이트 1 범위에서 제외 확정, 각 기능 게이트(2·3) 오픈 준비 시 추가** (Act-4 결정 ③).
+| 탭 (testID) | 화면 | 구성 | 기존 자산 재사용 |
+|---|---|---|---|
+| 홈 (`tab-home`) | `HomeScreen` ★ | For You(기본)/팔로잉 세그먼트 + 챌린지 캐러셀(참가 수·기간·[참가하기]) + 게시물 작성 진입 | PostCard·좋아요·저장·공유·`CommentsModal`·`ReportSheet` 전량. `feed-service`를 `listForYou`(RPC)·`listFollowing`으로 분리 |
+| 오늘 (`tab-today`) | `TodayScreen` 재포장 | "오늘의 미션" 문구, 헤더 스트릭(🔥 N일)+XP 획득 토스트, 완료율, 다가오는 일정, 추모 섹션 | 낙관적 UI·오프라인 배지·가족 완료 안내·undo — **전부 유지** |
+| 숏폼 (`tab-shorts`) | `ShortsScreen` ★ | 세로 페이징(FlatList pagingEnabled) + `expo-video` 재생, 우측 액션 레일(좋아요·댓글·공유·신고), 업로드 진입 | 좋아요·댓글·신고 컴포넌트 공용 (같은 posts) |
+| 발견 (`tab-discover`) | `DiscoverScreen` ★ | 펫 검색(handle·이름·종), 챌린지 목록, 추천 펫(신규순·팔로워순·같은 종), Founding Pets | `pet_public_profiles` 뷰 조회 |
+| 프로필 (`tab-profile`) | `ProfileScreen` 개편 | **활성 펫 공개 프로필**(아바타·@handle·종·품종·나이·팔로워/친구·Lv·🔥·배지·게시물 그리드) + [프로필 편집] | 기존 포인트·가족 초대·동의·계정 삭제 → **보호자 설정 시트**로 이동(코드 재사용) |
+| (모달) | `PetPublicProfileScreen` ★ | 타인 펫 프로필 — 팔로우/언팔로우, 게시물 그리드, 신고(pet) | 홈·발견·댓글에서 진입 |
 
-### 5.2 핵심 인터랙션 규칙
+### 5.2 활성 펫 컨텍스트 (신규 규칙)
 
-- 루틴 체크는 **낙관적 UI**: 즉시 완료 표시 → 큐 flush 결과가 `is_new=false && completed_by!=me`면 완료자 표시로 교체 + 토스트.
-- **완료 취소 UI는 게이트 1 포함 확정**(Act-4 결정 ④): 완료된 카드 탭 → 확인 다이얼로그 → `undo_routine`(본인 기록·24h 창은 서버 강제). 미동기화(낙관적) 기록은 동기화 후 취소 안내.
-- 오프라인 배지: 큐에 미전송 항목이 있으면 상단 인디케이터.
-- memorial 상태 pets는 오늘 탭 목록에서 분리 섹션("추모")으로, 루틴 UI 미노출.
+- `features/pets/active-pet-context.tsx`: React Context + AsyncStorage persist. zustand 미도입(프로젝트 관행 유지).
+- **서비스 계층은 petId를 명시 인자로 받는다** — 컨텍스트 직접 참조 금지(§9 레이어 규칙에 추가, 테스트 용이성). 화면이 컨텍스트에서 꺼내 전달한다.
+- 전역 헤더에 펫 아바타 스위처(다두 가정). 팔로우·좋아요·댓글·챌린지 참가 시 "**○○(으)로 활동 중**" 표시.
+- 좋아요는 계정당 1회(스키마 강제) — 펫 전환 후 재탭 시 "이미 좋아요한 게시물이에요" 안내.
+- 미션 체크(오늘 탭)는 활성 펫과 독립 — 기존 펫 전환 UI 유지.
+
+### 5.3 온보딩 v2
+
+3단계 구조·연령 게이트·동의 4종·세션 처리 유지. **2단계(Pet Setup) 확장**:
+- handle: 이름 기반 자동 제안(`choco` → 중복 시 `choco_2`) + `check_handle` 실시간 검사. 규칙 `^[a-z0-9_.]{3,30}$`
+- 아바타: 사진 선택 → media-ingest 재사용(EXIF 소거) → avatar_path
+- 품종(선택)·한 줄 소개(선택)
+- 완료(Ready) 화면: "첫 미션 하러 가기"(→오늘 탭) / "친구들 구경하기"(→홈 For You) 분기 — KPI 퍼널 시작 이벤트
+
+### 5.4 핵심 인터랙션 규칙 (v0.1 승계 + 추가)
+
+- 미션 낙관적 UI·완료 취소·오프라인 배지: v0.1 규칙 그대로.
+- XP 토스트: 미션 완료 응답 `is_new=true`일 때 "+10 XP" — 서버 적립과 동일 조건(중복 표시 방지).
+- 스트릭: 오늘 탭 헤더 + 프로필. `get_streak` 값만 표시(클라 계산 금지).
+- For You 무한 스크롤: keyset 커서. 당겨서 새로고침 시 커서 리셋.
+- 숏폼: 화면 이탈 시 일시정지, 음소거 기본 시작(탭으로 해제).
+- 추모 펫: 프로필에 추모 배지, 게시·챌린지 진입점 숨김, 타임라인 열람 유지.
 
 ---
 
 ## 6. Error Handling
 
-### 6.1 Error Code Definition
+### 6.1 Error Code Definition (v0.1 7종 + v2.0 신규 3종)
 
 | Code | 의미 | 클라이언트 처리 |
 |------|------|----------------|
-| `AGE_RESTRICTED` | 만 14세 미만 가입 시도 | 안내 화면(가입 불가 사유), 세션 파기 |
-| `DUPLICATE_SLOT` | 루틴 슬롯 이미 완료(정보성 — RPC는 기존 기록 반환) | "OO님이 이미 완료" 토스트 |
-| `GUARDIAN_LIMIT` | 무료 가족 1인 초과 초대 | 업그레이드 안내(게이트 4 전까지는 제한 안내만) |
-| `INVALID_TRANSITION` | 수명주기 전이 규칙 위반 | 개발 오류 — Sentry 보고, 일반 오류 UI |
-| `MEDIA_REJECTED` | media-ingest 검증 실패(포맷·크기) | 재선택 안내 |
-| `CONSENT_REQUIRED` | 필수 동의 누락 상태의 기능 접근 | 동의 화면으로 이동 |
-| `AUTH_REVERIFY` | 계정 삭제 등 민감 작업 재인증 필요 | 재로그인 플로우 |
+| (기존) `AGE_RESTRICTED`, `DUPLICATE_SLOT`, `GUARDIAN_LIMIT`, `INVALID_TRANSITION`, `MEDIA_REJECTED`, `CONSENT_REQUIRED`, `AUTH_REVERIFY` | v0.1 §6.1 승계 | 〃 |
+| `HANDLE_TAKEN` ★ | 펫 handle 중복 | 인라인 검증 메시지 + 대안 제안 |
+| `CHALLENGE_CLOSED` ★ | 챌린지 기간 외 참가 시도 | "종료된 챌린지예요" 안내, 목록 갱신 |
+| `VIDEO_REJECTED` ★ | 영상 검증 실패(크기·길이·위치 메타 잔존) | 사유별 안내(재인코딩 유도), Sentry 미보고(USER_FACING) |
 
-### 6.2 클라이언트 규약
+### 6.2 클라이언트 규약 (v0.1 승계)
 
-서비스 계층은 `Result<T, AppError>` 반환(throw 금지). AppError는 위 코드 + Sentry 자동 보고 여부 플래그를 가진다. 오프라인 큐 flush 실패는 지수 백오프(최대 5회) 후 사용자 알림.
+서비스 계층 `Result<T, AppError>`(throw 금지 — ESLint·CI 강제), SERVER_CODES 매핑, 오프라인 큐 백오프. 신규 서비스(`follow-service`, `challenge-service`, `shorts-service`, `xp-service`, `discover-service`)에 동일 적용.
 
-### 6.3 계정 삭제 시 데이터 처리 (PRD 22.3)
+### 6.3 계정·펫 삭제 시 데이터 처리 (v0.1 승계 + v2.0 추가)
 
 | 데이터 | 처리 |
 |---|---|
-| profiles, consents, push_tokens, point_transactions, settings | 삭제 |
-| 단독 guardian인 pets와 그 기록 | 삭제 |
-| 공동 guardian pets의 내 routine_logs | `completed_by = NULL`(FK on delete set null) + 클라이언트가 "탈퇴한 사용자"로 표시 |
-| posts/comments | 삭제 또는 작성자 익명화("탈퇴한 사용자") — 사용자 선택 제공 |
-| Apple 로그인 | token revoke API 호출 후 진행 |
+| (기존 항목) | v0.1 §6.3 승계 |
+| 펫 삭제 시 posts | `author_pet_id` set null — "삭제된 프로필" 표시. 보존/삭제는 보호자 선택 |
+| 펫 삭제 시 follows·likes·challenge_participants·xp·badges | cascade 삭제 |
+| 계정 삭제 시 공동 보호자 잔존 펫 | 펫·타임라인 승계 보존 (기존 `delete_sole_guardian_pets` 동작 유지) |
 
 ---
 
-## 7. Security Considerations
+## 7. Security Considerations (v0.1 승계 + v2.0 추가)
 
-- [ ] 전 테이블 RLS ON, service role 키는 EF·Admin 서버에만 (클라이언트 번들 검사 CI)
-- [ ] Storage: 클라이언트 직접 업로드 차단, media-ingest 경유만. 처리 전 원본은 저장하지 않음(스트림 처리) — **EXIF/GPS 소거는 서버에서만 신뢰** (PRD 12.2)
-- [ ] `signup_complete`·`complete_routine` 등 모든 RPC는 `security definer` + 입력 검증
-- [ ] birthdate 클라이언트 UPDATE 차단(연령 게이트 우회 방지)
-- [ ] Rate limit: 신고 INSERT, 초대 생성, media-ingest (EF 레벨 — upstash ratelimit 또는 pg 기반)
-- [ ] blocks: 차단 관계는 피드·댓글 조회 뷰에서 양방향 필터
-- [ ] Supabase advisor(보안 린트) CI 게이트
+- [ ] v0.1 7항목 전체 유지 (RLS 전면, media-ingest 경유 강제, birthdate 잠금, rate limit, advisor CI)
+- [ ] `pet_public_profiles` 뷰 — 돌봄 필드(weight_kg·neutered) 미포함 검증 (pgTAP)
+- [ ] 영상: Storage 직접 업로드 차단(기존 버킷 정책), video-ingest의 위치 atom 검증 우회 불가 확인
+- [ ] XP·배지·챌린지 쓰기 경로: 클라이언트 INSERT 정책 0건 (RPC·service role만)
+- [ ] `check_handle`·`video_ingest` rate limit (열거 공격·업로드 남용)
+- [ ] og-card EF: 공개 뷰만 조회(비공개·hidden 게시물 404), service role 키 응답 미노출
 
 ---
 
@@ -369,110 +482,105 @@ memorial 전환 트리거의 즉시 효과(동일 트랜잭션):
 
 | Type | Target | Tool |
 |------|--------|------|
-| Unit | 상태 머신, Result 매핑, 큐 로직, 슬롯 계산(타임존) | Vitest |
-| DB | RLS 정책, unique/멱등 제약, 트리거(T1 숨김, memorial 효과, 포인트) | pgTAP 또는 supabase test + Vitest(서비스 롤/사용자 롤 이중 클라이언트) |
-| Integration | RPC 전체, media-ingest(EXIF 소거 검증 — 처리 후 파일에 GPS 태그 부재 assert) | Vitest + 로컬 supabase |
-| E2E | 온보딩(연령 게이트 포함), 루틴 완료, 가족 동시성, 계정 삭제 | Maestro |
+| Unit | 활성 펫 컨텍스트 헬퍼, handle 제안, 레벨 곡선 매핑, 신규 서비스 Result 매핑 | Vitest |
+| DB | 0013~0020 제약·RLS·트리거 — 공개 뷰 컬럼, 팔로우 카운터, 좋아요 계정당 1회, XP 멱등, 챌린지 기간·멱등, For You 순서·차단 필터 | pgTAP |
+| Integration | video-ingest(위치 atom 거부 assert), og-card(OG 태그·404), 기존 EXIF 테스트 유지 | Vitest + 로컬 supabase |
+| E2E | 온보딩 v2(handle), 미션+XP+스트릭, 팔로우→팔로잉 피드, 챌린지 참가→인증, 숏폼 업로드·재생 | Maestro |
 
-### 8.2 필수 시나리오 (PRD 연동)
+### 8.2 필수 시나리오 (pgTAP·E2E)
 
-- [ ] **동시성**: 두 클라이언트가 같은 슬롯 동시 완료 → 기록 1개, 포인트 1회, 후발자에 완료자 안내 (PRD 7.2.1)
-- [ ] **오프라인**: 비행기 모드에서 3건 기록 → 재접속 → 서버에 정확히 3건, 재전송해도 증가 없음
-- [ ] **추모**: memorial 전환 → 예약 알림 0건 발송 확인(push-dispatch 목 검증), 7일 내 취소 복원 (PRD 29.5)
-- [ ] **연령**: 만 13세 생년월일 → `AGE_RESTRICTED`, 서버 우회 시도(직접 RPC)도 거부
-- [ ] **EXIF**: GPS 태그 포함 사진 업로드 → 저장본에 EXIF 전무
-- [ ] **T1 신고**: 접수 즉시 대상 post `hidden_pending`, sla_due_at = +1h
-- [ ] **계정 삭제**: 공동 pets 기록 익명화·개인 데이터 소거·재로그인 불가 E2E
+- [ ] **(승계 갱신)** 01_rls: pets 공개 뷰는 열람 가능·원 테이블은 guardian만 / 03_lifecycle: memorial 후 신규 게시 거부·타임라인 열람 유지
+- [ ] **(신규 08_pet_identity)** handle 유니크·형식 check, 공개 뷰에 weight_kg 부재, create_pet v2 HANDLE_TAKEN
+- [ ] **(신규 09_social_graph)** 팔로우: 타인 펫 명의 INSERT 거부(guardian 검증), 자기 팔로우 거부, 카운터 증감, 맞팔 판정 / 좋아요: 같은 계정 두 펫으로 2회 시도 → 2번째 거부
+- [ ] **(02 확장)** 동시 미션 완료 → 기록 1·포인트 1회·**XP 1회**, undo → XP 반대 원장, 재완료 → 신규 적립(원장 정합)
+- [ ] 챌린지: 기간 외 참가 `CHALLENGE_CLOSED`, 재참가 멱등(XP 재지급 없음), 비참가 펫의 챌린지 태그 게시 거부
+- [ ] For You: 차단한 보호자의 게시물 미노출, featured·공식 부스트 순서, keyset 중복·누락 없음
+- [ ] 스트릭: 어제+오늘 완료=2, 하루 공백=1로 리셋, 가족이 완료해도 유지, 타임존 경계(23:50/00:10)
+- [ ] 영상: 위치 atom 포함 MP4 → `VIDEO_REJECTED`, 61초·61MB 거부, 정상본 저장+poster 생성
+- [ ] **(승계)** 오프라인 재동기화(흐름 06)·EXIF·T1 숨김·계정 삭제 — 기존 시나리오 회귀
+
+### 8.3 Maestro E2E 개정 계획
+
+| 흐름 | 처리 |
+|---|---|
+| 01 온보딩 | 갱신 — handle·아바타 단계, Ready 분기, 초기 탭 홈 |
+| 02 미션 완료·취소 | 갱신 — 문구·XP 토스트·스트릭 assert 추가 |
+| 03~05 (피드·동의·계정) | 갱신 — TAB_TEST_IDS·주체 표기 |
+| 06 오프라인 재동기화 (Android) | 유지 — 엔진 무수정이므로 문구만 |
+| 07 팔로우→팔로잉 피드 ★ | 신규 |
+| 08 챌린지 참가→인증 ★ | 신규 |
+| 09 숏폼 업로드·재생 ★ | 신규 (실기기 QA 병행) |
+
+전환 기간 CI: P2 완료까지 구 flow 스킵 태그, P2에서 01~06 갱신 후 재활성.
 
 ---
 
-## 9. Clean Architecture
+## 9. Clean Architecture (v0.1 승계 + 신규 배치)
 
-### 9.1 Layer Structure (Dynamic — RN 적용)
-
-| Layer | Responsibility | Location |
-|-------|---------------|----------|
-| Presentation | 화면·컴포넌트·훅 | `apps/mobile/src/features/*/screens`, `components` |
-| Application | 유스케이스·서비스(Result 반환)·오프라인 큐 | `apps/mobile/src/features/*/services`, `src/services/` |
-| Domain | 타입·상태 머신 규칙·슬롯 계산 (외부 의존 0) | `apps/mobile/src/domain/` |
-| Infrastructure | supabase client, storage, push, posthog, sqlite | `apps/mobile/src/lib/` |
-
-의존 방향: Presentation → Application → Domain ← Infrastructure. Domain은 supabase-js를 import하지 않는다(ESLint boundary 규칙로 강제).
-
-### 9.2 This Feature's Layer Assignment (대표)
+레이어 구조·의존 방향·ESLint boundary 불변. **추가 규칙: 서비스는 petId 명시 인자(컨텍스트 참조 금지)**.
 
 | Component | Layer | Location |
 |-----------|-------|----------|
-| `TodayScreen`, `RoutineCard` | Presentation | `features/routines/screens|components` |
-| `routineService.complete()` (낙관적 UI+큐) | Application | `features/routines/services/routine-service.ts` |
-| `petLifecycle.canTransition()` | Domain | `domain/pet-lifecycle.ts` |
-| `slotKeyFor(routine, now, tz)` | Domain | `domain/routine-slots.ts` |
-| `offlineQueue` (expo-sqlite) | Infrastructure | `lib/offline-queue.ts` |
-| `supabase` singleton | Infrastructure | `lib/supabase.ts` |
+| `HomeScreen`·`ShortsScreen`·`DiscoverScreen`·`PetPublicProfileScreen` | Presentation | `features/{feed,shorts,discover,pets}/screens` |
+| `ActivePetProvider` / `useActivePet` | Presentation(컨텍스트) | `features/pets/active-pet-context.tsx` |
+| `followService`·`challengeService`·`shortsService`·`xpService`·`discoverService` | Application | `features/*/services/*.ts` (Result 규약) |
+| `levelForXp(xp)` 매핑·handle 제안 규칙 | Domain | `domain/xp-levels.ts`, `domain/pet-handle.ts` |
+| 영상 재인코딩 래퍼 | Infrastructure | `lib/video-transcode.ts` |
 
 ---
 
-## 10. Coding Convention Reference (초안 — 스캐폴딩 시 conventions.md로 분리)
+## 10. 계측 이벤트 태소노미 v2 (PRD 25.1)
 
-| Target | Rule | Example |
-|--------|------|---------|
-| 컴포넌트 | PascalCase.tsx | `RoutineCard.tsx` |
-| 유틸/서비스 파일 | kebab-case.ts | `routine-service.ts` |
-| 폴더 | kebab-case | `features/pet-profile/` |
-| DB | snake_case (PRD 22.1) | `routine_logs` |
-| 계측 이벤트 | `snake_case` `대상_행동` | `routine_completed`, `pet_memorialized` |
-| 환경 변수 | Plan §7.3 목록 | `EXPO_PUBLIC_*`는 클라이언트 노출 허용값만 |
-| 상태 관리 | 서버 상태=TanStack Query, 클라이언트 상태=Zustand (확정) | |
-| 에러 | 서비스 계층 Result 패턴, throw는 Infrastructure 내부만 | §6.2 |
+기존 19종 유지 + 신규. 공통 속성 `pet_id?`, `app_version`, `locale` (기존 미부착 갭은 P2에서 함께 해소).
 
-### 계측 이벤트 태소노미 (게이트 1 필수 이벤트 — PRD 25.1)
+**관계 형성 퍼널(핵심 KPI)**: `pet_created` → `post_created` → `first_reaction_received` → `follow_created{direction}` → `challenge_joined` → (D7 재방문은 PostHog 기본 리텐션)
 
-`signup_started/completed`, `age_gate_blocked`, `consent_decided{type,granted}`, `pet_created{species}`, `pet_memorialized`, `routine_completed{type,is_new,offline}`, `routine_undone`, `guardian_invited/joined`, `post_created{kind}`, `post_liked/commented/shared`, `report_submitted{tier}`, `account_delete_started/completed`, `push_opened{category}` — 공통 속성: `pet_id?`, `app_version`, `locale`.
+신규 이벤트: `follow_created/removed`, `challenge_joined{challenge_slug}`, `challenge_post_created`, `short_uploaded{duration}`, `short_viewed{watched_ms}`, `share_card_opened{target}`, `invite_link_created/converted`, `xp_granted{reason}`(서버 사이드 검토 — V1은 클라 발행), `badge_granted{code}`, `active_pet_switched`, `handle_check{available}`
 
 ---
 
 ## 11. Implementation Guide
 
-### 11.1 File Structure
+### 11.1 File Structure (v2.0 델타)
 
 ```
 apps/mobile/src/
 ├── features/
-│   ├── auth/        # 로그인, 연령 게이트, 동의
-│   ├── pets/        # 프로필, 수명주기, 가족 초대
-│   ├── routines/    # 오늘 탭, 슬롯, 오프라인 큐 연동
-│   ├── feed/        # 피드, 게시물, 신고·차단
-│   ├── points/
-│   └── settings/    # 동의 관리, 계정 삭제
-├── domain/
-├── services/        # analytics(PostHog), push
-├── lib/             # supabase, offline-queue, sentry
-└── components/      # 공용 UI
+│   ├── pets/          # +active-pet-context.tsx, PetPublicProfileScreen, 프로필 편집
+│   ├── routines/      # 미션 재포장 (파일명 유지 — routine-service 등 내부명 불변)
+│   ├── feed/          # HomeScreen(구 FeedScreen 개편), listForYou/listFollowing
+│   ├── follow/        # ★ follow-service
+│   ├── challenges/    # ★ challenge-service, 캐러셀·상세
+│   ├── shorts/        # ★ ShortsScreen, shorts-service
+│   ├── discover/      # ★ DiscoverScreen, discover-service
+│   ├── xp/            # ★ xp-service (레벨·배지·스트릭 조회)
+│   └── (auth·points·settings — 유지)
+├── domain/            # +xp-levels.ts, pet-handle.ts
+└── lib/               # +video-transcode.ts
 supabase/
-├── migrations/      # §3 DDL + RLS + 트리거 + RPC (번호순)
-└── functions/       # media-ingest, account-delete, push-dispatch
-apps/admin/          # Next.js 신고 대시보드 (게이트 1 최소: 신고 큐 + SLA 뷰)
+├── migrations/        # +0013~0020
+├── functions/         # +video-ingest, og-card
+└── tests/             # 01·02·03 갱신 + 08·09 신규
+pawcket_landing_web/   # +AASA, assetlinks.json, /p/·/@ 라우팅(og-card 연결)
 ```
 
-### 11.2 Implementation Order
+### 11.2 Implementation Order (전환 Phase — Plan §2.1, PRD §28)
 
-1. [ ] 스캐폴딩: Expo(EAS custom dev client) + supabase 로컬 + ESLint boundary + conventions.md 분리
-2. [ ] 마이그레이션 1차: profiles/consents/pets/guardians + RLS + `signup_complete` — 연령 게이트 E2E까지
-3. [ ] 루틴 코어: pet_routines/routine_logs/point_transactions + `complete_routine` + pgTAP 동시성 테스트 → 오프라인 큐 → 낙관적 UI
-4. [ ] 수명주기: 상태 머신 트리거 + 추모 UI + 알림 스케줄 연동
-5. [ ] 미디어·피드: media-ingest(EXIF 소거 테스트 먼저) → posts/피드 UI → 신고·차단 + T1 트리거
-6. [ ] 가족 공유: 초대 RPC + Realtime 반영
-7. [ ] 계정 삭제 EF + 설정 화면
-8. [ ] Admin 최소(신고 큐), push-dispatch, 계측 전수 점검
-9. [ ] 게이트 1 판정 항목 QA (Plan §4.1 DoD 체크리스트)
+1. [ ] **P1 스키마**: 0013→0014→0015 + pgTAP(01·03 갱신, 08·09 신규) → 로컬 green → preview 적용
+2. [ ] **P2 앱 코어**: 활성 펫 컨텍스트 → create_pet v2 연동 온보딩 → 5탭 골격(초기 탭 홈) → 프로필 개편(공개 프로필+보호자 설정 시트) → feed/pet-service pet 축 전환 + follow-service → Maestro 01~06 갱신
+3. [ ] **P3 홈**: 0018 → HomeScreen(세그먼트) → 팔로잉 피드 pet 축 → For You 연결
+4. [ ] **P4 게임화** (P3와 병행 가능): 0016 → complete/undo v2 → 오늘 탭 재포장(스트릭·XP 토스트) → pgTAP 02 확장
+5. [ ] **P5 챌린지**: 0017 → join_challenge → 홈 캐러셀 → DiscoverScreen → 0020 시드
+6. [ ] **P6 숏폼** (P3~P5와 병행 가능): 0019 → video-ingest(위치 atom 테스트 먼저) → 클라 재인코딩 → ShortsScreen
+7. [ ] **P7 공유·런치**: og-card → universal link(랜딩웹) → 초대·Founding 배지 → **production 0013~0020 일괄 적용+시드** → E2E 전 흐름 → analysis v2.0 baseline 산정 → DoD 판정(Plan §4.1)
 
-### 11.3 착수 전 확인 (Design 단계에서 확정한 결정)
+### 11.3 착수 전 확정 사항
 
-- 상태 관리: **Zustand + TanStack Query 확정** (Plan 6.2의 보류 항목 해소)
-- 오프라인 큐: **expo-sqlite 자체 큐 확정** (WatermelonDB는 과설계 판단 — 큐 1개 테이블이면 충분)
-- 게이트 1 피드 미디어: **사진만** (영상은 게이트 2 릴스 파이프라인과 함께)
-- ~~미결~~ **확정: media-ingest는 imagescript(Deno)로 디코드→재인코딩하여 EXIF 소거, 수신은 multipart가 아닌 raw body(ArrayBuffer)**. 성능 미달 시에만 경량 Node 서버 분리 재검토
-- 확정: memorial → active 복원 시 루틴은 재활성, **알림 스케줄은 미복원(사용자 재설정)**. `pet_memorialized` 계측은 클라이언트 발행
+- 활성 펫: React Context + AsyncStorage (zustand 미도입 — v0.1의 "Zustand 확정"을 **폐기 정정**: 실제 코드는 서버 상태 TanStack Query 단독이었고 zustand 사용처 0)
+- XP undo: 음수 정정 원장 (제재성 감점 아님 — §3.2 0016 주석)
+- 챌린지 완주 판정: V1은 **운영 수동 판정 또는 단순 조건(기간 내 태그 게시물 N개)** — criteria jsonb에 정의, 자동화는 후속
+- 숏폼 음소거 기본 시작, 영상 서버 재인코딩 없음(검증만)
+- For You 가중치는 함수 내 상수로 시작 — 튜닝은 마이그레이션 단위
 
 ---
 
@@ -480,4 +588,5 @@ apps/admin/          # Next.js 신고 대시보드 (게이트 1 최소: 신고 �
 
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
+| 2.0 | 2026-08-13 | **Animal SNS 전환 설계** — 전환 마이그레이션 0013~0020 DDL(펫 프로필 승격·follows pet↔pet·콘텐츠 주체 전환·XP/배지/스트릭·챌린지·For You·숏폼·시드), RPC v2·신규 7종+EF 2종, 5탭 화면·재사용 매핑, 활성 펫 컨텍스트 규칙, 에러 코드 3종 추가, pgTAP·Maestro 개정 계획, 태소노미 v2(관계 형성 퍼널). v0.1의 게이트 1 설계(§3 원 DDL·상태 머신·EXIF 파이프라인)는 구현 완료 상태로 승계 | baedeul + Claude (메인 세션) |
 | 0.1 | 2026-08-06 | Initial draft — 게이트 1 스키마·상태 머신·파이프라인 설계 | baedeul |
