@@ -15,6 +15,10 @@
     "ios": {
       "bundleIdentifier": "app.pawcket.mobile",
       "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:pawcketapp.com",
+        "applinks:www.pawcketapp.com"
+      ],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
