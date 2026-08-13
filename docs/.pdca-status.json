@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-13T07:00:18.185809+00:00",
+  "lastUpdated": "2026-08-13T08:08:28.934695+00:00",
   "activeFeatures": [
     "pawcket",
     "mobile",
@@ -26,12 +26,13 @@
     "discover",
     "video-ingest",
     "shorts",
-    "og-card"
+    "og-card",
+    "main"
   ],
   "primaryFeature": "pawcket",
   "features": {
     "pawcket": {
-      "phase": "check",
+      "phase": "act",
       "startedAt": "2026-08-06T13:00:00.000Z",
       "documents": {
         "plan": "docs/01-plan/features/pawcket.plan.md",
@@ -47,8 +48,8 @@
       },
       "previousPhase": "check",
       "autoAdvanced": true,
-      "matchRate": 61.5,
-      "iterationCount": 7,
+      "matchRate": 70.1,
+      "iterationCount": 1,
       "lastAnalysis": "2026-08-13"
     },
     "mobile": {
@@ -60,9 +61,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:06.169Z",
-        "lastUpdated": "2026-08-13T02:04:01.489Z"
+        "lastUpdated": "2026-08-13T07:52:00.366Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/app/navigation.tsx"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/lib/__tests__/media-ingest-exif.integration.test.ts"
     },
     "routines": {
       "phase": "do",
@@ -73,7 +74,7 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:58.461Z",
-        "lastUpdated": "2026-08-13T01:55:07.762Z"
+        "lastUpdated": "2026-08-13T07:43:34.234Z"
       },
       "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/routines/screens/TodayScreen.tsx"
     },
@@ -138,9 +139,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:29:23.871Z",
-        "lastUpdated": "2026-08-13T02:05:42.727Z"
+        "lastUpdated": "2026-08-13T08:04:41.998Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/pets/components/PetPublicProfileModal.tsx"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/pets/screens/ProfileScreen.tsx"
     },
     "feed": {
       "phase": "do",
@@ -151,9 +152,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:29:42.510Z",
-        "lastUpdated": "2026-08-13T02:05:35.733Z"
+        "lastUpdated": "2026-08-13T07:44:47.467Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/feed/services/feed-service.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/feed/screens/FeedScreen.tsx"
     },
     "points": {
       "phase": "do",
@@ -255,9 +256,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-09T10:35:41.461Z",
-        "lastUpdated": "2026-08-10T12:38:58.543Z"
+        "lastUpdated": "2026-08-13T07:54:54.693Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/scripts/e2e.sh"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/scripts/integration-functions.sh"
     },
     "scratchpad": {
       "phase": "do",
@@ -320,9 +321,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-13T01:58:09.454Z",
-        "lastUpdated": "2026-08-13T01:58:54.147Z"
+        "lastUpdated": "2026-08-13T07:45:03.472Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/discover/screens/DiscoverScreen.tsx"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/discover/services/discover-service.ts"
     },
     "video-ingest": {
       "phase": "do",
@@ -346,7 +347,7 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-13T02:02:51.744Z",
-        "lastUpdated": "2026-08-13T02:03:55.253Z"
+        "lastUpdated": "2026-08-13T07:43:45.432Z"
       },
       "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/shorts/screens/ShortsScreen.tsx"
     },
@@ -362,6 +363,19 @@
         "lastUpdated": "2026-08-13T02:04:57.474Z"
       },
       "lastFile": "/Volumes/DevSSD/dev/lobit/supabase/functions/og-card/index.ts"
+    },
+    "main": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-08-13T07:14:33.763Z",
+        "lastUpdated": "2026-08-13T07:14:33.763Z"
+      },
+      "lastFile": "/Volumes/DevSSD/dev/lobit/supabase/functions/main/index.ts"
     }
   },
   "pipeline": {
@@ -372,7 +386,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-13T02:05:42.727Z"
+    "lastActivity": "2026-08-13T08:04:41.998Z"
   },
   "history": [
     {
@@ -2519,6 +2533,240 @@
     },
     {
       "timestamp": "2026-08-13T02:05:42.727Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:14:33.763Z",
+      "feature": "main",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:33:39.572Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:34:06.565Z",
+      "feature": "scripts",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:42:26.240Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:42:28.379Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:42:29.247Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:42:38.823Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:42:42.797Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:42:44.453Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:42:49.509Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:42:52.889Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:43:07.100Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:43:11.232Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:43:13.388Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:43:15.938Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:43:27.145Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:43:29.902Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:43:32.806Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:43:34.234Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:43:45.432Z",
+      "feature": "shorts",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:43:58.457Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:44:11.807Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:44:29.133Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:44:38.994Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:44:45.603Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:44:47.467Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:45:03.472Z",
+      "feature": "discover",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:45:10.762Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:45:12.966Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:45:16.451Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:45:33.199Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:51:41.377Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:51:43.502Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:52:00.366Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:52:03.824Z",
+      "feature": "scripts",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T07:54:54.693Z",
+      "feature": "scripts",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T08:04:34.886Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T08:04:37.674Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-13T08:04:41.998Z",
       "feature": "pets",
       "phase": "do",
       "action": "updated"
