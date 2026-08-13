@@ -44,38 +44,28 @@ jobs:
         run: |
           supabase start
           supabase test db
-      - name: EXIF integration (media-ingest — FR-12, skip 방지)
+      - name: Edge Function integration (EXIF + video-ingest + og-card — FR-12·FR-24·FR-25)
         run: |
           npm ci --legacy-peer-deps
+
+          # Act-1: functions/main 라우터 + 함수별 [functions.*] 선언으로 serve가 동작한다.
+          # (edge_runtime 통합 부팅은 CLI 2.112에서 여전히 죽으므로 별도 serve를 쓴다 —
+          #  로컬에서 게이트가 501·404 응답까지 검증됨. supabase/config.toml 주석 참조)
+          supabase functions serve > /tmp/functions-serve.log 2>&1 &
+
           STATUS=$(supabase status --output json)
           API_URL=$(echo "$STATUS" | jq -r '.API_URL')
-          ANON_KEY=$(echo "$STATUS" | jq -r '.ANON_KEY')
-
-          # ⚠️ 이 스텝은 현재 실패한다 — config.toml의 [edge_runtime]이 꺼져 있어
-          # 함수가 어디에서도 서빙되지 않는다. `supabase functions serve`로 우회하려
-          # 했으나 CI에서 3분을 기다려도 올라오지 않았고, edge_runtime을 켜면
-          # `supabase start`가 'failed to determine entrypoint'로 죽는다
-          # (supabase/functions/에 함수 4개가 있는데 main 라우터가 없다).
-          # 해결하려면 main 라우터를 만들거나 함수별 [functions.<name>] 선언이 필요하다.
-          # 그때까지는 아래 test 한 줄이 원인을 분명히 드러내며 실패한다 — 201 대신
-          # 503을 받았다는 assertion보다 읽기 쉽다.
-          # 인증 없이 부르면 함수가 살아 있을 때 401 같은 다른 코드가 온다.
-          for _ in $(seq 1 40); do
+          for _ in $(seq 1 60); do
             CODE=$(curl -s -o /dev/null -w '%{http_code}' -m 5 \
-              -X POST "$API_URL/functions/v1/media-ingest" -H "apikey: $ANON_KEY" || echo 000)
-            case "$CODE" in 503|000|502|504) sleep 3 ;; *) break ;; esac
+              -X POST "$API_URL/functions/v1/video-ingest" || echo 000)
+            case "$CODE" in 401) break ;; *) sleep 3 ;; esac
           done
-          echo "media-ingest 준비 (마지막 응답 코드: $CODE)"
-          test "$CODE" != "503" # 여기서 죽으면 함수가 안 올라온 것이다 — 아래 실패와 구분된다
-          TOKEN=$(curl -s -X POST "$API_URL/auth/v1/signup" \
-            -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
-            -d '{"email":"exif-ci@test.local","password":"test-password-123"}' \
-            | jq -r '.access_token')
-          test -n "$TOKEN" && test "$TOKEN" != "null"
-          MEDIA_INGEST_URL="$API_URL/functions/v1/media-ingest" \
-          MEDIA_INGEST_TOKEN="$TOKEN" \
-          SUPABASE_URL="$API_URL" \
-          npx vitest run apps/mobile/src/lib/__tests__/media-ingest-exif.integration.test.ts
+          echo "functions serve 준비 (마지막 응답 코드: $CODE)"
+          if [ "$CODE" != "401" ]; then tail -30 /tmp/functions-serve.log; exit 1; fi
+
+          # 사용자·펫·게시물 준비 + EXIF·video-ingest·og-card 통합 테스트 실행.
+          # CI는 storage가 정상이므로 저장 성공 케이스까지 전부 돈다 (STORAGE_AVAILABLE 자동 판정).
+          ./scripts/integration-functions.sh
       - name: DB lint (advisory)
         continue-on-error: true
         run: supabase db lint --level error

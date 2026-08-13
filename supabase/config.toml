@@ -381,11 +381,10 @@ authorization_url_path = "/oauth/consent"
 allow_dynamic_registration = false
 
 [edge_runtime]
-# 켜면 `supabase start`가 'failed to determine entrypoint'로 죽는다 —
-# supabase/functions/ 아래 함수가 4개인데 라우터(main)가 없어 번들 런타임이
-# 진입점을 정하지 못한다. 끈 채로 두면 로컬 스택은 뜨지만 함수는 서빙되지 않아
-# CI의 EXIF 통합 테스트가 503을 받는다. 둘 다 해결하려면 main 라우터를 만들거나
-# 함수별 [functions.<name>] 선언을 추가해야 한다 — 미해결 항목으로 분석 문서에 기록.
+# Act-1 실측: 함수별 [functions.*] 선언 + functions/main 라우터를 추가해도
+# CLI 2.112의 `supabase start` 통합 부팅은 'failed to determine entrypoint'로 죽는다.
+# 대신 스택 기동 후 `supabase functions serve`(별도 컨테이너)가 같은 선언을 읽어
+# /functions/v1/*를 서빙한다 — 로컬·CI 모두 이 경로를 쓴다 (scripts/serve-functions 참조).
 enabled = false
 # Supported request policies: `oneshot`, `per_worker`.
 # `per_worker` (default) — enables hot reload during local development.
@@ -426,3 +425,35 @@ enabled = true
 # declarative_schema_path = "./database"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# ── 함수별 선언 (Act-1) — main 라우터 없이 edge_runtime이 진입점을 결정하게 한다.
+# verify_jwt: og-card는 공개 미리보기(외부 크롤러), push-dispatch는 CRON_SECRET 자체 검증.
+[functions.media-ingest]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/media-ingest/index.ts"
+
+[functions.video-ingest]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/video-ingest/index.ts"
+
+[functions.og-card]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/og-card/index.ts"
+
+[functions.account-delete]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/account-delete/index.ts"
+
+[functions.apple-token-exchange]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/apple-token-exchange/index.ts"
+
+[functions.push-dispatch]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/push-dispatch/index.ts"

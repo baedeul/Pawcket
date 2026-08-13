@@ -56,7 +56,11 @@ describe('EXIF 픽스처 자체 검증 (항상 실행)', () => {
   });
 });
 
-describe.skipIf(!INGEST_URL || !TOKEN || !SUPABASE_URL)(
+// STORAGE_AVAILABLE: 이 머신은 storage-api 컨테이너가 부팅 불가(로그 0줄) — 업로드 성공
+// 케이스는 CI에서 돈다. 로컬은 scripts/integration-functions.sh가 컨테이너 유무로 결정.
+describe.skipIf(
+  !INGEST_URL || !TOKEN || !SUPABASE_URL || process.env.STORAGE_AVAILABLE !== '1',
+)(
   'media-ingest 통합 — 저장본에서 EXIF/GPS 전량 소거',
   () => {
     it('GPS EXIF 사진 업로드 → 저장본에 Exif 마커 부재', async () => {
