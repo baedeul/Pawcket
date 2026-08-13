@@ -245,6 +245,15 @@ function ShortItem({
           <Text style={styles.railText}>💬{'\n'}{post.comment_count}</Text>
         </Pressable>
         <Pressable
+          onPress={() => void feedService.sharePost(post)}
+          style={styles.railButton}
+          testID="short-share"
+          accessibilityRole="button"
+          accessibilityLabel="이 영상 공유"
+        >
+          <Text style={styles.railText}>공유</Text>
+        </Pressable>
+        <Pressable
           onPress={onReport}
           style={styles.railButton}
           testID="short-report"

@@ -35,7 +35,7 @@ export interface Comment {
   author_pet: { handle: string; name: string } | null;
 }
 
-const PAGE_SIZE = 20;
+export const PAGE_SIZE = 20;
 
 interface UploadedMedia {
   storage_path: string;

@@ -45,3 +45,25 @@ Presentation(features/*/screens,components) → Application(features/*/services,
 ## 계측
 
 - 기능 코드와 이벤트 발행은 같은 PR에서 작성한다. 이벤트 목록: Design §10 태소노미.
+
+## v2.0 Animal SNS 추가 규칙 (Act-1 — Plan §7.2)
+
+### 활성 펫 컨텍스트
+- 소셜 행동(게시·팔로우·좋아요·댓글·챌린지 참가)의 표시 주체는 활성 펫이다.
+- **서비스 계층 함수는 petId를 명시 인자로 받는다** — `active-pet-context`를 서비스에서
+  직접 import하지 않는다(테스트 용이성). 화면이 컨텍스트에서 꺼내 전달한다.
+
+### 펫 handle
+- 형식 `^[a-z0-9_.]{3,30}$` — 서버(0013 check 제약)와 `domain/pet-handle.ts`가 동일 규칙을
+  이중으로 강제한다. 변경 시 양쪽 동시 수정.
+- `pets.handle`은 독립 네임스페이스다. `profiles.handle`은 내부용 — 공개 URL(`/@handle`)은
+  펫만 해석한다.
+
+### 신규 에러 코드 (Design §6.1)
+`HANDLE_TAKEN` · `CHALLENGE_CLOSED` · `VIDEO_REJECTED` — 서버 hint/EF 본문 ↔
+`domain/result.ts` SERVER_CODES 매핑을 함께 갱신한다.
+
+### 태소노미 v2
+관계 형성 퍼널(`pet_created → post_created → first_reaction_received → follow_created →
+challenge_joined → D7 재방문)이 핵심 KPI의 분자다 — 신규 소셜 기능은 반드시 퍼널 이벤트를
+같은 PR에서 발행한다. 전체 목록: Design §10.

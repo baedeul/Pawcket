@@ -306,7 +306,9 @@ alter table posts add column challenge_id uuid references challenges(id) on dele
 
 ```sql
 -- security invoker (RLS posts_select가 차단·상태 필터를 그대로 수행 — definer 불필요)
--- keyset 페이지네이션: (score, created_at) 커서
+-- keyset 페이지네이션: created_at 단일 커서 (Act-1 역동기화 — 코드가 정본.
+-- 점수순 정렬 + 시간 커서라 2페이지부터는 근사치: 커서보다 새 글은 제외된다.
+-- V1 허용 트레이드오프 — 첫 페이지가 주 표면. (score, created_at) 정합 커서는 백로그)
 create or replace function for_you_feed(
   p_pet_id uuid,                -- 활성 펫 (종 매칭·팔로우 가산 기준)
   p_before timestamptz default null,
@@ -389,7 +391,8 @@ memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알�
 | RPC ★ | `get_streak(pet_id)` | 연속 활동일 (서버 단일 소스) | stable |
 | RPC ★ | `pet_level(pet_id)` | XP 합계 → 레벨 (공개 프로필용) | 합계만 노출 |
 | RPC ★ | `check_handle(handle)` | 온보딩 중복 검사 (가용 여부만 반환) | rate limit 적용 |
-| EF ★ | `video-ingest` | 영상 수신 → 크기(≤60MB)·길이(≤60s)·rate limit(5/h) 검증 → **MP4 위치 atom 바이너리 스캔(잔존 시 `VIDEO_REJECTED`)** → poster 추출 → Storage 저장 | media-ingest 골격 복제. ffmpeg 불사용 |
+| RPC ★ | `claim_badges(pet_id)` | 배지 판정·부여(멱등) — 미션 완료·팔로우 후 클라이언트 호출, 신규 부여 코드 반환 | Act-1 역동기화: 0016 신설·0017 재정의(challenge_finisher) |
+| EF ★ | `video-ingest` | 영상 수신 → 크기(≤60MB)·길이(≤60s)·rate limit(5/h) 검증 → **MP4 위치 atom 바이너리 스캔(잔존 시 `VIDEO_REJECTED`)** → Storage 저장 | media-ingest 골격 복제. ffmpeg 불사용. **Act-1 역동기화: poster 추출은 서버 미구현(디코딩 없이 불가) — 클라이언트가 첫 프레임 또는 media-ingest 이미지로 poster_path를 채우는 사양으로 확정** |
 | EF ★ | `og-card` | `/p/{post_id}`·`/@{handle}` → OG 태그 HTML (공개 뷰 조회) | 미설치 스토어 / 설치 딥링크 |
 | 유지 | `signup_complete`, `invite_guardian`, `accept_invite`, `transfer_pet`, `point_balance`, `delete_sole_guardian_pets`, `due_notifications`, media-ingest, account-delete, push-dispatch | 변경 없음 | account-delete는 펫 소셜 자산 처리(§22.3) 동작 점검만 |
 

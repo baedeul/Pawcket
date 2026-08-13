@@ -1,5 +1,5 @@
-// Presentation: 홈 탭(팔로잉+큐레이션 피드) — 작성·좋아요·댓글의 주체는 활성 펫 (PRD v2.0 §7.1)
-// P3에서 For You 세그먼트·챌린지 캐러셀이 얹힌다. 현재는 팔로잉 세그먼트가 본체다.
+// Presentation: 홈 탭 — For You(기본)/팔로잉 세그먼트 + 챌린지 캐러셀 (PRD v2.0 §7.1)
+// 작성·좋아요·댓글의 주체는 활성 펫. 무한 스크롤은 created_at keyset 커서 (Act-1 연결).
 import { useState } from 'react';
 import {
   Alert,
@@ -7,17 +7,17 @@ import {
   FlatList,
   Image,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 
-import { ScrollView } from 'react-native';
-
-import { feedService, type Post } from '../services/feed-service';
+import { feedService, PAGE_SIZE, type Post } from '../services/feed-service';
+import { petService } from '@/features/pets/services/pet-service';
 import { CommentsModal } from '../components/CommentsModal';
 import { ReportSheet } from '../components/ReportSheet';
 import { Screen } from '@/components/Screen';
@@ -41,32 +41,47 @@ export function FeedScreen() {
   const [reportPost, setReportPost] = useState<Post | null>(null);
   const [profilePet, setProfilePet] = useState<string | null>(null);
 
-  const feedQuery = useQuery({
+  // 무한 스크롤 — created_at keyset 커서 (Design v2.0 §5.4, Act-1에서 화면 연결)
+  const feedQuery = useInfiniteQuery({
     queryKey: ['feed', segment, activePetId],
-    queryFn: async () => {
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
       const result =
         segment === 'foryou'
-          ? await feedService.listForYou(activePetId)
-          : await feedService.listFollowing(activePetId);
+          ? await feedService.listForYou(activePetId, pageParam)
+          : await feedService.listFollowing(activePetId, pageParam);
       if (!result.ok) throw new Error(result.error.message);
       return result.value;
     },
+    getNextPageParam: (lastPage) =>
+      lastPage.length >= PAGE_SIZE ? lastPage[lastPage.length - 1]!.created_at : undefined,
   });
+  const posts = feedQuery.data?.pages.flat() ?? [];
+
+  // 활성 펫 이름 — "○○(으)로 활동 중" 주체 표시 (Design v2.0 §5.2, 다두 오조작 방지)
+  const petsQuery = useQuery({
+    queryKey: ['pets'],
+    queryFn: async () => {
+      const result = await petService.listMyPets();
+      return result.ok ? result.value : [];
+    },
+  });
+  const activePetName = petsQuery.data?.find((p) => p.id === activePetId)?.name ?? null;
 
   const likesQuery = useQuery({
-    queryKey: ['my-likes', (feedQuery.data ?? []).map((p) => p.id).join(',')],
-    enabled: (feedQuery.data ?? []).length > 0,
+    queryKey: ['my-likes', posts.map((p) => p.id).join(',')],
+    enabled: posts.length > 0,
     queryFn: async () => {
-      const result = await feedService.listMyLikes(feedQuery.data!.map((p) => p.id));
+      const result = await feedService.listMyLikes(posts.map((p) => p.id));
       return result.ok ? result.value : new Set<string>();
     },
   });
 
   const savesQuery = useQuery({
-    queryKey: ['my-saves', (feedQuery.data ?? []).map((p) => p.id).join(',')],
-    enabled: (feedQuery.data ?? []).length > 0,
+    queryKey: ['my-saves', posts.map((p) => p.id).join(',')],
+    enabled: posts.length > 0,
     queryFn: async () => {
-      const result = await feedService.listMySaves(feedQuery.data!.map((p) => p.id));
+      const result = await feedService.listMySaves(posts.map((p) => p.id));
       return result.ok ? result.value : new Set<string>();
     },
   });
@@ -124,10 +139,16 @@ export function FeedScreen() {
     <Screen>
       <FlatList
         style={styles.list}
-        data={feedQuery.data ?? []}
+        data={posts}
         keyExtractor={(p) => p.id}
-        refreshing={feedQuery.isFetching}
+        refreshing={feedQuery.isRefetching}
         onRefresh={refresh}
+        onEndReachedThreshold={0.4}
+        onEndReached={() => {
+          if (feedQuery.hasNextPage && !feedQuery.isFetchingNextPage) {
+            void feedQuery.fetchNextPage();
+          }
+        }}
         ListHeaderComponent={
           <>
             <View style={styles.segmentRow}>
@@ -152,6 +173,11 @@ export function FeedScreen() {
                   </Text>
                 </Pressable>
               ))}
+              {activePetName && (
+                <Text style={styles.actingAs} testID="home-acting-as">
+                  {activePetName}(으)로 활동 중
+                </Text>
+              )}
             </View>
             {(challengesQuery.data ?? []).length > 0 && (
               <ScrollView
@@ -421,7 +447,20 @@ async function blockAuthor(actorUserId: string, onChanged: () => void) {
 
 const styles = StyleSheet.create({
   list: { backgroundColor: colors.bg },
-  segmentRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
+  segmentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  actingAs: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 11,
+    fontFamily: fonts.regular,
+    color: colors.textDisabled,
+  },
   segmentChip: {
     paddingHorizontal: 16,
     paddingVertical: 8,

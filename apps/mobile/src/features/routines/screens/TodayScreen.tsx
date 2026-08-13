@@ -11,6 +11,7 @@ import { RoutineCard } from '../components/RoutineCard';
 import { Center } from '@/components/Center';
 import { Screen } from '@/components/Screen';
 import { petService, type Pet } from '@/features/pets/services/pet-service';
+import { useActivePet } from '@/features/pets/active-pet-context';
 import { careService } from '@/features/pets/services/care-service';
 import { settingsService } from '@/features/settings/services/settings-service';
 import { xpService } from '@/features/xp/services/xp-service';
@@ -46,8 +47,11 @@ const greeting = (): string => {
 
 export function TodayScreen() {
   const queryClient = useQueryClient();
-  const [petIndex, setPetIndex] = useState(0);
+  // Act-1: 활성 펫 컨텍스트에 연동 — 프로필 탭과 같은 펫을 본다 (Design v2.0 §5.2)
+  const { activePetId, setActivePetId } = useActivePet();
   const [optimistic, setOptimistic] = useState<Set<string>>(new Set());
+  // XP 토스트 — 서버 적립(is_new=true)과 동일 조건으로만 표시 (Design v2.0 §5.4)
+  const [xpToast, setXpToast] = useState(false);
 
   // 알림 권한: 필요성 설명 후 요청 (PRD 8.4). 노출 여부는 user_settings에 영구 저장 —
   // 거절한 사용자에게 재노출하지 않는다 (Act-3, 설계 §5.1 프롬프트 1회 원칙)
@@ -101,7 +105,15 @@ export function TodayScreen() {
     () => (petsQuery.data ?? []).filter((p) => p.status === 'memorial'),
     [petsQuery.data],
   );
-  const pet: Pet | undefined = activePets[petIndex % Math.max(activePets.length, 1)];
+  const pet: Pet | undefined =
+    activePets.find((p) => p.id === activePetId) ?? activePets[0];
+
+  const switchPet = () => {
+    if (activePets.length < 2 || !pet) return;
+    const index = activePets.findIndex((p) => p.id === pet.id);
+    const next = activePets[(index + 1) % activePets.length];
+    if (next) setActivePetId(next.id);
+  };
 
   const routinesQuery = useQuery({
     queryKey: ['routines', pet?.id],
@@ -206,7 +218,9 @@ export function TodayScreen() {
     } else if (!result.value.isNew && result.value.completedBy !== 'me') {
       Alert.alert('이미 완료됐어요', `${nameOf(result.value.completedBy)}님이 먼저 완료했어요.`);
     } else if (result.value.isNew) {
-      // 신규 완료 → 서버가 XP를 적립했다. 스트릭 갱신 + 배지 판정 (멱등, 실패 무해)
+      // 신규 완료 → 서버가 XP를 적립했다. 토스트 + 스트릭 갱신 + 배지 판정 (멱등, 실패 무해)
+      setXpToast(true);
+      setTimeout(() => setXpToast(false), 2500);
       queryClient.invalidateQueries({ queryKey: ['streak', pet.id] });
       void xpService.claimBadges(pet.id).then((badges) => {
         if (badges.ok && badges.value.length > 0) {
@@ -246,6 +260,13 @@ export function TodayScreen() {
 
   return (
     <Screen>
+      {xpToast && (
+        <View style={styles.xpToast} pointerEvents="none">
+          <Text style={styles.xpToastText} testID="today-xp-toast">
+            +10 XP
+          </Text>
+        </View>
+      )}
       <FlatList
         data={routines}
         keyExtractor={(r) => r.id}
@@ -274,12 +295,7 @@ export function TodayScreen() {
               )}
             </View>
 
-            <Pressable
-              style={styles.petSummary}
-              onPress={() =>
-                activePets.length > 1 && setPetIndex((i) => (i + 1) % activePets.length)
-              }
-            >
+            <Pressable style={styles.petSummary} onPress={switchPet}>
               <View style={styles.avatar}>
                 <Text style={styles.avatarFace}>•ᴥ•</Text>
               </View>
@@ -383,6 +399,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   streakText: { color: colors.streakText, fontSize: 13, fontFamily: fonts.bold },
+  xpToast: {
+    position: 'absolute',
+    top: 12,
+    alignSelf: 'center',
+    zIndex: 10,
+    backgroundColor: colors.primaryDeep,
+    borderRadius: radius.pill,
+    paddingVertical: 8,
+    paddingHorizontal: 18,
+  },
+  xpToastText: { color: '#ffffff', fontSize: 14, fontFamily: fonts.bold },
   greetingTitle: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary },
   greetingSub: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 4 },
   petSummary: {

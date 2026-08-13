@@ -8,16 +8,31 @@ import { reported } from '@/services/error-reporter';
 const PAGE_SIZE = 20;
 
 export const discoverService = {
-  /** handle·이름 검색 (V1: ilike — 규모 커지면 검색 인덱스) */
+  /** handle·이름·종 검색 (V1: ilike + 종 키워드 매핑 — 규모 커지면 검색 인덱스) */
   async searchPets(query: string): Promise<Result<PetPublicProfile[]>> {
     const term = query.trim();
     if (!term) return ok([]);
-    const escaped = term.replace(/[%_]/g, '\\$&');
-    const { data, error } = await supabase
-      .from('pet_public_profiles')
-      .select('*')
-      .or(`handle.ilike.%${escaped}%,name.ilike.%${escaped}%`)
-      .limit(PAGE_SIZE);
+
+    // "강아지"·"고양이" 류 검색어는 종 필터로 해석한다 (Design v2.0 §5.1 발견 탭)
+    const SPECIES_TERMS: Record<string, 'dog' | 'cat'> = {
+      강아지: 'dog',
+      개: 'dog',
+      멍멍이: 'dog',
+      dog: 'dog',
+      고양이: 'cat',
+      냥이: 'cat',
+      cat: 'cat',
+    };
+    const species = SPECIES_TERMS[term.toLowerCase()];
+
+    let request = supabase.from('pet_public_profiles').select('*').limit(PAGE_SIZE);
+    if (species) {
+      request = request.eq('species', species).order('follower_count', { ascending: false });
+    } else {
+      const escaped = term.replace(/[%_]/g, '\\$&');
+      request = request.or(`handle.ilike.%${escaped}%,name.ilike.%${escaped}%`);
+    }
+    const { data, error } = await request;
     if (error) return reported(err('NETWORK', error.message, { cause: error }));
     return ok(data as PetPublicProfile[]);
   },

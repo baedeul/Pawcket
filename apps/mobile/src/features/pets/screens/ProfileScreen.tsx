@@ -16,8 +16,11 @@ import {
 } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import * as ImagePicker from 'expo-image-picker';
+
 import { petService, type Pet } from '../services/pet-service';
 import { useActivePet } from '../active-pet-context';
+import { isValidHandle } from '@/domain/pet-handle';
 import { authService } from '@/features/auth/services/auth-service';
 import { feedService, type Post } from '@/features/feed/services/feed-service';
 import { pointService } from '@/features/points/services/point-service';
@@ -31,8 +34,10 @@ const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/pu
 const GRID_COLUMNS = 3;
 
 export function ProfileScreen() {
+  const queryClient = useQueryClient();
   const { activePetId, setActivePetId, hydrated } = useActivePet();
   const [showSettings, setShowSettings] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
 
   const petsQuery = useQuery({
     queryKey: ['pets'],
@@ -108,6 +113,7 @@ export function ProfileScreen() {
             badges={badgesQuery.data ?? []}
             onSwitchPet={setActivePetId}
             onOpenSettings={() => setShowSettings(true)}
+            onEditProfile={() => setShowEdit(true)}
           />
         }
         renderItem={({ item }) => <GridCell post={item} />}
@@ -131,6 +137,133 @@ export function ProfileScreen() {
       >
         <GuardianSettingsSheet onClose={() => setShowSettings(false)} />
       </Modal>
+      {/* 프로필 편집 — handle·품종·소개·아바타 (Act-1: updateProfile 배선) */}
+      {activePet && (
+        <Modal visible={showEdit} animationType="slide" onRequestClose={() => setShowEdit(false)}>
+          <EditProfileSheet
+            pet={activePet}
+            onClose={() => setShowEdit(false)}
+            onSaved={() => {
+              setShowEdit(false);
+              queryClient.invalidateQueries({ queryKey: ['pets'] });
+            }}
+          />
+        </Modal>
+      )}
+    </Screen>
+  );
+}
+
+function EditProfileSheet({
+  pet,
+  onClose,
+  onSaved,
+}: {
+  pet: Pet;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [handle, setHandle] = useState(pet.handle);
+  const [breed, setBreed] = useState(pet.breed ?? '');
+  const [bio, setBio] = useState(pet.bio ?? '');
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const pickAvatar = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.9,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (!result.canceled && result.assets[0]) setAvatarUri(result.assets[0].uri);
+  };
+
+  const save = async () => {
+    const trimmed = handle.trim().toLowerCase();
+    if (!isValidHandle(trimmed)) {
+      Alert.alert('handle을 확인해 주세요', '소문자·숫자·_.만, 3~30자예요.');
+      return;
+    }
+    setSaving(true);
+    let avatarPath: string | undefined;
+    if (avatarUri) {
+      const uploaded = await petService.uploadAvatar(avatarUri);
+      if (uploaded.ok) avatarPath = uploaded.value;
+    }
+    const result = await petService.updateProfile(pet.id, {
+      handle: trimmed,
+      breed: breed.trim() || null,
+      bio: bio.trim() || null,
+      ...(avatarPath !== undefined ? { avatarPath } : {}),
+    });
+    setSaving(false);
+    if (result.ok) onSaved();
+    else Alert.alert('저장 실패', result.error.message);
+  };
+
+  return (
+    <Screen withBottom style={styles.container}>
+      <ScrollView contentContainerStyle={styles.editContent}>
+        <Text style={styles.sheetTitle}>프로필 편집</Text>
+
+        <Pressable
+          onPress={pickAvatar}
+          testID="edit-profile-avatar"
+          accessibilityRole="button"
+          accessibilityLabel="프로필 사진 변경"
+          style={styles.editAvatarPick}
+        >
+          {avatarUri ? (
+            <Image source={{ uri: avatarUri }} style={styles.editAvatarPreview} />
+          ) : pet.avatar_path ? (
+            <Image
+              source={{ uri: MEDIA_BASE + pet.avatar_path }}
+              style={styles.editAvatarPreview}
+            />
+          ) : (
+            <Text style={styles.editAvatarText}>📷 사진 변경</Text>
+          )}
+        </Pressable>
+
+        <Text style={styles.editLabel}>Pawcket ID (@handle)</Text>
+        <TextInput
+          style={styles.input}
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={handle}
+          onChangeText={(next) => setHandle(next.toLowerCase())}
+          testID="edit-profile-handle"
+          accessibilityLabel="펫 handle"
+        />
+        <Text style={styles.editLabel}>품종</Text>
+        <TextInput
+          style={styles.input}
+          value={breed}
+          onChangeText={setBreed}
+          testID="edit-profile-breed"
+          accessibilityLabel="품종"
+        />
+        <Text style={styles.editLabel}>한 줄 소개</Text>
+        <TextInput
+          style={styles.input}
+          value={bio}
+          onChangeText={setBio}
+          maxLength={200}
+          testID="edit-profile-bio"
+          accessibilityLabel="한 줄 소개"
+        />
+
+        <View style={styles.footer}>
+          <Button
+            testID="edit-profile-save"
+            title={saving ? '저장 중…' : '저장'}
+            disabled={saving}
+            onPress={() => void save()}
+          />
+          <Button testID="edit-profile-close" title="닫기" onPress={onClose} />
+        </View>
+      </ScrollView>
     </Screen>
   );
 }
@@ -143,6 +276,7 @@ function ProfileHeader({
   badges,
   onSwitchPet,
   onOpenSettings,
+  onEditProfile,
 }: {
   pets: Pet[];
   activePet: Pet | null;
@@ -151,6 +285,7 @@ function ProfileHeader({
   badges: PetBadge[];
   onSwitchPet: (petId: string) => void;
   onOpenSettings: () => void;
+  onEditProfile: () => void;
 }) {
   const isMemorial = activePet?.status === 'memorial';
   return (
@@ -255,6 +390,9 @@ function ProfileHeader({
         <Text style={styles.emptyPosts}>등록된 반려동물이 없어요.</Text>
       )}
 
+      {activePet && !isMemorial && (
+        <Button testID="profile-edit" title="프로필 편집" onPress={onEditProfile} />
+      )}
       <Button
         testID="profile-guardian-settings"
         title="보호자 설정"
@@ -604,6 +742,30 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     color: colors.textSecondary,
   },
+  // ── 프로필 편집 시트
+  editContent: { padding: 20, gap: 4 },
+  editLabel: {
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    color: colors.textSecondary,
+    marginTop: 12,
+  },
+  editAvatarPick: {
+    alignSelf: 'center',
+    marginTop: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
+    overflow: 'hidden',
+  },
+  editAvatarPreview: { width: 96, height: 96, borderRadius: 48 },
+  editAvatarText: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
   // ── 보호자 설정 시트
   sheetContent: { paddingHorizontal: 16 },
   sheetTitle: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 8 },

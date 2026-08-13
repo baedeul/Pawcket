@@ -18,21 +18,26 @@ import { Screen } from '@/components/Screen';
 import { colors, fonts, radius } from '@/theme';
 
 interface Props {
-  post: Post | null; // null이면 닫힘
+  /** 게시물 신고 진입 (기존 경로). 펫 프로필 등 다른 대상은 visible로 연다 */
+  post?: Post | null;
+  /** post 없이 여는 경우(펫 프로필 신고 — Act-1) */
+  visible?: boolean;
   onClose: () => void;
   onSelect: (reason: ReportReason) => void;
-  onBlockAuthor: () => void;
+  /** 없으면 차단 행을 숨긴다 */
+  onBlockAuthor?: () => void;
 }
 
 /** 가장 급한 티어는 목록 상단에 모아 두고, 처리 속도를 함께 알려 준다 */
 const URGENT_TIER = 'T1';
 
-export function ReportSheet({ post, onClose, onSelect, onBlockAuthor }: Props) {
+export function ReportSheet({ post, visible, onClose, onSelect, onBlockAuthor }: Props) {
+  const isOpen = visible ?? post != null;
   const urgent = REPORT_REASONS.filter((r) => REPORT_TIER[r] === URGENT_TIER);
   const rest = REPORT_REASONS.filter((r) => REPORT_TIER[r] !== URGENT_TIER);
 
   return (
-    <Modal visible={post != null} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={isOpen} animationType="slide" onRequestClose={onClose}>
       <Screen withBottom testID="report-sheet">
         <ScrollView contentContainerStyle={styles.container}>
           <Text style={styles.title}>신고 사유를 선택해 주세요</Text>
@@ -52,7 +57,7 @@ export function ReportSheet({ post, onClose, onSelect, onBlockAuthor }: Props) {
             <ReasonRow key={reason} reason={reason} onPress={() => onSelect(reason)} />
           ))}
 
-          {post?.actor_user_id != null && (
+          {onBlockAuthor != null && post?.actor_user_id != null && (
             <Pressable
               style={styles.blockRow}
               onPress={onBlockAuthor}

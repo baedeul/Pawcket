@@ -1,5 +1,6 @@
-// Presentation: 타인 펫 공개 프로필 모달 — 팔로우/언팔로우의 진입점 (Design v2.0 §5.1)
+// Presentation: 타인 펫 공개 프로필 모달 — 팔로우/언팔로우·신고의 진입점 (Design v2.0 §5.1)
 // 공개 뷰(pet_public_profiles)만 읽는다 — 돌봄 필드는 애초에 조회 경로에 없다.
+import { useState } from 'react';
 import { Alert, Button, FlatList, Image, Modal, StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -8,6 +9,7 @@ import { useActivePet } from '../active-pet-context';
 import { followService } from '@/features/follow/services/follow-service';
 import { xpService } from '@/features/xp/services/xp-service';
 import { feedService, type Post } from '@/features/feed/services/feed-service';
+import { ReportSheet } from '@/features/feed/components/ReportSheet';
 import { Center } from '@/components/Center';
 import { Screen } from '@/components/Screen';
 import { colors, fonts } from '@/theme';
@@ -23,6 +25,7 @@ interface Props {
 export function PetPublicProfileModal({ petId, onClose }: Props) {
   const queryClient = useQueryClient();
   const { activePetId } = useActivePet();
+  const [reporting, setReporting] = useState(false);
 
   const profileQuery = useQuery({
     queryKey: ['pet-public-profile', petId],
@@ -123,11 +126,19 @@ export function PetPublicProfileModal({ petId, onClose }: Props) {
                   <Text style={styles.countText}>팔로잉 {profile.following_count}</Text>
                 </View>
                 {!isSelf && (
-                  <Button
-                    testID="public-profile-follow"
-                    title={followingQuery.data ? '팔로잉 ✓' : '팔로우'}
-                    onPress={() => void toggleFollow()}
-                  />
+                  <>
+                    <Button
+                      testID="public-profile-follow"
+                      title={followingQuery.data ? '팔로잉 ✓' : '팔로우'}
+                      onPress={() => void toggleFollow()}
+                    />
+                    <Button
+                      testID="public-profile-report"
+                      title="이 프로필 신고"
+                      color="#c0392b"
+                      onPress={() => setReporting(true)}
+                    />
+                  </>
                 )}
               </View>
             }
@@ -138,6 +149,21 @@ export function PetPublicProfileModal({ petId, onClose }: Props) {
           />
         )}
         <Button testID="public-profile-close" title="닫기" onPress={onClose} />
+        {/* 펫 프로필 신고 — 사칭·프로필 자체의 금지 콘텐츠 (PRD v2.0 §17.1, 0015 target 'pet') */}
+        <ReportSheet
+          visible={reporting}
+          onClose={() => setReporting(false)}
+          onSelect={(reason) => {
+            setReporting(false);
+            if (!petId) return;
+            void feedService.report('pet', petId, reason).then((result) => {
+              Alert.alert(
+                result.ok ? '신고가 접수됐어요' : '신고 실패',
+                result.ok ? undefined : result.error.message,
+              );
+            });
+          }}
+        />
       </Screen>
     </Modal>
   );
