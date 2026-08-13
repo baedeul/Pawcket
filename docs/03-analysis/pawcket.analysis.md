@@ -67,6 +67,12 @@ FCM·CI 첫 실행·실기 QA)에 묶여 있다 — Act-3는 외부 값 합류�
 - **공유 체인 전 구간 실검증**: `pawcketapp.com/@pawcket_daily`·`/p/{0021 시드 id}` →
   vercel rewrite → production og-card EF → DB, 둘 다 200 + OG 태그 정상 (🟡 "og-card
   /p/{id} 실검증" production까지 종결).
+- **🔴#7 완결 (2차)**: Android 키스토어가 EAS에 없어 **production 프로필로 신규 생성**
+  (EAS 관리, JKS). SHA256 지문을 assetlinks.json에 배선, 랜딩 배포·라이브 확인
+  (`C6:53:CC:D0:…:6C:7E:8F`). **주의**: Play App Signing 등록 시 Google 서명 키 지문을
+  배열에 추가해야 한다.
+- **계측 키(🔴#4·#5)는 차단**: PostHog·Sentry 모두 브라우저 로그아웃 상태 — 로그인/계정
+  생성은 자동화 범위 밖. 사용자 로그인 또는 키 값 직접 제공 대기.
 
 ### Act-1 반영 내역 (v2.2.0 — 전면 재스캔 아님, 해당 항목만 갱신)
 
@@ -234,7 +240,7 @@ placeholder라 universal link 무효**. FR-27은 공식 펫 3마리 시드 완�
 | 4 | **계측 미가동** — PostHog 키 0 + 관계 형성 퍼널 이벤트 6종 미정의 + short_viewed 발행 0 + 공통 속성 미부착 | 개발+외부 |
 | 5 | **crash-free 측정 불가** — Sentry DSN 미배선 (이월) | 외부 |
 | 6 | **UGC 영상 신고 QA 0 + 펫 신고 UI 부재** | 개발 |
-| 7 | universal link — ~~AASA `TEAMID_TODO`~~ → **iOS 해소(Act-3)**: 실값 배포·200 확인 + associatedDomains 배선. **assetlinks SHA256 잔여** + 실기 검증은 TestFlight 빌드 필요 | 외부(Android 값 1개) |
+| 7 | ~~universal link 무효~~ → **해소(Act-3)**: AASA `D77K3TG9LL` + assetlinks SHA256(EAS 키스토어 신규 생성) 모두 실값 배포·라이브 확인 + associatedDomains 배선. 실기 검증만 TestFlight/실기 빌드 대기 | ✅ |
 | 8 | 푸시 실발송 미구현 (이월) | 개발+외부 |
 | 9 | 초대 게임화·Founding Pets 미구현 (FR-28) | 개발 |
 | 10 | **Maestro 07~09 미작성** — 신규 소셜 기능 전부 E2E 근거 0 | 개발 |
