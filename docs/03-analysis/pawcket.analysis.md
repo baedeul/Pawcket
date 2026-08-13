@@ -4,32 +4,204 @@
 >
 > **Project**: Pawcket
 > **Version**: 0.1.0 (pre-release)
-> **Date**: 2026-08-13 (v2.0.0 — baseline 리셋)
+> **Analyst**: gap-detector agent — 핵심 판정은 메인 세션에서 코드 재확인
+> **Date**: 2026-08-13 (v2.1.0 — Animal SNS 전환 첫 산정)
 > **Design Doc**: [pawcket.design.md](../02-design/features/pawcket.design.md) (v2.0)
 > **Plan Doc**: [pawcket.plan.md](../01-plan/features/pawcket.plan.md) (v2.0)
-> **Overall Match Rate**: **미산정** — Animal SNS 전환(P1~P7) 진행 중, 첫 산정은 P2 완료 후
+> **Overall Match Rate**: **61.5%** (✅44 / ⚠️56 / ❌17, 117항목)
+> **산정 이력**: v2.0.0 baseline 리셋 → **61.5% (v2.1.0 첫 산정)**
 
 ---
 
-## Baseline 리셋 안내
+## 0. 총괄 Match Rate
 
-게이트 1 구조에 대한 Gap 분석(v0.1~v0.9, 최종 **85.1%**)은
-[archive/pawcket.analysis-v0.9-gate1-final.md](../archive/pawcket.analysis-v0.9-gate1-final.md)로 보존했다.
-제품이 Animal SNS(PRD v2.0)로 전환되어 분모(체크리스트)가 바뀌므로 Match Rate를 리셋한다 —
-숫자의 연속 비교는 무의미하며, v0.9의 수치를 새 구조의 달성도로 인용하지 않는다.
+| 카테고리 | 항목 | ✅ | ⚠️ | ❌ | 비율 |
+|---|:--:|:--:|:--:|:--:|:--:|
+| A. 전환 스키마 0013~0020 | 20 | 13 | 7 | 0 | **82.5%** |
+| B. API (RPC v2·신규·EF) | 11 | 6 | 5 | 0 | **77.3%** |
+| C. 화면·컨텍스트 (§5) | 26 | 4 | 15 | 7 | **44.2%** |
+| D. 에러 처리 (§6) | 6 | 2 | 4 | 0 | **66.7%** |
+| E. 테스트 계획 (§8) | 17 | 5 | 5 | 7 | **44.1%** |
+| F. Plan FR-01~28 | 28 | 8 | 18 | 2 | **60.7%** |
+| G. 레이어·컨벤션 (§9) | 9 | 6 | 2 | 1 | **77.8%** |
+| **전체** | **117** | **44** | **56** | **17** | **61.5%** |
 
-**승계 원칙** (v0.3의 교훈 유지):
-- **코드가 있다는 것은 ✅의 근거가 아니다** — 판정은 실행 근거(테스트·E2E·실기기) 기준.
-- 게이트 1에서 검증 완료된 기존 구현(로그인·미션 엔진·오프라인 큐·EXIF 등)도 전환 후 재검증 전까지 ⚠️로 시작한다 — 주체 전환(P1·P2)이 해당 경로를 건드리기 때문이다.
-- 산식 동일: `(✅ + ⚠️×0.5) / 전체`.
+산식(v0.1부터 동일): `(✅ + ⚠️×0.5) / 전체` = 72.0 / 117.
 
-**새 체크리스트 구성(예정)**: Plan v2.0 FR-01~28 + Design v2.0 §3(0013~0020)·§4(API)·§5(화면)·§8(테스트) — 첫 산정(P2 완료 후)에서 항목을 확정한다.
+**이 숫자의 형태가 이번 사이클의 요약이다.** 서버(A·B·G 77~83%)와 클라이언트·검증(C·E 44%)의
+괴리 — 스키마·RPC는 pgTAP 90 assertion(3회 연속 green)이 실행 근거를 만들었고, 앱 화면은
+"코드는 있는데 실행 근거가 없다"에 집중 분포한다(⚠️ 56건 중 30건이 C·F의 화면 계열).
+F는 A~E의 롤업 성격이라 일부 중복 계상되며, F 제외 시 89항목 61.8%로 사실상 동일하다.
 
-**게이트 1에서 이월된 미해결 차단 항목** (전환과 무관하게 잔존):
-1. 푸시 실발송 — FCM 미연동, `cron.schedule` 0건 (구 🔴#4)
-2. Kakao·Google 로그인 — 코드 완료, 콘솔 키 배선·실기기 검증 잔여 (구 🔴#6)
-3. PostHog·Sentry 키 미배선 — 계측·crash-free 실수집 0건 (구 🔴#7·#8)
-4. CI EXIF 스텝 — edge_runtime 설정으로 `db` 잡 실패 중 (`main` 라우터 또는 `[functions.*]` 선언 필요)
+> **게이트 1 최종(85.1%, [아카이브](../archive/pawcket.analysis-v0.9-gate1-final.md))과
+> 직접 비교하지 말 것** — 분모(체크리스트)가 교체된 새 baseline이다.
+> "코드가 있다는 것은 ✅의 근거가 아니다"(v0.3의 교훈)는 이 산정에도 그대로 적용됐다.
+
+### 이번 사이클의 실행 근거 (판정에 사용)
+
+- pgTAP **11파일 90 assertion 전부 green, 3회 연속** — 신규 08(펫 프로필 10)·09(소셜 그래프 13)·10(For You 6)·11(챌린지 8), 확장 02(XP 멱등·스트릭·undo 정정 10)
+- vitest **77 통과**/1 스킵 (신규: pet-handle 5·xp-levels 3), typecheck(strict)·eslint 클린
+- **Maestro iOS E2E 흐름 01~05 전부 통과** (iPhone 17 Pro·iOS 26.3, 2026-08-13) — v2.0 온보딩·미션 완료/취소·보호자 설정 시트 경유 동의/삭제/초대 완주
+- **원격 실검증**: preview·production 모두 0013~0020 적용 + schema_migrations 0001~0020 정합화, EF 6종 배포, production og-card `/@pawcket_daily` OG HTML 200·미존재 404·video-ingest 무토큰 401
+
+---
+
+## A. 전환 스키마 0013~0020 (82.5%)
+
+✅ 13: handle 유니크·형식(pgTAP 08), 공개 뷰 돌봄 필드 제외(08 + production 실조회),
+create_pet v2(08 + Maestro 01), is_official 탈취 방지(08), follows RLS·자기팔로우 차단(09),
+카운터 트리거(09), posts 주체 전환·memorial 게시 차단(09), 좋아요 계정당 1회(09),
+XP 원장 멱등·undo 정정(02), 레벨 곡선(02 + vitest 교차), 챌린지·태그 제약(11),
+For You 점수·차단 필터(10), 시드(0020 + production 실조회).
+
+### ⚠️ 잔여 7건
+
+| 항목 | 사유 |
+|---|---|
+| check_handle | pgTAP·E2E 미커버 — 온보딩 E2E는 자동생성 경로만 통과 |
+| 카운터 감소 | 언팔로우 시 감소 경로 assert 없음 (증가만 검증) |
+| comments 주체 병기 | 정책만 존재, pgTAP 0건 |
+| reports pet 대상 | check 제약만 — 테스트 0 + UI 진입점 없음 |
+| get_streak | 필수 4시나리오 중 "오늘 1건=1"만 green — 연속·공백 리셋·가족·타임존 경계 미검증 |
+| claim_badges | pgTAP 0건 — friends/streak/posts/challenge 판정 전부 미검증 |
+| For You keyset | 설계는 `(score, created_at)` 커서, 구현은 `created_at` 단일 근사(0018 주석이 자체 인정). 중복·누락 테스트 0 |
+
+0019 숏폼 DDL도 pgTAP 0건(⚠️).
+
+---
+
+## B. API (77.3%)
+
+✅ 6: create_pet v2, complete/undo_routine v2(시그니처·멱등키 불변 — 오프라인 큐 무수정 원칙 준수),
+join_challenge, for_you_feed, pet_level, 기존 RPC 9종 무회귀(pgTAP 01·03~07 + Maestro 03~05).
+
+### ⚠️ 잔여 5건
+
+| 항목 | 사유 |
+|---|---|
+| get_streak / check_handle | A 카테고리와 동일 |
+| claim_badges | 테스트 0 + **설계 §4 RPC 목록에 미기재** (문서 역동기화 필요) |
+| EF video-ingest | 배포·무토큰 401 실검증 O. **핵심인 위치 atom 거부·60s·60MB 판정은 실행 검증 0.** poster 추출은 설계 명시인데 클라 위임으로 미구현(사실상 사양 변경) |
+| EF og-card | `/@handle` 200·404 실검증 O / `/p/{id}` 미검증(게시물 0건), video 게시물은 OG 이미지 없음 |
+
+---
+
+## C. 화면·컨텍스트 (44.2%) — 이번 사이클의 최대 갭
+
+✅ 4: 5탭 재편+초기 탭 홈(Maestro 완주), TodayScreen 미션 재포장(Maestro 02),
+보호자 설정 시트(Maestro 03·04·05 경유), 온보딩 Ready 2분기(Maestro 01).
+
+### ❌ 7건 (설계 명시인데 부재)
+
+| 항목 | 설계 근거 | 실측 |
+|---|---|---|
+| For You 무한 스크롤 | §5.4 keyset 커서 | `onEndReached` 0건 — 피드가 20건에서 끊긴다. 서비스의 `before` 커서를 화면이 안 넘김 |
+| XP 토스트 | §5.4 "+10 XP" | `TodayScreen.tsx:208-216`은 배지 Alert만 |
+| 전역 펫 아바타 스위처 | §5.2 | `headerShown:false` — 헤더 자체가 없음 |
+| "○○(으)로 활동 중" 표시 | §5.2 다두 오조작 방지 | 문자열 0건 |
+| [프로필 편집] | §5.1 | 버튼 없음 — `updateProfile`이 호출부 0인 데드 코드 |
+| PetPublicProfileModal 신고(pet) | §5.1 | 진입점 없음 (백엔드는 수용) |
+| Founding Pets 섹션 | §5.1 발견 탭 | 문자열 0건 |
+
+### ⚠️ 15건 요지
+
+For You/팔로잉 세그먼트·챌린지 캐러셀·작성·스트릭 헤더·숏폼(재생·업로드·음소거)·발견(검색·추천)·
+펫 프로필 헤더·팔로우 모달·온보딩 신규 필드 — **전부 구현돼 있으나 E2E 근거 0**(스크린샷 구동 확인만).
+추가 결함: ShortsScreen 공유 버튼 부재·탭 전환/백그라운드 일시정지 없음, 발견 탭 종(species) 검색 부재,
+프로필에 나이·친구(맞팔) 수 누락, **TodayScreen이 활성 펫 컨텍스트 미연동**(자체 petIndex — 프로필 탭 선택과 분기),
+온보딩 handle 검사는 실시간이 아니라 `onEndEditing`.
+
+---
+
+## D. 에러 처리 (66.7%)
+
+✅ HANDLE_TAKEN·CHALLENGE_CLOSED (서버 hint + pgTAP + SERVER_CODES 매핑).
+⚠️ VIDEO_REJECTED(4분기 코드만, 실행 0) · 신규 5서비스 Result 규약(전수 준수·throw 0이나 단위 테스트 0) ·
+§6.3 v2 소셜 자산 삭제 경로(pgTAP 05는 v1 자산만) ·
+**§6.2 "throw 금지 ESLint·CI 강제" 주장과 달리 실제 룰 부재**(no-non-null-assertion만 존재).
+
+---
+
+## E. 테스트 계획 (44.1%)
+
+✅ 5: pgTAP 08·09·10·11 신규 + 02 확장 + 01·03 승계, Maestro 01~05 갱신·완주.
+
+### ❌ 7건
+
+For You keyset 테스트 · 영상 검증 테스트(위치 atom·61s·61MB) · video-ingest 통합 테스트 ·
+flow 02 XP/스트릭 assert · **flow 07(팔로우)·08(챌린지)·09(숏폼) 미작성**.
+
+구조적 원인 1건: `config.toml` `edge_runtime.enabled=false` — 로컬에서 EF가 서빙되지 않아
+EF 통합 테스트가 원천 불가하고, **CI EXIF 스텝은 지금도 의도적 실패 상태**(게이트 1 이월).
+
+---
+
+## F. Plan FR-01~28 (60.7%)
+
+✅ 8: FR-02·03·04·05·06·08·09·17.
+❌ 2: FR-14(푸시 실발송 — cron 0건·FCM 미연동, 이월), **FR-28(초대 게임화 — 초대→펫 연결 경로 0,
+founding_pet 부여 코드 0)**.
+⚠️ 18: 신규 기능(FR-18~27)은 서버 green / 클라 E2E 0의 패턴. 이월 항목(FR-01 소셜 키·FR-12 CI 게이트·
+FR-15 편집 UI·FR-16 계측 키)은 사유 유지. FR-25는 og-card 실검증에도 **AASA·assetlinks가
+placeholder라 universal link 무효**. FR-27은 공식 펫 3마리 시드 완료지만 **시드 게시물 0건**.
+
+---
+
+## G. 레이어·컨벤션 (77.8%)
+
+✅ 6: 신규 요소 레이어 배치 전수 일치, **서비스 petId 명시 인자 규칙 전수 준수**(컨텍스트 import 0),
+도메인 순수성, supabase 직접 import 금지, 네이밍, 마이그레이션 RLS 동봉.
+⚠️ throw 금지 룰 부재(D-6) · env 5종 미주입(preflight 실패 상태).
+❌ **conventions.md v2.0 추가분 미반영** — Plan §7.2의 4항목(활성 펫 규칙·신규 에러 코드·태소노미 v2·handle 규칙) 전부.
+
+---
+
+## 🔴 출시 차단 갭 (게이트 1′ DoD — Plan §4.1 기준, 12건)
+
+| # | 갭 | 성격 |
+|:--:|---|---|
+| 1 | **영상 위치 메타 검증 실행 0** — `video-ingest` atom 거부·60s·60MB 전부 코드만. 스토어 심사·프라이버시 직결 | 개발 |
+| 2 | **로컬 EF 미서빙 → CI EXIF 게이트 실패 지속** — `edge_runtime=false`, 함수별 선언/main 라우터 필요 (게이트 1 이월) | 개발 |
+| 3 | **공식 시드 게시물 0건** — For You가 빈 화면. 콜드스타트 최대 리스크의 정면 미대응 | 개발+운영 |
+| 4 | **계측 미가동** — PostHog 키 0 + 관계 형성 퍼널 이벤트 6종 미정의 + short_viewed 발행 0 + 공통 속성 미부착 | 개발+외부 |
+| 5 | **crash-free 측정 불가** — Sentry DSN 미배선 (이월) | 외부 |
+| 6 | **UGC 영상 신고 QA 0 + 펫 신고 UI 부재** | 개발 |
+| 7 | **universal link 무효** — AASA `TEAMID_TODO`·assetlinks `SHA256_FINGERPRINT_TODO` | 외부(값 2개) |
+| 8 | 푸시 실발송 미구현 (이월) | 개발+외부 |
+| 9 | 초대 게임화·Founding Pets 미구현 (FR-28) | 개발 |
+| 10 | **Maestro 07~09 미작성** — 신규 소셜 기능 전부 E2E 근거 0 | 개발 |
+| 11 | Kakao·Google 키 미배선·Apple revoke 실기 미완주 (이월) | 외부 |
+| 12 | 법무(OQ-1·OQ-3)·운영 모더레이션 가이드 미확정 (이월) | 코드 외 |
+
+---
+
+## 🟡 QA 전 권장 (15건)
+
+pgTAP 12_streak(4시나리오)·13_badges(4분기)·05 v2 자산 확장·09 감소 assert /
+XP 토스트·For You 무한 스크롤·전역 펫 스위처+주체 표시·Today 컨텍스트 연동·프로필 편집 버튼 /
+숏폼 공유 버튼+백그라운드 정지 / 펫 신고 진입점 / 발견 종 검색 / og-card `/p/{id}` 실검증 /
+conventions.md 갱신 / Android flow 06 재실행
+
+## 🔵 백로그
+
+For You keyset 정합·MV 전환 기준 / video-ingest poster(사양 변경 확정 시 설계 역동기화) /
+claim_badges manual 분기(Founding) / throw 금지 eslint 룰 신설 / reports pet 운영 판정 경로 /
+프로필 나이·친구 수 / 발견 탭 전용 아이콘 / **설계 역동기화 3건**(poster 클라 위임·For You 커서·claim_badges 목록)
+
+---
+
+## 출시까지의 최단 경로
+
+1. **검증 인프라 복구 (반나절, 🔴#1·#2 동시 해소)** — config.toml 함수별 선언(또는 main 라우터)로
+   edge_runtime 활성 → CI EXIF green 복구 → `©xyz` atom 픽스처로 video-ingest 거부 테스트 + og-card 통합 테스트
+2. **DB 검증 보강 (하루)** — pgTAP 12·13 신설 + 05·09 확장 (FR-21·22 ✅ 전환)
+3. **콜드스타트·계측 (하루, 출시 판정 직결)** — 0021 공식 게시물 시드(🔴#3), 태소노미 v2 완결 +
+   PostHog·Sentry 키 배선 → preflight 통과(🔴#4·#5)
+4. **E2E (이틀)** — 흐름 07·08·09 신규 + 02에 XP·스트릭 assert(토스트 구현 선행), Android 06 재실행(🔴#10)
+5. **외부 의존 병행** — AASA 값 2개(🔴#7), Kakao·Google 키(🔴#11), FCM+cron(🔴#8), 법무·운영(🔴#12)
+
+1~4 완주 시 C·E가 44% → 70%대로 올라 **총괄 75% 부근**. 90% 게이트는 외부 의존 5건(#7~#12)
+해소 없이는 산술적으로 도달 불가다.
 
 ---
 
@@ -37,4 +209,5 @@
 
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
-| 2.0.0 | 2026-08-13 | Baseline 리셋 — Animal SNS 전환(PRD·Plan·Design v2.0)에 따라 게이트 1 분석(v0.9, 85.1%)을 아카이브하고 새 체크리스트 기준으로 재시작. 첫 산정은 P2 완료 후 | 메인 세션 |
+| 2.1.0 | 2026-08-13 | **Animal SNS 전환 첫 산정 — 61.5%** (117항목, ✅44/⚠️56/❌17). 실행 근거: pgTAP 90 assertion ×3회·vitest 77·Maestro iOS 01~05 완주(iPhone 17 Pro)·원격 2프로젝트 적용+EF 실검증. 형태는 "서버 82% / 화면·검증 44%" — P1~P7 트레인이 서버·인프라를 먼저 굳혔고 화면 실행 근거가 다음 Act의 본체다. 🔴 12건(개발 6·외부 5·코드 외 1) 도출, 설계 역동기화 3건 식별 | gap-detector + 메인 세션 코드 재확인 |
+| 2.0.0 | 2026-08-13 | Baseline 리셋 — 게이트 1 분석(v0.9, 85.1%) 아카이브, 새 체크리스트 기준 재시작 | 메인 세션 |
