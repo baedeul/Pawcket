@@ -17,12 +17,13 @@ appId: ${MAESTRO_APP_ID}
     visible:
       id: 'tab-today'
     timeout: 60000
-# 알림 권한 Alert은 TodayScreen이 마운트된 뒤에야 뜬다. 탭바를 기다린 다음 닫아야
-# 조건 검사가 헛치지 않는다. 네이티브 Alert이라 계층 덤프에는 안 잡히면서 모든 탭을
-# 가로챈다 — 흐름 02~05가 "탭은 COMPLETED인데 화면이 안 바뀌는" 형태로 실패했던 원인.
-- runFlow: ../subflows/dismiss-push-prompt.yaml
+# 알림 권한 Alert은 TodayScreen이 마운트된 뒤에야 뜬다. v2.0부터 초기 탭이 홈이라
+# TodayScreen은 오늘 탭을 누른 뒤에야 마운트된다 — 그래서 dismiss는 탭 진입 **후**에
+# 호출해야 한다(진입 전 호출은 홈에서 8초를 헛기다린다. iOS 26 실행으로 확인).
+# 네이티브 Alert이라 계층 덤프에는 안 잡히면서 모든 탭을 가로챈다.
 - tapOn:
     id: 'tab-today'
+- runFlow: ../subflows/dismiss-push-prompt.yaml
 
 # 완료 여부는 today-progress의 "n / 5 완료"로 판정한다. 앱이 직접 렌더하는 값이라
 # 서버 왕복 결과를 그대로 보여주고, 양쪽 플랫폼에서 동일하며, 취소까지 되돌아왔는지도

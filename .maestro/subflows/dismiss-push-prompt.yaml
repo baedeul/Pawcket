@@ -8,6 +8,13 @@
 # '나중에'를 고른다. 권한을 실제로 켜면 시뮬레이터가 OS 권한 다이얼로그를 한 번 더 띄운다.
 appId: ${MAESTRO_APP_ID}
 ---
+# Alert은 permissionStatus·pushPromptSeen 비동기 조회 뒤에 뜬다 — 마운트 직후 조건 검사는
+# 헛친다(iOS 26 시뮬레이터 실행으로 확인: 검사 통과 후 Alert이 떠서 다음 탭을 가로챘다).
+# optional 대기로 등장 시점을 기다린 뒤 닫는다. 이미 seen이면 대기가 만료되고 지나간다.
+- extendedWaitUntil:
+    visible: '루틴 알림을 켤까요?'
+    timeout: 8000
+    optional: true
 - runFlow:
     when:
       visible: '루틴 알림을 켤까요?'

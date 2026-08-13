@@ -28,9 +28,10 @@ appId: ${MAESTRO_APP_ID}
     visible:
       id: 'tab-today'
     timeout: 60000
-- runFlow: ../subflows/dismiss-push-prompt.yaml
 - tapOn:
     id: 'tab-today'
+# v2.0: 초기 탭이 홈 — 프롬프트는 오늘 탭 진입 후에 뜬다 (흐름 02와 동일)
+- runFlow: ../subflows/dismiss-push-prompt.yaml
 
 # ── 시작 상태 고정
 - assertVisible:
@@ -90,9 +91,10 @@ appId: ${MAESTRO_APP_ID}
     visible:
       id: 'tab-today'
     timeout: 60000
-- runFlow: ../subflows/dismiss-push-prompt.yaml
 - tapOn:
     id: 'tab-today'
+# v2.0: 초기 탭이 홈 — 프롬프트는 오늘 탭 진입 후에 뜬다 (흐름 02와 동일)
+- runFlow: ../subflows/dismiss-push-prompt.yaml
 # 콜드 스타트 직후에는 routine_logs 조회가 아직 진행 중이라 0 / 5로 보인다.
 # 서버 값이 도착할 때까지 기다린다 — 실행으로 확인했다.
 - extendedWaitUntil:

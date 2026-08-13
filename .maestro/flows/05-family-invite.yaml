@@ -32,8 +32,9 @@ appId: ${MAESTRO_APP_ID}
     id: 'pet-row-0-invite'
 
 # 발급된 코드는 네이티브 Alert로 표시된다 (제목만 고정 문구, 코드 자체는 매 실행 달라짐)
+# 확인 버튼 문구는 시뮬레이터 언어를 따른다 — 영어 'OK' / 한국어 '확인' (iOS 26 sim에서 확인)
 - assertVisible: '초대 코드'
-- tapOn: 'OK'
+- tapOn: 'OK|확인'
 
 # 종료 상태 복귀 확인
 - assertVisible:
