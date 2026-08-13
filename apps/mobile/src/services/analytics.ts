@@ -21,7 +21,14 @@ export type AnalyticsEvent =
   | 'report_submitted'
   | 'account_delete_started'
   | 'account_delete_completed'
-  | 'push_opened';
+  | 'push_opened'
+  // v2.0 Animal SNS (Design v2.0 §10 — 관계 형성 퍼널)
+  | 'follow_created'
+  | 'follow_removed'
+  | 'active_pet_switched'
+  | 'challenge_joined'
+  | 'short_uploaded'
+  | 'short_viewed';
 
 let client: PostHog | null = null;
 

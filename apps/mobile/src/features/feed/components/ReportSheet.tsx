@@ -52,7 +52,7 @@ export function ReportSheet({ post, onClose, onSelect, onBlockAuthor }: Props) {
             <ReasonRow key={reason} reason={reason} onPress={() => onSelect(reason)} />
           ))}
 
-          {post?.author_id != null && (
+          {post?.actor_user_id != null && (
             <Pressable
               style={styles.blockRow}
               onPress={onBlockAuthor}

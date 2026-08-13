@@ -23,6 +23,9 @@ appId: ${MAESTRO_APP_ID}
 - runFlow: ../subflows/dismiss-push-prompt.yaml
 - tapOn:
     id: 'tab-profile'
+# v2.0: 펫 관리(초대 포함)는 보호자 설정 시트 안에 있다 (ProfileScreen 개편)
+- tapOn:
+    id: 'profile-guardian-settings'
 - assertVisible:
     id: 'pet-row-0'
 - tapOn:

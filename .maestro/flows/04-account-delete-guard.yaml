@@ -27,7 +27,10 @@ appId: ${MAESTRO_APP_ID}
 - runFlow: ../subflows/dismiss-push-prompt.yaml
 - tapOn:
     id: 'tab-profile'
-# 삭제 버튼은 프로필 화면 아래쪽에 있다. Android 에뮬레이터에서는 화면 밖이라
+# v2.0: 계정 삭제는 보호자 설정 시트 안에 있다 (ProfileScreen 개편)
+- tapOn:
+    id: 'profile-guardian-settings'
+# 삭제 버튼은 시트 아래쪽에 있다. Android 에뮬레이터에서는 화면 밖이라
 # 곧바로 assertVisible하면 실패한다(실행으로 확인). iOS 시뮬레이터는 화면이 길어
 # 보이지만, 이미 보이면 scrollUntilVisible이 즉시 끝나므로 양쪽에 안전하다.
 - scrollUntilVisible:

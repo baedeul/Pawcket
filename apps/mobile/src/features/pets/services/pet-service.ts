@@ -1,5 +1,5 @@
-// Application: 반려동물·수명주기·가족 공유 서비스 (Design §3.3·§4, PRD 9.1·19.1)
-// 생성은 create_pet RPC(원자적 owner 등록 + 기본 루틴 시드 — migration 0005)
+// Application: 반려동물·수명주기·가족 공유 + SNS 프로필 서비스 (Design v2.0 §3.2·§4, PRD v2.0 §7.5)
+// 생성은 create_pet RPC v2(원자적 owner 등록 + 기본 미션 시드 + handle — migration 0013)
 import { supabase } from '@/lib/supabase';
 import { canTransition, type PetStatus } from '@/domain/pet-lifecycle';
 import { codeFromRpcHint, err, ok, type Result } from '@/domain/result';
@@ -15,11 +15,42 @@ export interface Pet {
   birthdate: string | null;
   weight_kg: number | null;
   neutered: boolean | null;
+  // v2.0 SNS 프로필 (0013)
+  handle: string;
+  avatar_path: string | null;
+  bio: string | null;
+  breed: string | null;
+  is_official: boolean;
+  follower_count: number;
+  following_count: number;
+}
+
+/** 공개 프로필 뷰 행 (pet_public_profiles — 돌봄 필드 없음) */
+export interface PetPublicProfile {
+  id: string;
+  handle: string;
+  name: string;
+  species: 'dog' | 'cat';
+  breed: string | null;
+  birthdate: string | null;
+  bio: string | null;
+  avatar_path: string | null;
+  status: PetStatus;
+  is_official: boolean;
+  follower_count: number;
+  following_count: number;
+  created_at: string;
 }
 
 export interface GuardianProfile {
   user_id: string;
   display_name: string;
+}
+
+interface UploadedMedia {
+  storage_path: string;
+  width: number | null;
+  height: number | null;
 }
 
 export const petService = {
@@ -32,13 +63,18 @@ export const petService = {
     return ok(data as Pet[]);
   },
 
-  /** 마리 수 제한 없음 (PRD 19.1). owner 등록·기본 루틴 시드는 RPC가 원자 처리. */
+  /** 마리 수 제한 없음 (PRD 19.1). owner 등록·미션 시드·handle 검증은 RPC가 원자 처리. */
   async createPet(input: {
     name: string;
     species: 'dog' | 'cat';
     birthdate: string | null;
     weight_kg: number | null;
     neutered: boolean | null;
+    /** 미지정 시 서버가 자동 생성 (0013 — 프로필에서 변경 가능) */
+    handle?: string | null;
+    breed?: string | null;
+    bio?: string | null;
+    avatarPath?: string | null;
   }): Promise<Result<Pet>> {
     const { data, error } = await supabase.rpc('create_pet', {
       p_name: input.name,
@@ -46,10 +82,74 @@ export const petService = {
       p_birthdate: input.birthdate,
       p_weight_kg: input.weight_kg,
       p_neutered: input.neutered,
+      p_handle: input.handle ?? null,
+      p_breed: input.breed ?? null,
+      p_bio: input.bio ?? null,
+      p_avatar_path: input.avatarPath ?? null,
     });
-    if (error) return reported(err(codeFromRpcHint(error.hint ?? undefined), error.message));
+    if (error) {
+      const code = codeFromRpcHint(error.hint ?? undefined);
+      if (code === 'HANDLE_TAKEN') {
+        return err(code, '이미 사용 중인 handle이에요. 다른 이름을 골라 주세요.');
+      }
+      return reported(err(code, error.message));
+    }
     track('pet_created', { species: input.species });
     return ok(data as Pet);
+  },
+
+  /** 온보딩 handle 실시간 중복 검사 (0013 check_handle — rate limit 30/h) */
+  async checkHandle(handle: string): Promise<Result<boolean>> {
+    const { data, error } = await supabase.rpc('check_handle', { p_handle: handle });
+    if (error) return err(codeFromRpcHint(error.hint ?? undefined), error.message);
+    return ok(data as boolean);
+  },
+
+  /** 타인 펫 공개 프로필 — pet_public_profiles 뷰 (돌봄 필드 비노출) */
+  async getPublicProfile(petId: string): Promise<Result<PetPublicProfile | null>> {
+    const { data, error } = await supabase
+      .from('pet_public_profiles')
+      .select('*')
+      .eq('id', petId)
+      .maybeSingle();
+    if (error) return reported(err('NETWORK', error.message, { cause: error }));
+    return ok(data as PetPublicProfile | null);
+  },
+
+  /** 내 펫 프로필 편집 (handle·bio·breed·avatar — pets_update_guardian RLS) */
+  async updateProfile(
+    petId: string,
+    patch: { handle?: string; bio?: string | null; breed?: string | null; avatarPath?: string | null },
+  ): Promise<Result<void>> {
+    const row: Record<string, unknown> = {};
+    if (patch.handle !== undefined) row.handle = patch.handle;
+    if (patch.bio !== undefined) row.bio = patch.bio;
+    if (patch.breed !== undefined) row.breed = patch.breed;
+    if (patch.avatarPath !== undefined) row.avatar_path = patch.avatarPath;
+    const { error } = await supabase.from('pets').update(row).eq('id', petId);
+    if (error) {
+      // unique 위반은 hint가 없다(직접 UPDATE) — 23505를 HANDLE_TAKEN으로 매핑
+      if (error.code === '23505') {
+        return err('HANDLE_TAKEN', '이미 사용 중인 handle이에요.');
+      }
+      return reported(err('NETWORK', error.message, { cause: error }));
+    }
+    return ok(undefined);
+  },
+
+  /** 아바타 업로드 — media-ingest EF 경유 (EXIF 소거 보장 경로, feed-service와 동일 규약) */
+  async uploadAvatar(uri: string): Promise<Result<string>> {
+    let file: ArrayBuffer;
+    try {
+      file = await fetch(uri).then((r) => r.arrayBuffer());
+    } catch (cause) {
+      return err('MEDIA_REJECTED', '사진을 읽지 못했어요.', { cause });
+    }
+    const { data, error } = await supabase.functions.invoke('media-ingest', { body: file });
+    if (error) return err('MEDIA_REJECTED', error.message);
+    const media = (data as { data: UploadedMedia | null }).data;
+    if (!media) return err('MEDIA_REJECTED', '사진 처리에 실패했어요.');
+    return ok(media.storage_path);
   },
 
   /** 공동 보호자 표시 이름 ("OO님이 완료" — RLS profiles_select_coguardian) */

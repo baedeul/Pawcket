@@ -1,10 +1,14 @@
-// Presentation: 프로필 탭 — 반려동물·추모·가족 초대/수락·포인트 내역·계정 삭제 (PRD 7.5)
-import { useState } from 'react';
+// Presentation: 프로필 탭 v2.0 — 활성 펫의 공개 프로필(SNS 정체성) + 보호자 설정 시트 (PRD v2.0 §7.5)
+// 사람 계정 기능(포인트·가족·동의·계정 삭제)은 "보호자 설정" 시트로 분리했다 — 코드 재사용.
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Button,
   FlatList,
+  Image,
   Modal,
+  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,13 +17,275 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { petService, type Pet } from '../services/pet-service';
+import { useActivePet } from '../active-pet-context';
 import { authService } from '@/features/auth/services/auth-service';
+import { feedService, type Post } from '@/features/feed/services/feed-service';
 import { pointService } from '@/features/points/services/point-service';
+import { xpService, type PetBadge } from '@/features/xp/services/xp-service';
 import { ConsentSettingsScreen } from '@/features/settings/screens/ConsentSettingsScreen';
 import { Screen } from '@/components/Screen';
-import { colors, fonts } from '@/theme';
+import { Center } from '@/components/Center';
+import { colors, fonts, radius } from '@/theme';
+
+const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
+const GRID_COLUMNS = 3;
 
 export function ProfileScreen() {
+  const { activePetId, setActivePetId, hydrated } = useActivePet();
+  const [showSettings, setShowSettings] = useState(false);
+
+  const petsQuery = useQuery({
+    queryKey: ['pets'],
+    queryFn: async () => {
+      const result = await petService.listMyPets();
+      if (!result.ok) throw new Error(result.error.message);
+      return result.value;
+    },
+  });
+
+  const pets = petsQuery.data ?? [];
+  const activePet = pets.find((p) => p.id === activePetId) ?? null;
+
+  // persist 로드 후 활성 펫이 없거나 목록에 없으면 첫 펫으로 (Design v2.0 §5.2)
+  useEffect(() => {
+    if (!hydrated || petsQuery.data == null) return;
+    const first = petsQuery.data[0];
+    if (!first) return;
+    if (!activePetId || !petsQuery.data.some((p) => p.id === activePetId)) {
+      setActivePetId(first.id);
+    }
+  }, [hydrated, petsQuery.data, activePetId, setActivePetId]);
+
+  const postsQuery = useQuery({
+    queryKey: ['pet-posts', activePet?.id],
+    enabled: activePet != null,
+    queryFn: async () => {
+      const result = await feedService.listPetPosts(activePet!.id);
+      return result.ok ? result.value : [];
+    },
+  });
+
+  // 게임화 표시 — 값의 출처는 전부 서버 (0016: pet_level·get_streak·pet_badges)
+  const levelQuery = useQuery({
+    queryKey: ['pet-level', activePet?.id],
+    enabled: activePet != null,
+    queryFn: async () => {
+      const result = await xpService.petLevel(activePet!.id);
+      return result.ok ? result.value : { xp: 0, level: 1 };
+    },
+  });
+  const streakQuery = useQuery({
+    queryKey: ['streak', activePet?.id],
+    enabled: activePet != null && activePet.status === 'active',
+    queryFn: async () => {
+      const result = await xpService.getStreak(activePet!.id);
+      return result.ok ? result.value : 0;
+    },
+  });
+  const badgesQuery = useQuery({
+    queryKey: ['pet-badges', activePet?.id],
+    enabled: activePet != null,
+    queryFn: async () => {
+      const result = await xpService.listBadges(activePet!.id);
+      return result.ok ? result.value : [];
+    },
+  });
+
+  if (petsQuery.isLoading) return <Center text="불러오는 중…" />;
+
+  return (
+    <Screen style={styles.container}>
+      <FlatList
+        data={postsQuery.data ?? []}
+        keyExtractor={(p) => p.id}
+        numColumns={GRID_COLUMNS}
+        ListHeaderComponent={
+          <ProfileHeader
+            pets={pets}
+            activePet={activePet}
+            level={levelQuery.data ?? null}
+            streak={streakQuery.data ?? 0}
+            badges={badgesQuery.data ?? []}
+            onSwitchPet={setActivePetId}
+            onOpenSettings={() => setShowSettings(true)}
+          />
+        }
+        renderItem={({ item }) => <GridCell post={item} />}
+        ListEmptyComponent={
+          activePet ? (
+            <Text style={styles.emptyPosts}>
+              아직 게시물이 없어요. 홈에서 {activePet.name}의 첫 순간을 올려보세요!
+            </Text>
+          ) : (
+            <Text style={styles.emptyPosts}>
+              반려동물을 등록하면 이곳에 프로필과 타임라인이 생겨요.
+            </Text>
+          )
+        }
+      />
+      {/* 보호자 설정 — 사람 계정 기능 (게이트 1 자산 재사용, Design v2.0 §5.1) */}
+      <Modal
+        visible={showSettings}
+        animationType="slide"
+        onRequestClose={() => setShowSettings(false)}
+      >
+        <GuardianSettingsSheet onClose={() => setShowSettings(false)} />
+      </Modal>
+    </Screen>
+  );
+}
+
+function ProfileHeader({
+  pets,
+  activePet,
+  level,
+  streak,
+  badges,
+  onSwitchPet,
+  onOpenSettings,
+}: {
+  pets: Pet[];
+  activePet: Pet | null;
+  level: { xp: number; level: number } | null;
+  streak: number;
+  badges: PetBadge[];
+  onSwitchPet: (petId: string) => void;
+  onOpenSettings: () => void;
+}) {
+  const isMemorial = activePet?.status === 'memorial';
+  return (
+    <View style={styles.header}>
+      {pets.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.switcher}>
+          {pets.map((p, index) => (
+            <Pressable
+              key={p.id}
+              onPress={() => onSwitchPet(p.id)}
+              testID={`profile-switch-pet-${index}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: p.id === activePet?.id }}
+              accessibilityLabel={`${p.name} 프로필로 전환`}
+              style={[styles.switcherChip, p.id === activePet?.id && styles.switcherChipActive]}
+            >
+              <Text
+                style={[
+                  styles.switcherText,
+                  p.id === activePet?.id && styles.switcherTextActive,
+                ]}
+              >
+                {p.name}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+
+      {activePet ? (
+        <>
+          <View style={styles.identityRow}>
+            {activePet.avatar_path ? (
+              <Image
+                source={{ uri: MEDIA_BASE + activePet.avatar_path }}
+                style={styles.avatar}
+              />
+            ) : (
+              <View style={[styles.avatar, styles.avatarFallback]}>
+                <Text style={styles.avatarFace}>•ᴥ•</Text>
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.petName} testID="profile-pet-name">
+                {activePet.name} {isMemorial ? '🕊' : ''}
+              </Text>
+              <Text style={styles.petHandle} testID="profile-pet-handle">
+                @{activePet.handle}
+              </Text>
+              <Text style={styles.petMeta}>
+                {activePet.species === 'dog' ? '강아지' : '고양이'}
+                {activePet.breed ? ` · ${activePet.breed}` : ''}
+              </Text>
+            </View>
+          </View>
+
+          {activePet.bio != null && activePet.bio !== '' && (
+            <Text style={styles.bio}>{activePet.bio}</Text>
+          )}
+          {isMemorial && (
+            <Text style={styles.memorialNote}>
+              추모 프로필이에요. 기록과 추억은 그대로 보존돼요.
+            </Text>
+          )}
+
+          <View style={styles.countRow}>
+            <View style={styles.countItem}>
+              <Text style={styles.countValue} testID="profile-follower-count">
+                {activePet.follower_count}
+              </Text>
+              <Text style={styles.countLabel}>팔로워</Text>
+            </View>
+            <View style={styles.countItem}>
+              <Text style={styles.countValue}>{activePet.following_count}</Text>
+              <Text style={styles.countLabel}>팔로잉</Text>
+            </View>
+            <View style={styles.countItem}>
+              <Text style={styles.countValue} testID="profile-pet-level">
+                Lv.{level?.level ?? 1}
+              </Text>
+              <Text style={styles.countLabel}>{level?.xp ?? 0} XP</Text>
+            </View>
+            {!isMemorial && streak > 0 && (
+              <View style={styles.countItem}>
+                <Text style={styles.countValue}>🔥 {streak}</Text>
+                <Text style={styles.countLabel}>연속 활동</Text>
+              </View>
+            )}
+          </View>
+
+          {badges.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {badges.map((b) => (
+                <View key={b.badge_code} style={styles.badgeChip}>
+                  <Text style={styles.badgeText}>🏅 {b.badges?.name ?? b.badge_code}</Text>
+                </View>
+              ))}
+            </ScrollView>
+          )}
+        </>
+      ) : (
+        <Text style={styles.emptyPosts}>등록된 반려동물이 없어요.</Text>
+      )}
+
+      <Button
+        testID="profile-guardian-settings"
+        title="보호자 설정"
+        onPress={onOpenSettings}
+      />
+      <Text style={styles.sectionTitle}>게시물</Text>
+    </View>
+  );
+}
+
+function GridCell({ post }: { post: Post }) {
+  const media = post.post_media[0];
+  return (
+    <View style={styles.gridCell}>
+      {media ? (
+        <Image source={{ uri: MEDIA_BASE + media.storage_path }} style={styles.gridImage} />
+      ) : (
+        <View style={styles.gridTextCell}>
+          <Text style={styles.gridText} numberOfLines={4}>
+            {post.body}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+// ============================================================
+// 보호자 설정 시트 — 게이트 1 프로필 탭의 사람 계정 기능 전체 (코드 이전·재사용)
+// ============================================================
+function GuardianSettingsSheet({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const [newPetName, setNewPetName] = useState('');
   const [inviteCode, setInviteCode] = useState('');
@@ -48,15 +314,17 @@ export function ProfileScreen() {
   };
 
   return (
-    <Screen style={styles.container}>
+    <Screen withBottom style={styles.container}>
       <FlatList
         data={petsQuery.data ?? []}
         keyExtractor={(p) => p.id}
+        contentContainerStyle={styles.sheetContent}
         renderItem={({ item, index }) => (
           <PetRow pet={item} index={index} onChanged={refresh} />
         )}
         ListHeaderComponent={
           <>
+            <Text style={styles.sheetTitle}>보호자 설정</Text>
             <View style={styles.pointCard}>
               <Text style={styles.pointBalance} testID="profile-point-balance">
                 {pointsQuery.data?.balance ?? 0}P
@@ -65,7 +333,7 @@ export function ProfileScreen() {
               {(pointsQuery.data?.recent ?? []).slice(0, 5).map((t) => (
                 <Text key={t.id} style={styles.pointRow}>
                   {t.amount > 0 ? '+' : ''}
-                  {t.amount}P · {t.reason === 'routine_complete' ? '루틴 완료' : t.reason}
+                  {t.amount}P · {t.reason === 'routine_complete' ? '미션 완료' : t.reason}
                 </Text>
               ))}
             </View>
@@ -123,8 +391,16 @@ export function ProfileScreen() {
             </View>
 
             <Text style={styles.section}>계정</Text>
-            <Button testID="profile-open-consents" title="동의 관리" onPress={() => setShowConsents(true)} />
-            <Button testID="profile-signout" title="로그아웃" onPress={() => authService.signOut()} />
+            <Button
+              testID="profile-open-consents"
+              title="동의 관리"
+              onPress={() => setShowConsents(true)}
+            />
+            <Button
+              testID="profile-signout"
+              title="로그아웃"
+              onPress={() => authService.signOut()}
+            />
             <Button
               testID="profile-delete-account"
               title="계정 삭제"
@@ -148,11 +424,16 @@ export function ProfileScreen() {
                 )
               }
             />
+            <Button testID="profile-settings-close" title="닫기" onPress={onClose} />
           </View>
         }
       />
       {/* 게이트 1은 스택 내비 없이 모달로 — 스크린 수 늘면 native-stack 도입 (Design §5.1) */}
-      <Modal visible={showConsents} animationType="slide" onRequestClose={() => setShowConsents(false)}>
+      <Modal
+        visible={showConsents}
+        animationType="slide"
+        onRequestClose={() => setShowConsents(false)}
+      >
         <ConsentSettingsScreen onClose={() => setShowConsents(false)} />
       </Modal>
     </Screen>
@@ -210,8 +491,8 @@ function PetRow({
   const isMemorial = pet.status === 'memorial';
   return (
     <View style={styles.petRow} testID={`pet-row-${index}`}>
-      <Text style={styles.petName} testID={`pet-row-${index}-name`}>
-        {pet.name} {isMemorial ? '🕊 (추모)' : ''}
+      <Text style={styles.petRowName} testID={`pet-row-${index}-name`}>
+        {pet.name} {isMemorial ? '🕊 (추모)' : ''} <Text style={styles.petHandle}>@{pet.handle}</Text>
       </Text>
       <View style={styles.petActions}>
         {!isMemorial && (
@@ -231,7 +512,7 @@ function PetRow({
               onPress={() =>
                 Alert.alert(
                   `${pet.name}를 추모 상태로 바꿀까요?`,
-                  '모든 루틴 알림이 중단돼요. 7일 안에는 되돌릴 수 있어요.',
+                  '모든 미션 알림이 중단돼요. 게시물과 추억은 보존되고, 7일 안에는 되돌릴 수 있어요.',
                   [
                     { text: '취소', style: 'cancel' },
                     {
@@ -265,7 +546,67 @@ function PetRow({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.bg },
+  header: { padding: 16, gap: 12 },
+  switcher: { flexGrow: 0 },
+  switcherChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
+    marginRight: 8,
+  },
+  switcherChipActive: { borderColor: colors.primary, backgroundColor: colors.surfaceGreen },
+  switcherText: { fontSize: 13, fontFamily: fonts.medium, color: colors.textSecondary },
+  switcherTextActive: { color: colors.primaryDeep },
+  identityRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatar: { width: 72, height: 72, borderRadius: 24 },
+  avatarFallback: {
+    backgroundColor: colors.primaryDeep,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarFace: { color: colors.creamOverlay, fontSize: 20 },
+  petName: { fontSize: 20, fontFamily: fonts.bold, color: colors.textPrimary },
+  petHandle: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },
+  petMeta: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
+  bio: { fontSize: 14, fontFamily: fonts.regular, color: colors.textPrimary },
+  memorialNote: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
+  countRow: { flexDirection: 'row', gap: 24 },
+  badgeChip: {
+    backgroundColor: colors.surfaceGreen,
+    borderRadius: radius.pill,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    marginRight: 8,
+  },
+  badgeText: { fontSize: 12, fontFamily: fonts.medium, color: colors.primaryDeep },
+  countItem: { alignItems: 'center' },
+  countValue: { fontSize: 17, fontFamily: fonts.bold, color: colors.textPrimary },
+  countLabel: { fontSize: 11, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
+  sectionTitle: { fontSize: 15, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 4 },
+  gridCell: { flex: 1 / GRID_COLUMNS, aspectRatio: 1, padding: 1 },
+  gridImage: { width: '100%', height: '100%', backgroundColor: colors.checkIdle },
+  gridTextCell: {
+    flex: 1,
+    padding: 6,
+    backgroundColor: colors.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.cardBorder,
+  },
+  gridText: { fontSize: 11, fontFamily: fonts.regular, color: colors.textSecondary },
+  emptyPosts: {
+    padding: 24,
+    textAlign: 'center',
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    color: colors.textSecondary,
+  },
+  // ── 보호자 설정 시트
+  sheetContent: { paddingHorizontal: 16 },
+  sheetTitle: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 8 },
   section: {
     fontSize: 18,
     fontFamily: fonts.bold,
@@ -287,7 +628,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: colors.cardBorder,
   },
-  petName: { fontSize: 16, fontFamily: fonts.medium, color: colors.textPrimary },
+  petRowName: { fontSize: 16, fontFamily: fonts.medium, color: colors.textPrimary },
   petActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   input: {

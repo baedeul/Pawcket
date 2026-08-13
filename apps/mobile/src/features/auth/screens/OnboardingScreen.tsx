@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   Button,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,9 +14,12 @@ import {
   View,
 } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import * as ImagePicker from 'expo-image-picker';
 
 import { authService, isOldEnough, type ConsentInput } from '../services/auth-service';
 import { petService } from '@/features/pets/services/pet-service';
+import { useActivePet } from '@/features/pets/active-pet-context';
+import { isValidHandle, suggestHandle } from '@/domain/pet-handle';
 import { Screen } from '@/components/Screen';
 import { colors, fonts, radius } from '@/theme';
 
@@ -23,9 +27,12 @@ const CONSENT_DOC_VERSION = 'v1';
 
 type Step = 'profile' | 'pet' | 'ready';
 
+/** 온보딩 Ready 분기 목적지 (Design v2.0 §5.3 — KPI 퍼널 시작점) */
+export type OnboardingExit = '홈' | '오늘';
+
 interface Props {
   signedIn: boolean;
-  onProfileCreated: () => void;
+  onProfileCreated: (initialTab: OnboardingExit) => void;
 }
 
 export function OnboardingScreen({ signedIn, onProfileCreated }: Props) {
@@ -296,9 +303,46 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
 }
 
 function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
+  const { setActivePetId } = useActivePet();
   const [name, setName] = useState('');
   const [species, setSpecies] = useState<'dog' | 'cat'>('dog');
+  const [handle, setHandle] = useState('');
+  const [handleTouched, setHandleTouched] = useState(false);
+  const [handleHint, setHandleHint] = useState<string | null>(null);
+  const [breed, setBreed] = useState('');
+  const [bio, setBio] = useState('');
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  /** 이름 기반 자동 제안 — 사용자가 직접 수정하기 전까지만 (한글 이름은 서버 자동 생성) */
+  const onNameChange = (next: string) => {
+    setName(next);
+    if (!handleTouched) setHandle(suggestHandle(next));
+  };
+
+  const checkHandleAvailability = async () => {
+    const value = handle.trim();
+    if (!value) {
+      setHandleHint(null);
+      return;
+    }
+    if (!isValidHandle(value)) {
+      setHandleHint('소문자·숫자·_.만, 3~30자예요');
+      return;
+    }
+    const result = await petService.checkHandle(value);
+    if (result.ok) setHandleHint(result.value ? '사용할 수 있어요' : '이미 사용 중이에요');
+  };
+
+  const pickAvatar = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.9,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (!result.canceled && result.assets[0]) setAvatarUri(result.assets[0].uri);
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -306,14 +350,16 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
       <Text style={styles.title} testID="onboarding-pet-title">
         우리 아이를 소개해 주세요
       </Text>
-      <Text style={styles.subtitle}>등록하면 종에 맞는 기본 돌봄 루틴이 준비돼요.</Text>
+      <Text style={styles.subtitle}>
+        이 아이의 프로필과 타임라인이 만들어지고, 기본 미션이 준비돼요.
+      </Text>
 
       <Text style={styles.label}>이름</Text>
       <TextInput
         style={styles.input}
         placeholder="몽이"
         value={name}
-        onChangeText={setName}
+        onChangeText={onNameChange}
         testID="onboarding-pet-name-input"
         accessibilityLabel="반려동물 이름"
       />
@@ -338,6 +384,59 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
         ))}
       </View>
 
+      <Text style={styles.label}>Pawcket ID (@handle) — 비워두면 자동으로 만들어져요</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="choco"
+        autoCapitalize="none"
+        autoCorrect={false}
+        value={handle}
+        onChangeText={(next) => {
+          setHandleTouched(true);
+          setHandle(next.toLowerCase());
+          setHandleHint(null);
+        }}
+        onEndEditing={() => void checkHandleAvailability()}
+        testID="onboarding-pet-handle-input"
+        accessibilityLabel="펫 handle"
+      />
+      {handleHint && <Text style={styles.hint}>{handleHint}</Text>}
+
+      <Text style={styles.label}>품종 (선택)</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="골든리트리버"
+        value={breed}
+        onChangeText={setBreed}
+        testID="onboarding-pet-breed-input"
+        accessibilityLabel="품종"
+      />
+
+      <Text style={styles.label}>한 줄 소개 (선택)</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="산책을 세상에서 제일 좋아해요"
+        value={bio}
+        onChangeText={setBio}
+        maxLength={200}
+        testID="onboarding-pet-bio-input"
+        accessibilityLabel="한 줄 소개"
+      />
+
+      <Pressable
+        onPress={pickAvatar}
+        testID="onboarding-pet-avatar"
+        accessibilityRole="button"
+        accessibilityLabel="프로필 사진 선택"
+        style={styles.avatarPick}
+      >
+        {avatarUri ? (
+          <Image source={{ uri: avatarUri }} style={styles.avatarPreview} />
+        ) : (
+          <Text style={styles.avatarPickText}>📷 프로필 사진 추가 (선택)</Text>
+        )}
+      </Pressable>
+
       <Button
         testID="onboarding-pet-submit"
         title={busy ? '등록 중…' : '등록하고 다음'}
@@ -347,17 +446,36 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
             Alert.alert('이름을 입력해 주세요');
             return;
           }
+          const trimmedHandle = handle.trim();
+          if (trimmedHandle && !isValidHandle(trimmedHandle)) {
+            Alert.alert('handle을 확인해 주세요', '소문자·숫자·_.만, 3~30자예요.');
+            return;
+          }
           setBusy(true);
+          // 아바타는 EXIF 소거 경로(media-ingest)로 먼저 업로드 — 실패해도 등록은 진행
+          let avatarPath: string | null = null;
+          if (avatarUri) {
+            const uploaded = await petService.uploadAvatar(avatarUri);
+            if (uploaded.ok) avatarPath = uploaded.value;
+          }
           const result = await petService.createPet({
             name: name.trim(),
             species,
             birthdate: null,
             weight_kg: null,
             neutered: null,
+            handle: trimmedHandle || null,
+            breed: breed.trim() || null,
+            bio: bio.trim() || null,
+            avatarPath,
           });
           setBusy(false);
-          if (result.ok) onDone(result.value.name);
-          else Alert.alert('등록 실패', result.error.message);
+          if (result.ok) {
+            setActivePetId(result.value.id); // 첫 펫 = 활성 펫 (Design v2.0 §5.2)
+            onDone(result.value.name);
+          } else {
+            Alert.alert('등록 실패', result.error.message);
+          }
         }}
       />
       <Pressable
@@ -372,7 +490,13 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
   );
 }
 
-function ReadyStep({ petName, onStart }: { petName: string | null; onStart: () => void }) {
+function ReadyStep({
+  petName,
+  onStart,
+}: {
+  petName: string | null;
+  onStart: (initialTab: OnboardingExit) => void;
+}) {
   return (
     <View style={[styles.container, styles.readyContainer]} testID="onboarding-ready">
       <Text style={styles.stepBadge}>3 / 3</Text>
@@ -380,10 +504,19 @@ function ReadyStep({ petName, onStart }: { petName: string | null; onStart: () =
       <Text style={styles.title}>준비 완료!</Text>
       <Text style={styles.subtitle}>
         {petName
-          ? `${petName}의 기본 루틴이 오늘 탭에 준비됐어요.\n첫 돌봄을 완료하고 포인트를 받아보세요.`
-          : '오늘 탭에서 반려동물을 등록하면\n맞춤 루틴이 준비돼요.'}
+          ? `${petName}의 프로필과 기본 미션이 준비됐어요.\n첫 미션을 완료하고 친구를 만나보세요.`
+          : '프로필 탭에서 반려동물을 등록하면\n프로필과 맞춤 미션이 준비돼요.'}
       </Text>
-      <Button testID="onboarding-ready-start" title="시작하기" onPress={onStart} />
+      {/* KPI 퍼널 시작 분기 (Design v2.0 §5.3) — testID는 기존 E2E 흐름 01과 호환 */}
+      <Button testID="onboarding-ready-start" title="첫 미션 하러 가기" onPress={() => onStart('오늘')} />
+      <Pressable
+        onPress={() => onStart('홈')}
+        testID="onboarding-ready-explore"
+        accessibilityRole="button"
+        accessibilityLabel="친구들 구경하기"
+      >
+        <Text style={styles.skip}>친구들 구경하기</Text>
+      </Pressable>
     </View>
   );
 }
@@ -446,6 +579,19 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   readyEmoji: { fontSize: 48, marginBottom: 8 },
+  avatarPick: {
+    marginTop: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.cardBorder,
+    borderRadius: radius.card,
+    padding: 16,
+    backgroundColor: colors.card,
+  },
+  avatarPreview: { width: 96, height: 96, borderRadius: 48 },
+  avatarPickText: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },
   appleButton: { height: 48, marginBottom: 8 },
   // 카카오·Google은 브랜드 가이드가 색을 지정한다 — theme 토큰을 쓰지 않는 유일한 자리다.
   // 높이·라운드는 Apple 버튼(48 / 8)에 맞춰 세 버튼이 한 덩어리로 보이게 한다.

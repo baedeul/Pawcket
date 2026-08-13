@@ -17,6 +17,7 @@ appId: ${MAESTRO_APP_ID}
 
 # clearState는 쓰지 않는다 — dev-client의 저장된 개발 서버 주소까지 지워
 # 앱 대신 런처가 뜨는 것을 실행으로 확인했다. 대신 로그인 상태면 UI로 로그아웃한다.
+# v2.0: 로그아웃은 보호자 설정 시트 안에 있다 (ProfileScreen 개편 — Design v2.0 §5.1)
 - runFlow:
     when:
       visible:
@@ -24,6 +25,13 @@ appId: ${MAESTRO_APP_ID}
     commands:
       - tapOn:
           id: 'tab-profile'
+      - tapOn:
+          id: 'profile-guardian-settings'
+      - scrollUntilVisible:
+          element:
+            id: 'profile-signout'
+          direction: DOWN
+          timeout: 20000
       - tapOn:
           id: 'profile-signout'
 

@@ -1,0 +1,294 @@
+// Presentation: 숏폼 탭 — 세로 페이징 영상 피드 + 업로드 (PRD v2.0 §7.3, Design v2.0 §5.1)
+// AI 릴스 생성(게이트 2)은 이 탭에 진입점이 추가된다. V1은 사용자 업로드만.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  Button,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ViewToken,
+} from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import * as ImagePicker from 'expo-image-picker';
+
+import { shortsService, type ShortPost } from '../services/shorts-service';
+import { feedService } from '@/features/feed/services/feed-service';
+import { CommentsModal } from '@/features/feed/components/CommentsModal';
+import { ReportSheet } from '@/features/feed/components/ReportSheet';
+import { useActivePet } from '@/features/pets/active-pet-context';
+import { Screen } from '@/components/Screen';
+import { colors, fonts, radius } from '@/theme';
+
+const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
+
+export function ShortsScreen() {
+  const queryClient = useQueryClient();
+  const { activePetId } = useActivePet();
+  const [listHeight, setListHeight] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [commentsPost, setCommentsPost] = useState<string | null>(null);
+  const [reportPost, setReportPost] = useState<ShortPost | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const shortsQuery = useQuery({
+    queryKey: ['shorts'],
+    queryFn: async () => {
+      const result = await shortsService.listShorts();
+      if (!result.ok) throw new Error(result.error.message);
+      return result.value;
+    },
+  });
+
+  const likesQuery = useQuery({
+    queryKey: ['my-likes-shorts', (shortsQuery.data ?? []).map((p) => p.id).join(',')],
+    enabled: (shortsQuery.data ?? []).length > 0,
+    queryFn: async () => {
+      const result = await feedService.listMyLikes(shortsQuery.data!.map((p) => p.id));
+      return result.ok ? result.value : new Set<string>();
+    },
+  });
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['shorts'] });
+    queryClient.invalidateQueries({ queryKey: ['my-likes-shorts'] });
+  };
+
+  const onViewableItemsChanged = useRef(
+    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+      const first = viewableItems[0];
+      if (first?.index != null) setActiveIndex(first.index);
+    },
+  );
+
+  const pickAndUpload = useCallback(async () => {
+    if (!activePetId) {
+      Alert.alert('반려동물을 먼저 등록해 주세요', '숏폼은 내 펫 명의로 올라가요.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['videos'],
+      videoMaxDuration: 60,
+      quality: 1,
+    });
+    if (result.canceled || !result.assets[0]) return;
+    setUploading(true);
+    const uploaded = await shortsService.upload({
+      uri: result.assets[0].uri,
+      petId: activePetId,
+      body: null,
+    });
+    setUploading(false);
+    if (uploaded.ok) {
+      Alert.alert('업로드 완료!', '숏폼이 게시됐어요.');
+      refresh();
+    } else {
+      Alert.alert('업로드 실패', uploaded.error.message);
+    }
+  }, [activePetId]);
+
+  const shorts = shortsQuery.data ?? [];
+
+  return (
+    <Screen>
+      <View style={styles.container} onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}>
+        {shorts.length === 0 ? (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>
+              아직 숏폼이 없어요.{'\n'}우리 아이의 첫 순간을 영상으로 올려보세요!
+            </Text>
+          </View>
+        ) : (
+          listHeight > 0 && (
+            <FlatList
+              data={shorts}
+              keyExtractor={(p) => p.id}
+              pagingEnabled
+              showsVerticalScrollIndicator={false}
+              snapToInterval={listHeight}
+              decelerationRate="fast"
+              onViewableItemsChanged={onViewableItemsChanged.current}
+              viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
+              renderItem={({ item, index }) => (
+                <ShortItem
+                  post={item}
+                  height={listHeight}
+                  active={index === activeIndex}
+                  liked={likesQuery.data?.has(item.id) ?? false}
+                  onLike={async () => {
+                    if (!activePetId) {
+                      Alert.alert('반려동물을 먼저 등록해 주세요');
+                      return;
+                    }
+                    await feedService.toggleLike(item.id, activePetId);
+                    refresh();
+                  }}
+                  onComments={() => setCommentsPost(item.id)}
+                  onReport={() => setReportPost(item)}
+                />
+              )}
+            />
+          )
+        )}
+        <View style={styles.uploadButton}>
+          <Button
+            title={uploading ? '업로드 중…' : '영상 올리기'}
+            disabled={uploading}
+            onPress={() => void pickAndUpload()}
+          />
+        </View>
+      </View>
+      <CommentsModal
+        postId={commentsPost}
+        onClose={() => setCommentsPost(null)}
+        onChanged={refresh}
+      />
+      <ReportSheet
+        post={reportPost}
+        onClose={() => setReportPost(null)}
+        onSelect={(reason) => {
+          const target = reportPost;
+          setReportPost(null);
+          if (target) {
+            void feedService.report('post', target.id, reason).then(() => {
+              Alert.alert('신고가 접수됐어요');
+              refresh();
+            });
+          }
+        }}
+        onBlockAuthor={() => {
+          const target = reportPost;
+          setReportPost(null);
+          if (target?.actor_user_id) {
+            void feedService.blockUser(target.actor_user_id).then(refresh);
+          }
+        }}
+      />
+    </Screen>
+  );
+}
+
+function ShortItem({
+  post,
+  height,
+  active,
+  liked,
+  onLike,
+  onComments,
+  onReport,
+}: {
+  post: ShortPost;
+  height: number;
+  active: boolean;
+  liked: boolean;
+  onLike: () => void;
+  onComments: () => void;
+  onReport: () => void;
+}) {
+  const video = post.post_media.find((m) => m.media_type === 'video');
+  const uri = video ? MEDIA_BASE + video.storage_path : null;
+
+  // 음소거 기본 시작 (Design v2.0 §5.4) — 탭으로 해제
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = true;
+    p.muted = true;
+  });
+
+  // 화면에 보이는 항목만 재생 — 이탈 시 일시정지 (렌더 밖 side effect)
+  useEffect(() => {
+    if (active) {
+      player.play();
+    } else {
+      player.pause();
+    }
+  }, [active, player]);
+
+  return (
+    <View style={[styles.item, { height }]}>
+      {uri && (
+        <Pressable
+          style={styles.videoWrap}
+          onPress={() => {
+            player.muted = !player.muted;
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="소리 켜기/끄기"
+        >
+          <VideoView player={player} style={styles.video} contentFit="cover" nativeControls={false} />
+        </Pressable>
+      )}
+
+      <View style={styles.overlay}>
+        <Text style={styles.author}>
+          {post.author_pet ? `${post.author_pet.name} @${post.author_pet.handle}` : '삭제된 프로필'}
+        </Text>
+        {post.challenge && <Text style={styles.challengeTag}>🏆 {post.challenge.title}</Text>}
+        {post.body != null && (
+          <Text style={styles.body} numberOfLines={2}>
+            {post.body}
+          </Text>
+        )}
+      </View>
+
+      <View style={styles.rail}>
+        <Pressable onPress={onLike} style={styles.railButton} accessibilityRole="button" accessibilityLabel="좋아요">
+          <Text style={[styles.railText, liked && styles.railLiked]}>
+            {liked ? '♥' : '♡'}
+            {'\n'}
+            {post.like_count}
+          </Text>
+        </Pressable>
+        <Pressable onPress={onComments} style={styles.railButton} accessibilityRole="button" accessibilityLabel="댓글">
+          <Text style={styles.railText}>💬{'\n'}{post.comment_count}</Text>
+        </Pressable>
+        <Pressable
+          onPress={onReport}
+          style={styles.railButton}
+          testID="short-report"
+          accessibilityRole="button"
+          accessibilityLabel="이 영상 신고"
+        >
+          <Text style={styles.railText}>신고</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#000000' },
+  item: { width: '100%', backgroundColor: '#000000' },
+  videoWrap: { ...StyleSheet.absoluteFillObject },
+  video: { width: '100%', height: '100%' },
+  overlay: { position: 'absolute', left: 16, right: 80, bottom: 24, gap: 6 },
+  author: { color: '#ffffff', fontSize: 14, fontFamily: fonts.bold },
+  challengeTag: { color: colors.creamOverlay, fontSize: 12, fontFamily: fonts.medium },
+  body: { color: '#ffffff', fontSize: 13, fontFamily: fonts.regular },
+  rail: { position: 'absolute', right: 12, bottom: 40, gap: 18, alignItems: 'center' },
+  railButton: { alignItems: 'center' },
+  railText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontFamily: fonts.medium,
+    textAlign: 'center',
+  },
+  railLiked: { color: colors.coral },
+  uploadButton: {
+    position: 'absolute',
+    top: 8,
+    right: 12,
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    paddingHorizontal: 4,
+  },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  emptyText: {
+    color: '#ffffff',
+    fontFamily: fonts.regular,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+});

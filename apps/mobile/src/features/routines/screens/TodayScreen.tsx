@@ -1,5 +1,6 @@
-// Presentation: 오늘 탭 — Figma 4:5 "Today Content" (PRD 7.2, Design §5.2)
-// Act-1: 서비스 경유 조회(레이어 준수), 낙관적 UI, 완료자 이름, 추모 분리 섹션, 오프라인 배지
+// Presentation: 오늘 탭 — 미션·스트릭 (PRD v2.0 §7.2, Design v2.0 §5.1)
+// v2.0 재포장: 루틴 엔진(낙관적 UI·오프라인 큐·가족 동시성)은 무수정, 표기를 "미션"으로.
+// 스트릭·XP는 서버 단일 소스(get_streak·pet_xp_ledger — 0016), 완료 후 배지 판정 호출.
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +13,7 @@ import { Screen } from '@/components/Screen';
 import { petService, type Pet } from '@/features/pets/services/pet-service';
 import { careService } from '@/features/pets/services/care-service';
 import { settingsService } from '@/features/settings/services/settings-service';
+import { xpService } from '@/features/xp/services/xp-service';
 import { pushService } from '@/services/push';
 import { slotFor } from '@/domain/routine-slots';
 import { colors, fonts, radius } from '@/theme';
@@ -130,6 +132,16 @@ export function TodayScreen() {
     },
   });
 
+  // 스트릭 — 서버 계산 단일 소스 (0016 get_streak, 클라 계산 금지)
+  const streakQuery = useQuery({
+    queryKey: ['streak', pet?.id],
+    enabled: pet != null,
+    queryFn: async () => {
+      const result = await xpService.getStreak(pet!.id);
+      return result.ok ? result.value : 0;
+    },
+  });
+
   const pendingQuery = useQuery({
     queryKey: ['queue-pending'],
     // 큐를 못 읽으면 배지를 감춘다(0). 원인은 서비스가 이미 Sentry로 보고했다.
@@ -193,6 +205,14 @@ export function TodayScreen() {
       Alert.alert('오류', result.error.message);
     } else if (!result.value.isNew && result.value.completedBy !== 'me') {
       Alert.alert('이미 완료됐어요', `${nameOf(result.value.completedBy)}님이 먼저 완료했어요.`);
+    } else if (result.value.isNew) {
+      // 신규 완료 → 서버가 XP를 적립했다. 스트릭 갱신 + 배지 판정 (멱등, 실패 무해)
+      queryClient.invalidateQueries({ queryKey: ['streak', pet.id] });
+      void xpService.claimBadges(pet.id).then((badges) => {
+        if (badges.ok && badges.value.length > 0) {
+          Alert.alert('🏅 배지 획득!', '프로필에서 새 배지를 확인해 보세요.');
+        }
+      });
     }
     queryClient.invalidateQueries({ queryKey: ['routine-logs', pet.id] });
     queryClient.invalidateQueries({ queryKey: ['queue-pending'] });
@@ -241,10 +261,17 @@ export function TodayScreen() {
               </View>
             )}
             <View style={styles.greetingRow}>
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.greetingTitle}>{greeting()}</Text>
                 <Text style={styles.greetingSub}>{pet.name}와 오늘도 건강한 하루를 시작해요</Text>
               </View>
+              {(streakQuery.data ?? 0) > 0 && (
+                <View style={styles.streakBadge}>
+                  <Text style={styles.streakText} testID="today-streak">
+                    🔥 {streakQuery.data}일
+                  </Text>
+                </View>
+              )}
             </View>
 
             <Pressable
@@ -276,7 +303,7 @@ export function TodayScreen() {
             </Pressable>
 
             <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>오늘의 돌봄</Text>
+              <Text style={styles.sectionTitle}>오늘의 미션</Text>
             </View>
           </>
         }
@@ -293,7 +320,7 @@ export function TodayScreen() {
             />
           );
         }}
-        ListEmptyComponent={<Center text="루틴이 없어요. 반려동물을 새로 등록하면 기본 루틴이 생겨요." />}
+        ListEmptyComponent={<Center text="미션이 없어요. 반려동물을 새로 등록하면 기본 미션이 생겨요." />}
         ListFooterComponent={
           <>
             {(upcomingQuery.data?.length ?? 0) > 0 && (
@@ -348,7 +375,14 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   offlineText: { color: colors.streakText, fontSize: 12, fontFamily: fonts.medium },
-  greetingRow: { marginBottom: 16 },
+  greetingRow: { marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  streakBadge: {
+    backgroundColor: colors.streakBg,
+    borderRadius: radius.pill,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  streakText: { color: colors.streakText, fontSize: 13, fontFamily: fonts.bold },
   greetingTitle: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary },
   greetingSub: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 4 },
   petSummary: {

@@ -12,6 +12,12 @@ export type AppErrorCode =
   | 'AUTH_REVERIFY'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
+  /** 펫 handle 중복·형식 위반 (migration 0013 create_pet v2) */
+  | 'HANDLE_TAKEN'
+  /** 챌린지 기간 외 참가 시도 (migration 0017 join_challenge) */
+  | 'CHALLENGE_CLOSED'
+  /** 영상 검증 실패 — 크기·길이·위치 메타 잔존 (video-ingest EF) */
+  | 'VIDEO_REJECTED'
   | 'NETWORK'
   /** 사용자가 시스템 시트를 닫은 경우 — 오류가 아니므로 화면은 조용히 넘긴다 */
   | 'CANCELED'
@@ -53,6 +59,9 @@ const USER_FACING: ReadonlySet<AppErrorCode> = new Set([
   'AUTH_REVERIFY',
   'NETWORK',
   'CANCELED',
+  'HANDLE_TAKEN',
+  'CHALLENGE_CLOSED',
+  'VIDEO_REJECTED',
 ]);
 
 const isUserFacing = (code: AppErrorCode): boolean => USER_FACING.has(code);
@@ -72,6 +81,9 @@ const SERVER_CODES: readonly AppErrorCode[] = [
   'AUTH_REVERIFY',
   'FORBIDDEN',
   'NOT_FOUND',
+  'HANDLE_TAKEN',
+  'CHALLENGE_CLOSED',
+  'VIDEO_REJECTED',
 ];
 
 const asServerCode = (value: unknown): AppErrorCode =>

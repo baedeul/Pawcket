@@ -16,7 +16,8 @@ import { initAnalytics } from '@/services/analytics';
 import { initSentry } from '@/lib/sentry';
 import { authService } from '@/features/auth/services/auth-service';
 import { routineService } from '@/features/routines/services/routine-service-instance';
-import { OnboardingScreen } from '@/features/auth/screens/OnboardingScreen';
+import { OnboardingScreen, type OnboardingExit } from '@/features/auth/screens/OnboardingScreen';
+import { ActivePetProvider } from '@/features/pets/active-pet-context';
 import { MainTabs } from './navigation';
 
 const queryClient = new QueryClient({
@@ -31,6 +32,8 @@ export default function App() {
   });
   const [session, setSession] = useState<Session | null>(null);
   const [hasProfile, setHasProfile] = useState<boolean | null>(null);
+  // 온보딩 Ready 분기 — "첫 미션"은 오늘 탭, 기본은 홈 (Design v2.0 §5.3)
+  const [initialTab, setInitialTab] = useState<OnboardingExit>('홈');
 
   useEffect(() => {
     initSentry();
@@ -84,16 +87,21 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <NavigationContainer>
-          {onboarding ? (
-            <OnboardingScreen
-              signedIn={session != null}
-              onProfileCreated={() => setHasProfile(true)}
-            />
-          ) : (
-            <MainTabs />
-          )}
-        </NavigationContainer>
+        <ActivePetProvider>
+          <NavigationContainer>
+            {onboarding ? (
+              <OnboardingScreen
+                signedIn={session != null}
+                onProfileCreated={(tab) => {
+                  setInitialTab(tab);
+                  setHasProfile(true);
+                }}
+              />
+            ) : (
+              <MainTabs initialTab={initialTab} />
+            )}
+          </NavigationContainer>
+        </ActivePetProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

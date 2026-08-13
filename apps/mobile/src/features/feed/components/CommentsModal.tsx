@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { feedService } from '../services/feed-service';
 import { Center } from '@/components/Center';
 import { Screen } from '@/components/Screen';
+import { useActivePet } from '@/features/pets/active-pet-context';
 import { colors, fonts, radius } from '@/theme';
 
 interface Props {
@@ -25,6 +26,7 @@ interface Props {
 
 export function CommentsModal({ postId, onClose, onChanged }: Props) {
   const queryClient = useQueryClient();
+  const { activePetId } = useActivePet();
   const [body, setBody] = useState('');
 
   const commentsQuery = useQuery({
@@ -39,7 +41,11 @@ export function CommentsModal({ postId, onClose, onChanged }: Props) {
 
   const submit = async () => {
     if (!body.trim() || !postId) return;
-    const result = await feedService.addComment(postId, body.trim());
+    if (!activePetId) {
+      Alert.alert('반려동물을 먼저 등록해 주세요', '댓글은 내 펫 명의로 남아요.');
+      return;
+    }
+    const result = await feedService.addComment(postId, activePetId, body.trim());
     if (!result.ok) {
       Alert.alert('댓글 실패', result.error.message);
       return;
@@ -59,7 +65,11 @@ export function CommentsModal({ postId, onClose, onChanged }: Props) {
           renderItem={({ item }) => (
             <View style={styles.commentRow}>
               <Text style={styles.commentAuthor}>
-                {item.author_id ? '가족·이웃' : '탈퇴한 사용자'}
+                {item.author_pet
+                  ? `${item.author_pet.name} @${item.author_pet.handle}`
+                  : item.actor_user_id
+                    ? '가족·이웃'
+                    : '탈퇴한 사용자'}
               </Text>
               <Text style={styles.commentBody}>{item.body}</Text>
             </View>
