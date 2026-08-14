@@ -87,6 +87,19 @@ FCM·CI 첫 실행·실기 QA)에 묶여 있다 — Act-3는 외부 값 합류�
   Kakao·Google 3종(🔴#11) — Kakao Developers·Google Cloud 콘솔 작업 필요.
 - 통합 테스트 fetch body TS 5.9 lib.dom 비호환(기존 오류) 캐스트 수정 — typecheck green 복구.
 
+### Act-3 재빌드 회귀 (v2.3.3 — 계측 발화 실증, 점수 변동 없음)
+
+- **재빌드**: associated-domains 엔타이틀먼트(applinks 2종)를 네이티브에 반영하고
+  dev-client 재빌드 — 시뮬레이터 바이너리 `__TEXT,__entitlements` 섹션에 구워진 것 실확인.
+- **Maestro iOS 8개 흐름 재통과** (01~05·07·08·09) — 재빌드 후 회귀 무결.
+- **계측 발화 실증**: E2E 회귀 중 PostHog Activity에 앱 발신(`posthog-react-native`)
+  이벤트 실시간 수신 확인 — short_viewed·post_created·challenge_joined·follow_created·
+  guardian_invited·consent_decided·routine_completed/undone·active_pet_switched.
+  관계 형성 퍼널이 실제로 흐른다.
+- **FR-16이 ⚠️로 남는 이유(사유 갱신)**: 키·발화·수신은 전부 실증됐으나 설계 §10의
+  **공통 속성 3종(`pet_id?`·`app_version`·`locale`) 미부착**. identify() 호출 검증도 미실시.
+  이 두 개가 FR-16 ✅ 전환의 잔여 조건이다.
+
 ### Act-1 반영 내역 (v2.2.0 — 전면 재스캔 아님, 해당 항목만 갱신)
 
 **⚠️→✅ 9건 (실행 근거 확보)**
@@ -296,6 +309,7 @@ claim_badges manual 분기(Founding) / throw 금지 eslint 룰 신설 / reports 
 
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
+| 2.3.3 | 2026-08-14 | **재빌드 + E2E 회귀 — 79.1% 유지.** 엔타이틀먼트 반영 재빌드 후 iOS 8흐름 재통과, PostHog에 앱 발신 이벤트 9종 실시간 수신 실증(계측 가동 완결). FR-16 잔여: 공통 속성 3종 부착 + identify 검증 | 메인 세션 (Act-3) |
 | 2.3.2 | 2026-08-14 | **Act-3 합류 완료 — 79.1% 유지, 🔴 12건 중 4건 해소(#3·#4·#5·#7)**. PostHog 키·Sentry DSN 확보(브라우저 이어받기)·eas.json 배선·수집 실수신 검증, short_viewed 발행(태소노미 v2 완결), preflight PostHog·Sentry 통과. 잔여 외부: Kakao/Google(#11)·FCM(#8). 다음 재산정은 재빌드 회귀+계측 발화 확인 후 | 메인 세션 (Act-3) |
 | 2.3.1 | 2026-08-14 | **Act-3 외부 값 합류 1차 — 79.1% 유지** (🔴 트래커 갱신). 0021·0022 원격 적용 preview+production(🔴#3 해소, Supabase MCP), AASA Team ID 실값 배포 + associatedDomains 배선(🔴#7 iOS측 해소), 공유 체인(pawcketapp.com → og-card → DB) 전 구간 실검증. 잔여: assetlinks SHA256·PostHog·Sentry·Kakao/Google 키 | 메인 세션 (Act-3) |
 | 2.3.0 | 2026-08-13 | **Act-2 반영 — 79.1%** (▲9.0). Maestro iOS 8개 흐름 전부 통과 — 신규 07(팔로우)·08(챌린지 참가+태그 인증)·09(숏폼 레일), 02에 XP·스트릭 assert. 실행이 결함 2건을 찾아 수정(홈 피드 숏폼 혼입 → 0022, iOS 접근성 라벨 병합 → 매처 규약). C 53.8→71.2, E 58.8→82.4. 잔여 ⚠️의 2/3가 외부 의존 — Act-3는 외부 값(계측 키·AASA·0021 원격) 합류 | 메인 세션 (Act-2) |
