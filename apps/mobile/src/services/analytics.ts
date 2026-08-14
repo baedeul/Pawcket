@@ -1,5 +1,6 @@
 // Application: 계측 — Design §10 태소노미. 기능 코드와 같은 PR에서 이벤트를 추가한다.
 import PostHog from 'posthog-react-native';
+import Constants from 'expo-constants';
 
 export type AnalyticsEvent =
   | 'signup_started'
@@ -36,6 +37,18 @@ export function initAnalytics(): void {
   const key = process.env.EXPO_PUBLIC_POSTHOG_KEY;
   if (!key) return; // 로컬 개발에서는 미설정 허용
   client = new PostHog(key, { host: 'https://us.i.posthog.com' });
+  // 공통 속성 (Design §10) — pet_id는 setAnalyticsPetId가 활성 펫 전환마다 갱신한다
+  void client.register({
+    app_version: Constants.expoConfig?.version ?? 'unknown',
+    locale: Intl.DateTimeFormat().resolvedOptions().locale ?? 'unknown',
+  });
+}
+
+/** 활성 펫 전환 시 공통 속성 pet_id 갱신 — null이면 속성 제거 (다두 오조작 분석용) */
+export function setAnalyticsPetId(petId: string | null): void {
+  if (!client) return;
+  if (petId) void client.register({ pet_id: petId });
+  else void client.unregister('pet_id');
 }
 
 export function track(

@@ -16,7 +16,7 @@ import {
 } from 'react';
 
 import { authStorage } from '@/lib/auth-storage';
-import { track } from '@/services/analytics';
+import { setAnalyticsPetId, track } from '@/services/analytics';
 
 const STORAGE_KEY = 'pawcket-active-pet-id';
 
@@ -40,7 +40,10 @@ export function ActivePetProvider({ children }: { children: ReactNode }) {
     authStorage
       .getItem(STORAGE_KEY)
       .then((stored) => {
-        if (mounted && stored) setActivePetIdState(stored);
+        if (mounted && stored) {
+          setActivePetIdState(stored);
+          setAnalyticsPetId(stored); // 복원 세션도 공통 속성 pet_id를 갖는다 (Design §10)
+        }
       })
       .catch(() => {
         // KV를 못 읽어도 앱은 동작한다 — 첫 펫으로 fallback (화면 계층)
@@ -55,6 +58,7 @@ export function ActivePetProvider({ children }: { children: ReactNode }) {
 
   const setActivePetId = useCallback((petId: string | null) => {
     setActivePetIdState(petId);
+    setAnalyticsPetId(petId);
     if (petId) {
       track('active_pet_switched');
       void authStorage.setItem(STORAGE_KEY, petId).catch(() => {});

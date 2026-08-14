@@ -32,7 +32,10 @@
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_4K2cqFqkj2QGPIwg0auTuQ_iCHxC06-",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
         "EXPO_PUBLIC_POSTHOG_KEY": "phc_m4FeRoXAFtxo6RUrUXynHBKMaBwqiaoLjVwKdS5YDxN2",
-        "EXPO_PUBLIC_SENTRY_DSN": "https://bf082b322215c65536017c6e0b12e227@o4511909331402752.ingest.us.sentry.io/4511909345165312"
+        "EXPO_PUBLIC_SENTRY_DSN": "https://bf082b322215c65536017c6e0b12e227@o4511909331402752.ingest.us.sentry.io/4511909345165312",
+        "EXPO_PUBLIC_KAKAO_APP_KEY": "b82d48196b525acd17a0df03d6057360",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "269838842058-rucnni54iquvhkskqca571q0qjvm46as.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "269838842058-3vkh3f9g0f1u09ur7n35g5jth2q7su23.apps.googleusercontent.com"
       }
     },
     "production": {
@@ -42,7 +45,10 @@
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_PBav6QE-Wy8GEutjtngLAQ_mpXBTrFY",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
         "EXPO_PUBLIC_POSTHOG_KEY": "phc_m4FeRoXAFtxo6RUrUXynHBKMaBwqiaoLjVwKdS5YDxN2",
-        "EXPO_PUBLIC_SENTRY_DSN": "https://bf082b322215c65536017c6e0b12e227@o4511909331402752.ingest.us.sentry.io/4511909345165312"
+        "EXPO_PUBLIC_SENTRY_DSN": "https://bf082b322215c65536017c6e0b12e227@o4511909331402752.ingest.us.sentry.io/4511909345165312",
+        "EXPO_PUBLIC_KAKAO_APP_KEY": "b82d48196b525acd17a0df03d6057360",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "269838842058-rucnni54iquvhkskqca571q0qjvm46as.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "269838842058-3vkh3f9g0f1u09ur7n35g5jth2q7su23.apps.googleusercontent.com"
       }
     }
   },

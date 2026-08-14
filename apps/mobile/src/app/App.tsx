@@ -12,7 +12,7 @@ import {
   useFonts,
 } from '@expo-google-fonts/noto-sans-kr';
 
-import { initAnalytics } from '@/services/analytics';
+import { identify, initAnalytics, resetAnalytics } from '@/services/analytics';
 import { initSentry } from '@/lib/sentry';
 import { authService } from '@/features/auth/services/auth-service';
 import { routineService } from '@/features/routines/services/routine-service-instance';
@@ -38,9 +38,15 @@ export default function App() {
   useEffect(() => {
     initSentry();
     initAnalytics();
-    authService.getSession().then(({ data }) => setSession(data.session));
+    authService.getSession().then(({ data }) => {
+      setSession(data.session);
+      // 복원 세션도 계측 주체를 갖는다 — signup 경로의 identify(auth-service)와 짝 (Design §10)
+      if (data.session) identify(data.session.user.id);
+    });
     const { data: sub } = authService.onAuthStateChange(async (_event, next) => {
       setSession(next);
+      if (next) identify(next.user.id);
+      else resetAnalytics(); // 로그아웃 — 익명 상태로 리셋 (계정 간 이벤트 오염 방지)
     });
 
     // 오프라인 큐: 포그라운드 복귀 시 재전송 (멱등키가 중복 흡수 — Design §2.2)
