@@ -5,7 +5,7 @@
 > **Project**: Pawcket
 > **Version**: 0.1.0 (pre-release)
 > **Analyst**: gap-detector agent — 핵심 판정은 메인 세션에서 코드 재확인
-> **Date**: 2026-08-14 (v2.3.1 — Act-3 외부 값 합류 1차)
+> **Date**: 2026-08-14 (v2.3.2 — Act-3 외부 값 합류 완료)
 > **Design Doc**: [pawcket.design.md](../02-design/features/pawcket.design.md) (v2.0)
 > **Plan Doc**: [pawcket.plan.md](../01-plan/features/pawcket.plan.md) (v2.0)
 > **Overall Match Rate**: **79.1%** (✅73 / ⚠️39 / ❌5, 117항목)
@@ -73,6 +73,19 @@ FCM·CI 첫 실행·실기 QA)에 묶여 있다 — Act-3는 외부 값 합류�
   배열에 추가해야 한다.
 - **계측 키(🔴#4·#5)는 차단**: PostHog·Sentry 모두 브라우저 로그아웃 상태 — 로그인/계정
   생성은 자동화 범위 밖. 사용자 로그인 또는 키 값 직접 제공 대기.
+
+### Act-3 반영 내역 3차 (v2.3.2 — 계측 합류, 🔴#4·#5 해소)
+
+- **🔴#4·#5 해소**: 사용자 로그인 후 브라우저 이어받아 PostHog 프로젝트(557851, US)
+  키 확보 + Sentry `pawcketapp/pawcket-mobile`(react-native) 생성·DSN 확보.
+  `eas.json` preview·production 주입(공개 클라이언트 키 규격), dev 프로필은 의도된 no-op 유지.
+  **수집 경로 실검증**: capture `{status:Ok}`·store 이벤트 id 발급 — 키·프로젝트·리전 전부 실동작.
+  앱 발화 검증은 다음 재빌드 회귀에서(계측 코드는 App 마운트 init + 서비스 track 기배선).
+- **태소노미 v2 완결**: 마지막 미발행 이벤트 `short_viewed`를 ShortsScreen 활성 전환에 발행
+  (post_id 속성). 정의 21종 전부 발행 지점 보유.
+- **preflight 부분 통과**: PostHog·Sentry·Supabase 검사 통과. 잔여 실패는
+  Kakao·Google 3종(🔴#11) — Kakao Developers·Google Cloud 콘솔 작업 필요.
+- 통합 테스트 fetch body TS 5.9 lib.dom 비호환(기존 오류) 캐스트 수정 — typecheck green 복구.
 
 ### Act-1 반영 내역 (v2.2.0 — 전면 재스캔 아님, 해당 항목만 갱신)
 
@@ -237,8 +250,8 @@ placeholder라 universal link 무효**. FR-27은 공식 펫 3마리 시드 완�
 | 1 | **영상 위치 메타 검증 실행 0** — `video-ingest` atom 거부·60s·60MB 전부 코드만. 스토어 심사·프라이버시 직결 | 개발 |
 | 2 | **로컬 EF 미서빙 → CI EXIF 게이트 실패 지속** — `edge_runtime=false`, 함수별 선언/main 라우터 필요 (게이트 1 이월) | 개발 |
 | 3 | ~~공식 시드 게시물 0건~~ → **해소(Act-3)**: 0021 원격 적용(preview·production) + 실조회 검증 | ✅ |
-| 4 | **계측 미가동** — PostHog 키 0 + 관계 형성 퍼널 이벤트 6종 미정의 + short_viewed 발행 0 + 공통 속성 미부착 | 개발+외부 |
-| 5 | **crash-free 측정 불가** — Sentry DSN 미배선 (이월) | 외부 |
+| 4 | ~~계측 미가동~~ → **해소(Act-3)**: 키 배선 + capture 실수신 + short_viewed 발행 — 앱 발화 회귀는 다음 재빌드 | ✅ |
+| 5 | ~~crash-free 측정 불가~~ → **해소(Act-3)**: pawcket-mobile DSN 배선 + store 실수신 | ✅ |
 | 6 | **UGC 영상 신고 QA 0 + 펫 신고 UI 부재** | 개발 |
 | 7 | ~~universal link 무효~~ → **해소(Act-3)**: AASA `D77K3TG9LL` + assetlinks SHA256(EAS 키스토어 신규 생성) 모두 실값 배포·라이브 확인 + associatedDomains 배선. 실기 검증만 TestFlight/실기 빌드 대기 | ✅ |
 | 8 | 푸시 실발송 미구현 (이월) | 개발+외부 |
@@ -283,6 +296,7 @@ claim_badges manual 분기(Founding) / throw 금지 eslint 룰 신설 / reports 
 
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
+| 2.3.2 | 2026-08-14 | **Act-3 합류 완료 — 79.1% 유지, 🔴 12건 중 4건 해소(#3·#4·#5·#7)**. PostHog 키·Sentry DSN 확보(브라우저 이어받기)·eas.json 배선·수집 실수신 검증, short_viewed 발행(태소노미 v2 완결), preflight PostHog·Sentry 통과. 잔여 외부: Kakao/Google(#11)·FCM(#8). 다음 재산정은 재빌드 회귀+계측 발화 확인 후 | 메인 세션 (Act-3) |
 | 2.3.1 | 2026-08-14 | **Act-3 외부 값 합류 1차 — 79.1% 유지** (🔴 트래커 갱신). 0021·0022 원격 적용 preview+production(🔴#3 해소, Supabase MCP), AASA Team ID 실값 배포 + associatedDomains 배선(🔴#7 iOS측 해소), 공유 체인(pawcketapp.com → og-card → DB) 전 구간 실검증. 잔여: assetlinks SHA256·PostHog·Sentry·Kakao/Google 키 | 메인 세션 (Act-3) |
 | 2.3.0 | 2026-08-13 | **Act-2 반영 — 79.1%** (▲9.0). Maestro iOS 8개 흐름 전부 통과 — 신규 07(팔로우)·08(챌린지 참가+태그 인증)·09(숏폼 레일), 02에 XP·스트릭 assert. 실행이 결함 2건을 찾아 수정(홈 피드 숏폼 혼입 → 0022, iOS 접근성 라벨 병합 → 매처 규약). C 53.8→71.2, E 58.8→82.4. 잔여 ⚠️의 2/3가 외부 의존 — Act-3는 외부 값(계측 키·AASA·0021 원격) 합류 | 메인 세션 (Act-2) |
 | 2.2.0 | 2026-08-13 | **Act-1 반영 — 70.1%** (▲8.6). 전면 재스캔 아님. 인프라 근본 원인(Colima 미마운트) 해소로 로컬 EF 서빙·통합 테스트 개통 — 위치 atom 거부 실행 검증(🔴#1), CI EXIF 경로 교체(🔴#2), 공식 게시물 시드 로컬 적용(🔴#3 부분). pgTAP 101 assertion(스트릭 6·배지 8·소셜 자산 3·언팔 2 추가). 화면 ❌ 6건을 구현으로 ⚠️ 전환(무한 스크롤·XP 토스트·주체 표시·프로필 편집·펫 신고·숏폼 공유). 설계 역동기화 3건 확정. 잔여 상승분은 E2E 07~09와 외부 의존(#7~#12)에 묶임 | 메인 세션 (Act-1) |
