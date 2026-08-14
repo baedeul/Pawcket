@@ -29,7 +29,10 @@ export type AnalyticsEvent =
   | 'active_pet_switched'
   | 'challenge_joined'
   | 'short_uploaded'
-  | 'short_viewed';
+  | 'short_viewed'
+  // Act-4: 친구 초대 게임화 (FR-28)
+  | 'invite_shared'
+  | 'invite_claimed';
 
 let client: PostHog | null = null;
 

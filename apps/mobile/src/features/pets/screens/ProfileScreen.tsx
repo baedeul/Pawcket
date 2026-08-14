@@ -9,6 +9,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -20,6 +21,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { petService, type Pet } from '../services/pet-service';
 import { useActivePet } from '../active-pet-context';
+import { inviteService } from '@/features/follow/services/invite-service';
 import { isValidHandle } from '@/domain/pet-handle';
 import { authService } from '@/features/auth/services/auth-service';
 import { feedService, type Post } from '@/features/feed/services/feed-service';
@@ -32,6 +34,18 @@ import { colors, fonts, radius } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
 const GRID_COLUMNS = 3;
+
+// 친구 초대 게임화 (FR-28) — 초대 링크 공유. 링크로 가입한 펫과는 자동 맞팔이 된다 (0024).
+async function shareInvite(pet: Pet) {
+  const result = await inviteService.createInviteLink(pet.id, pet.handle);
+  if (!result.ok) {
+    Alert.alert('초대 링크를 만들지 못했어요', result.error.message);
+    return;
+  }
+  await Share.share({
+    message: `🐾 ${pet.name}에게 친구가 필요해요! Pawcket에서 만나요: ${result.value}`,
+  });
+}
 
 export function ProfileScreen() {
   const queryClient = useQueryClient();
@@ -392,6 +406,13 @@ function ProfileHeader({
 
       {activePet && !isMemorial && (
         <Button testID="profile-edit" title="프로필 편집" onPress={onEditProfile} />
+      )}
+      {activePet && !isMemorial && (
+        <Button
+          testID="profile-invite-friend"
+          title={`${activePet.name}의 친구 초대하기`}
+          onPress={() => void shareInvite(activePet)}
+        />
       )}
       <Button
         testID="profile-guardian-settings"

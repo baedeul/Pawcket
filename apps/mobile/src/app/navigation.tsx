@@ -2,7 +2,10 @@
 // 초기 탭은 홈 — SNS 전환의 상징적 결정. 숏폼·발견은 P5·P6에서 실화면으로 교체된다.
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { FC } from 'react';
+import { View } from 'react-native';
 import type { SvgProps } from 'react-native-svg';
+
+import { GlobalPetSwitcher } from '@/features/pets/components/GlobalPetSwitcher';
 
 import { FeedScreen } from '@/features/feed/screens/FeedScreen';
 import { TodayScreen } from '@/features/routines/screens/TodayScreen';
@@ -44,7 +47,9 @@ interface Props {
 
 export function MainTabs({ initialTab = '홈' }: Props) {
   return (
-    <Tab.Navigator
+    <View style={{ flex: 1 }}>
+      <GlobalPetSwitcher />
+      <Tab.Navigator
       initialRouteName={initialTab}
       screenOptions={({ route }) => ({
         headerShown: false,
@@ -68,7 +73,8 @@ export function MainTabs({ initialTab = '홈' }: Props) {
       <Tab.Screen name="오늘" component={TodayScreen} />
       <Tab.Screen name="숏폼" component={ShortsScreen} />
       <Tab.Screen name="발견" component={DiscoverScreen} />
-      <Tab.Screen name="프로필" component={ProfileScreen} />
-    </Tab.Navigator>
+        <Tab.Screen name="프로필" component={ProfileScreen} />
+      </Tab.Navigator>
+    </View>
   );
 }

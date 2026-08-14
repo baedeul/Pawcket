@@ -18,6 +18,10 @@ export type AppErrorCode =
   | 'CHALLENGE_CLOSED'
   /** 영상 검증 실패 — 크기·길이·위치 메타 잔존 (video-ingest EF) */
   | 'VIDEO_REJECTED'
+  /** 초대 코드 미존재·만료 (migration 0024 claim_pet_invite) */
+  | 'INVITE_INVALID'
+  /** 자기 초대(같은 보호자 파밍 포함) 클레임 시도 (migration 0024) */
+  | 'INVITE_SELF'
   | 'NETWORK'
   /** 사용자가 시스템 시트를 닫은 경우 — 오류가 아니므로 화면은 조용히 넘긴다 */
   | 'CANCELED'
@@ -62,6 +66,8 @@ const USER_FACING: ReadonlySet<AppErrorCode> = new Set([
   'HANDLE_TAKEN',
   'CHALLENGE_CLOSED',
   'VIDEO_REJECTED',
+  'INVITE_INVALID',
+  'INVITE_SELF',
 ]);
 
 const isUserFacing = (code: AppErrorCode): boolean => USER_FACING.has(code);
@@ -84,6 +90,8 @@ const SERVER_CODES: readonly AppErrorCode[] = [
   'HANDLE_TAKEN',
   'CHALLENGE_CLOSED',
   'VIDEO_REJECTED',
+  'INVITE_INVALID',
+  'INVITE_SELF',
 ];
 
 const asServerCode = (value: unknown): AppErrorCode =>

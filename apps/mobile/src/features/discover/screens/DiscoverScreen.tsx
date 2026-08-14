@@ -58,6 +58,14 @@ export function DiscoverScreen() {
     },
   });
 
+  const foundingQuery = useQuery({
+    queryKey: ['discover-founding'],
+    queryFn: async () => {
+      const result = await discoverService.listFoundingPets();
+      return result.ok ? result.value : [];
+    },
+  });
+
   const challengesQuery = useQuery({
     queryKey: ['challenges-active'],
     queryFn: async () => {
@@ -127,6 +135,41 @@ export function DiscoverScreen() {
                       />
                     </View>
                   ))
+                )}
+                {(foundingQuery.data ?? []).length > 0 && (
+                  <View testID="discover-founding">
+                    <Text style={styles.sectionTitle}>Founding Pets 🐾</Text>
+                    <Text style={styles.foundingSub}>파켓의 시작을 함께한 친구들이에요.</Text>
+                    <FlatList
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      data={foundingQuery.data ?? []}
+                      keyExtractor={(p) => p.id}
+                      contentContainerStyle={styles.foundingRow}
+                      renderItem={({ item }) => (
+                        <Pressable
+                          style={styles.foundingChip}
+                          onPress={() => setProfilePet(item.id)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Founding Pet ${item.name} 프로필 보기`}
+                        >
+                          {item.avatar_path ? (
+                            <Image
+                              source={{ uri: MEDIA_BASE + item.avatar_path }}
+                              style={styles.foundingAvatar}
+                            />
+                          ) : (
+                            <View style={[styles.foundingAvatar, styles.petAvatarFallback]}>
+                              <Text style={styles.petAvatarFace}>•ᴥ•</Text>
+                            </View>
+                          )}
+                          <Text style={styles.foundingName} numberOfLines={1}>
+                            {item.name}
+                          </Text>
+                        </Pressable>
+                      )}
+                    />
+                  </View>
                 )}
                 <Text style={styles.sectionTitle}>새 친구를 만나보세요</Text>
               </>
@@ -198,6 +241,23 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   challengeItem: { marginBottom: 8 },
+  foundingSub: {
+    fontSize: 12,
+    fontFamily: fonts.regular,
+    color: colors.textSecondary,
+    marginTop: -6,
+    marginBottom: 10,
+  },
+  foundingRow: { gap: 14, paddingBottom: 4 },
+  foundingChip: { alignItems: 'center', width: 64 },
+  foundingAvatar: { width: 56, height: 56, borderRadius: 20 },
+  foundingName: {
+    fontSize: 11,
+    fontFamily: fonts.medium,
+    color: colors.textPrimary,
+    marginTop: 4,
+    maxWidth: 64,
+  },
   petRow: {
     flexDirection: 'row',
     alignItems: 'center',

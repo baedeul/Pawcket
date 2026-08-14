@@ -73,4 +73,11 @@ values ('e0000000-0000-0000-0000-000000000002',
         'e0000000-0000-0000-0000-000000000001', 'seed/e2e-short.mp4', 'video', 12.0)
 on conflict (id) do nothing;
 
+-- 발견 탭 Founding Pets 섹션 (Act-4, C-15) — 공식 펫에게 founding_pet 배지를 시드해
+-- 섹션 렌더를 검증한다. 실서비스의 배지 부여는 운영 판단(manual: true, 0016).
+insert into public.pet_badges (pet_id, badge_code)
+select p.id, 'founding_pet' from public.pets p
+where p.is_official
+on conflict do nothing;
+
 commit;

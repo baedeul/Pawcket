@@ -41,6 +41,8 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: 'public-profile-close'
 
-# ── 종료 상태: 홈 유지 + 주체 표시(다두 오조작 방지 §5.2)
+# ── 종료 상태: 홈 유지 + 주체 표시(다두 오조작 방지 §5.2) + 전역 펫 스위처(Act-4, C-22)
 - assertVisible:
     id: 'home-acting-as'
+- assertVisible:
+    id: 'global-pet-switcher'

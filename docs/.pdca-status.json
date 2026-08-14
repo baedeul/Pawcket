@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-14T13:13:56.216Z",
+  "lastUpdated": "2026-08-14T18:11:50.844616+00:00",
   "activeFeatures": [
     "pawcket",
     "mobile",
@@ -48,8 +48,8 @@
       },
       "previousPhase": "check",
       "autoAdvanced": true,
-      "matchRate": 79.1,
-      "iterationCount": 2,
+      "matchRate": 82.9,
+      "iterationCount": 4,
       "lastAnalysis": "2026-08-13"
     },
     "mobile": {
@@ -61,9 +61,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:06.169Z",
-        "lastUpdated": "2026-08-14T13:13:56.216Z"
+        "lastUpdated": "2026-08-14T18:01:36.433Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/lib/__tests__/media-ingest-exif.integration.test.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/app/App.tsx"
     },
     "routines": {
       "phase": "do",
@@ -139,7 +139,7 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:29:23.871Z",
-        "lastUpdated": "2026-08-13T08:04:41.998Z"
+        "lastUpdated": "2026-08-14T18:00:46.788Z"
       },
       "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/pets/screens/ProfileScreen.tsx"
     },
@@ -152,9 +152,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:29:42.510Z",
-        "lastUpdated": "2026-08-13T14:28:24.716Z"
+        "lastUpdated": "2026-08-14T17:52:29.603Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/feed/services/feed-service.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/feed/screens/FeedScreen.tsx"
     },
     "points": {
       "phase": "do",
@@ -282,9 +282,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-13T01:39:17.995Z",
-        "lastUpdated": "2026-08-13T01:39:17.995Z"
+        "lastUpdated": "2026-08-14T18:01:11.673Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/follow/services/follow-service.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/follow/components/PendingInviteClaimer.tsx"
     },
     "xp": {
       "phase": "do",
@@ -321,9 +321,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-13T01:58:09.454Z",
-        "lastUpdated": "2026-08-13T07:45:03.472Z"
+        "lastUpdated": "2026-08-14T17:56:13.464Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/discover/services/discover-service.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/discover/screens/DiscoverScreen.tsx"
     },
     "video-ingest": {
       "phase": "do",
@@ -386,7 +386,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-14T13:13:56.216Z"
+    "lastActivity": "2026-08-14T18:01:36.433Z"
   },
   "history": [
     {
@@ -2803,6 +2803,168 @@
     },
     {
       "timestamp": "2026-08-14T13:13:56.216Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:39:58.743Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:40:08.050Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:40:21.741Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:40:23.606Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:40:32.185Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:40:35.737Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:40:46.541Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:52:15.013Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:52:29.603Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:54:24.341Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:54:31.135Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:54:32.679Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:54:41.031Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:55:54.623Z",
+      "feature": "discover",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:56:00.461Z",
+      "feature": "discover",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:56:06.061Z",
+      "feature": "discover",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:56:13.464Z",
+      "feature": "discover",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:59:28.205Z",
+      "feature": "follow",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:59:54.172Z",
+      "feature": "follow",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T17:59:55.859Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T18:00:22.717Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T18:00:39.852Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T18:00:42.050Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T18:00:46.788Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T18:01:11.673Z",
+      "feature": "follow",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T18:01:29.859Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-14T18:01:36.433Z",
       "feature": "mobile",
       "phase": "do",
       "action": "updated"

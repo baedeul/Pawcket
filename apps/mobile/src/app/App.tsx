@@ -18,6 +18,7 @@ import { authService } from '@/features/auth/services/auth-service';
 import { routineService } from '@/features/routines/services/routine-service-instance';
 import { OnboardingScreen, type OnboardingExit } from '@/features/auth/screens/OnboardingScreen';
 import { ActivePetProvider } from '@/features/pets/active-pet-context';
+import { PendingInviteClaimer } from '@/features/follow/components/PendingInviteClaimer';
 import { MainTabs } from './navigation';
 
 const queryClient = new QueryClient({
@@ -94,6 +95,8 @@ export default function App() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <ActivePetProvider>
+          {/* 초대 링크 클레임 (FR-28) — 세션·활성 펫 준비 시점에 자동 맞팔 */}
+          <PendingInviteClaimer signedIn={session != null} />
           <NavigationContainer>
             {onboarding ? (
               <OnboardingScreen

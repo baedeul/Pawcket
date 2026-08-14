@@ -37,6 +37,30 @@ export const discoverService = {
     return ok(data as PetPublicProfile[]);
   },
 
+  /**
+   * Founding Pets — founding_pet 배지 보유 펫 (Design v2.0 §5.1 발견 탭).
+   * pet_badges는 공개 SELECT(0016)라 2단계 조회로 충분하다 (배지 보유 수가 작다).
+   */
+  async listFoundingPets(): Promise<Result<PetPublicProfile[]>> {
+    const { data: badges, error: badgeError } = await supabase
+      .from('pet_badges')
+      .select('pet_id')
+      .eq('badge_code', 'founding_pet')
+      .limit(PAGE_SIZE);
+    if (badgeError) return reported(err('NETWORK', badgeError.message, { cause: badgeError }));
+    const ids = (badges ?? []).map((b) => b.pet_id as string);
+    if (ids.length === 0) return ok([]);
+
+    const { data, error } = await supabase
+      .from('pet_public_profiles')
+      .select('*')
+      .in('id', ids)
+      .eq('status', 'active')
+      .order('follower_count', { ascending: false });
+    if (error) return reported(err('NETWORK', error.message, { cause: error }));
+    return ok(data as PetPublicProfile[]);
+  },
+
   /** 추천 펫 — 팔로워순 + 공식 계정, 내 펫 제외 (V1 단순 규칙) */
   async listRecommended(excludePetIds: string[]): Promise<Result<PetPublicProfile[]>> {
     let query = supabase

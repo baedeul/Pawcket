@@ -18,6 +18,9 @@ appId: ${MAESTRO_APP_ID}
 - extendedWaitUntil:
     visible: '#7일산책챌린지'
     timeout: 30000
+# Founding Pets 섹션 (Act-4, C-15) — reset-test-data가 공식 펫에 배지를 시드한다
+- assertVisible:
+    id: 'discover-founding'
 - tapOn:
     id: 'challenge-join-walk-7days'
 
