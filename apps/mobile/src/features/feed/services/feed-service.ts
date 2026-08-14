@@ -53,12 +53,16 @@ export const feedService = {
    * For You 세그먼트 — 휴리스틱 점수 정렬 (0018 for_you_feed, security invoker라
    * 차단·상태 필터는 RLS 상속). 펫 미등록 계정도 동작한다 (개인화 없이).
    */
-  async listForYou(activePetId: string | null, before?: string): Promise<Result<Post[]>> {
+  // 오프셋 페이징 (0023) — 점수 정렬에는 created_at 커서가 성립하지 않는다:
+  // 부스트 받은 오래된 글이 1페이지에 오면 그보다 새로운 글이 전부 걸러진다 (pgTAP 14 재현).
+  // 페이지 사이 새 글 유입으로 한 건이 중복될 수 있어 화면이 id로 dedupe한다.
+  async listForYou(activePetId: string | null, offset = 0): Promise<Result<Post[]>> {
     const { data, error } = await supabase
       .rpc('for_you_feed', {
         p_pet_id: activePetId,
-        p_before: before ?? null,
+        p_before: null,
         p_limit: PAGE_SIZE,
+        p_offset: offset,
       })
       .select(POST_SELECT);
     if (error) return reported(err('NETWORK', error.message, { cause: error }));

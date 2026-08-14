@@ -41,22 +41,33 @@ export function FeedScreen() {
   const [reportPost, setReportPost] = useState<Post | null>(null);
   const [profilePet, setProfilePet] = useState<string | null>(null);
 
-  // 무한 스크롤 — created_at keyset 커서 (Design v2.0 §5.4, Act-1에서 화면 연결)
+  // 무한 스크롤 — For You는 오프셋(0023: 점수 정렬엔 created_at 커서가 성립 안 함),
+  // 팔로잉은 시간순 keyset 커서 유지 (Design v2.0 §5.4)
   const feedQuery = useInfiniteQuery({
     queryKey: ['feed', segment, activePetId],
-    initialPageParam: undefined as string | undefined,
+    initialPageParam: undefined as string | number | undefined,
     queryFn: async ({ pageParam }) => {
       const result =
         segment === 'foryou'
-          ? await feedService.listForYou(activePetId, pageParam)
-          : await feedService.listFollowing(activePetId, pageParam);
+          ? await feedService.listForYou(activePetId, (pageParam as number) ?? 0)
+          : await feedService.listFollowing(activePetId, pageParam as string | undefined);
       if (!result.ok) throw new Error(result.error.message);
       return result.value;
     },
-    getNextPageParam: (lastPage) =>
-      lastPage.length >= PAGE_SIZE ? lastPage[lastPage.length - 1]!.created_at : undefined,
+    getNextPageParam: (lastPage, allPages) => {
+      if (lastPage.length < PAGE_SIZE) return undefined;
+      return segment === 'foryou'
+        ? allPages.reduce((n, p) => n + p.length, 0)
+        : lastPage[lastPage.length - 1]!.created_at;
+    },
   });
-  const posts = feedQuery.data?.pages.flat() ?? [];
+  // 오프셋 페이징은 페이지 사이 새 글 유입 시 한 건이 중복될 수 있다 — id로 dedupe
+  const posts = (() => {
+    const seen = new Set<string>();
+    return (feedQuery.data?.pages.flat() ?? []).filter((p) =>
+      seen.has(p.id) ? false : (seen.add(p.id), true),
+    );
+  })();
 
   // 활성 펫 이름 — "○○(으)로 활동 중" 주체 표시 (Design v2.0 §5.2, 다두 오조작 방지)
   const petsQuery = useQuery({
