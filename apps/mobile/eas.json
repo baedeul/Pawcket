@@ -30,7 +30,9 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://yuowtahjkfzqhcgqluoi.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_4K2cqFqkj2QGPIwg0auTuQ_iCHxC06-",
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_m4FeRoXAFtxo6RUrUXynHBKMaBwqiaoLjVwKdS5YDxN2",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://bf082b322215c65536017c6e0b12e227@o4511909331402752.ingest.us.sentry.io/4511909345165312"
       }
     },
     "production": {
@@ -38,7 +40,9 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://obvptavokimkssaxdmdf.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_PBav6QE-Wy8GEutjtngLAQ_mpXBTrFY",
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_m4FeRoXAFtxo6RUrUXynHBKMaBwqiaoLjVwKdS5YDxN2",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://bf082b322215c65536017c6e0b12e227@o4511909331402752.ingest.us.sentry.io/4511909345165312"
       }
     }
   },

@@ -68,7 +68,8 @@ describe.skipIf(
       const response = await fetch(INGEST_URL!, {
         method: 'POST',
         headers: { Authorization: `Bearer ${TOKEN}` },
-        body: fixture,
+        // TS 5.9 lib.dom은 Uint8Array<ArrayBufferLike>를 BodyInit으로 안 받는다 — 사본으로 좁힌다
+        body: new Uint8Array(fixture).buffer as ArrayBuffer,
       });
       expect(response.status).toBe(201);
       const { data } = (await response.json()) as { data: { storage_path: string } };

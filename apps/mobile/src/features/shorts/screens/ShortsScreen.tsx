@@ -20,6 +20,7 @@ import { feedService } from '@/features/feed/services/feed-service';
 import { CommentsModal } from '@/features/feed/components/CommentsModal';
 import { ReportSheet } from '@/features/feed/components/ReportSheet';
 import { useActivePet } from '@/features/pets/active-pet-context';
+import { track } from '@/services/analytics';
 import { Screen } from '@/components/Screen';
 import { colors, fonts, radius } from '@/theme';
 
@@ -60,7 +61,10 @@ export function ShortsScreen() {
   const onViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: ViewToken[] }) => {
       const first = viewableItems[0];
-      if (first?.index != null) setActiveIndex(first.index);
+      if (first?.index != null) {
+        setActiveIndex(first.index);
+        track('short_viewed', { post_id: (first.item as ShortPost).id });
+      }
     },
   );
 

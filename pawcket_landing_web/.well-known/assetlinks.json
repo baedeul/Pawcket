@@ -4,7 +4,9 @@
     "target": {
       "namespace": "android_app",
       "package_name": "app.pawcket.mobile",
-      "sha256_cert_fingerprints": ["SHA256_FINGERPRINT_TODO"]
+      "sha256_cert_fingerprints": [
+        "C6:53:CC:D0:6A:8A:DE:E4:0F:8C:A3:3F:1C:00:A6:37:C0:D7:77:FA:0D:E5:53:ED:21:B5:78:35:5B:6C:7E:8F"
+      ]
     }
   }
 ]
