@@ -49,9 +49,11 @@
 **Plan §4.1 DoD의 관계 형성 퍼널이 구조적으로 측정 불가.**
 
 **구조적 사실 2건 (점수 밖, 최우선 처리 대상)**
-- **Act-1~4 커밋 31개 미푸시** — CI가 이 코드를 한 번도 검증하지 않았다 (🔴#2 실질 미해소).
-  흐름 07~09는 CI 경로에 존재하지 않고, 9개 흐름을 한 번에 도는 플랫폼이 없다
-  (iOS 목록엔 06이 없고 Android 목록엔 07~09가 없다).
+- ~~Act-1~4 커밋 31개 미푸시~~ → **해소(직후)**: origin/main과 rebase 정리 후 push
+  (`df09d69..fe748fa`, 32커밋). **CI #9 green (2m 24s, completed successfully)** —
+  Act-1~4 전체 코드가 CI를 처음 통과했다. EXIF 게이트(🔴#2) 포함 전 잡 성공.
+  잔여: 흐름 07~09가 CI 경로에 없고, 9개 흐름을 한 번에 도는 플랫폼이 없다
+  (iOS 목록엔 06이 없고 Android 목록엔 07~09가 없다) — e2e.yml 개편 백로그.
 - **eas.json이 preview·production에 동일 PostHog/Sentry 키** — 내부 테스트 이벤트가
   운영 분석에 섞인다. 환경 분리 필요.
 
@@ -324,7 +326,7 @@ placeholder라 universal link 무효**. FR-27은 공식 펫 3마리 시드 완�
 | # | 갭 | 성격 |
 |:--:|---|---|
 | 1 | **영상 위치 메타 검증 실행 0** — `video-ingest` atom 거부·60s·60MB 전부 코드만. 스토어 심사·프라이버시 직결 | 개발 |
-| 2 | **로컬 EF 미서빙 → CI EXIF 게이트 실패 지속** — `edge_runtime=false`, 함수별 선언/main 라우터 필요 (게이트 1 이월) | 개발 |
+| 2 | ~~CI EXIF 게이트 실패 지속~~ → **완결(Act-5)**: Act-1 수정이 push로 처음 실행돼 CI #9 green — serve 경로 EXIF 게이트 실통과 | ✅ |
 | 3 | ~~공식 시드 게시물 0건~~ → **해소(Act-3)**: 0021 원격 적용(preview·production) + 실조회 검증 | ✅ |
 | 4 | ~~계측 미가동~~ → **해소(Act-3)**: 키 배선 + capture 실수신 + short_viewed 발행 — 앱 발화 회귀는 다음 재빌드 | ✅ |
 | 5 | ~~crash-free 측정 불가~~ → **해소(Act-3)**: pawcket-mobile DSN 배선 + store 실수신 | ✅ |
