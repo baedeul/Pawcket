@@ -58,15 +58,25 @@ export function ShortsScreen() {
     queryClient.invalidateQueries({ queryKey: ['my-likes-shorts'] });
   };
 
+  // short_viewed는 "떠날 때" 발행한다 — watched_ms(체류시간)가 §10 페이로드다.
+  const viewingRef = useRef<{ id: string; since: number } | null>(null);
+  const flushShortView = (nextId: string | null) => {
+    const prev = viewingRef.current;
+    if (prev && prev.id !== nextId) {
+      track('short_viewed', { post_id: prev.id, watched_ms: Date.now() - prev.since });
+    }
+    viewingRef.current = nextId ? { id: nextId, since: Date.now() } : null;
+  };
   const onViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: ViewToken[] }) => {
       const first = viewableItems[0];
       if (first?.index != null) {
         setActiveIndex(first.index);
-        track('short_viewed', { post_id: (first.item as ShortPost).id });
+        flushShortView((first.item as ShortPost).id);
       }
     },
   );
+  useEffect(() => () => flushShortView(null), []); // 탭 이탈·언마운트 시 마지막 시청분 발행
 
   const pickAndUpload = useCallback(async () => {
     if (!activePetId) {
@@ -218,6 +228,7 @@ function ShortItem({
           onPress={() => {
             player.muted = !player.muted;
           }}
+          testID="short-video"
           accessibilityRole="button"
           accessibilityLabel="소리 켜기/끄기"
         >
@@ -238,14 +249,21 @@ function ShortItem({
       </View>
 
       <View style={styles.rail}>
-        <Pressable onPress={onLike} style={styles.railButton} accessibilityRole="button" accessibilityLabel="좋아요">
+        {/* 라벨에 카운트 포함 — iOS 라벨 병합 규약상 E2E가 상태 전환을 관측하는 유일한 경로 */}
+        <Pressable
+          onPress={onLike}
+          style={styles.railButton}
+          testID="short-like"
+          accessibilityRole="button"
+          accessibilityLabel={`좋아요 ${post.like_count}`}
+        >
           <Text style={[styles.railText, liked && styles.railLiked]}>
             {liked ? '♥' : '♡'}
             {'\n'}
             {post.like_count}
           </Text>
         </Pressable>
-        <Pressable onPress={onComments} style={styles.railButton} accessibilityRole="button" accessibilityLabel="댓글">
+        <Pressable onPress={onComments} style={styles.railButton} testID="short-comments" accessibilityRole="button" accessibilityLabel="댓글">
           <Text style={styles.railText}>💬{'\n'}{post.comment_count}</Text>
         </Pressable>
         <Pressable

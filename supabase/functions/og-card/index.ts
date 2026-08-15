@@ -8,6 +8,37 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const APP_SCHEME = 'pawcket://';
 const SITE_NAME = 'Pawcket';
 
+// share_card_opened (§10) — 공유 카드가 열린 횟수. 익명 서버측 발행 (수신자 식별 불가·불필요).
+// POSTHOG_PROJECT_KEY 미설정(로컬·CI)이면 no-op. 실패해도 응답을 막지 않는다.
+function captureShareCardOpened(kind: 'post' | 'pet', target: string): void {
+  // phc_는 공개 write-only 키(앱 바이너리에 동일 키 포함) — 시크릿이 아니라 상수다.
+  // 로컬·CI는 SUPABASE_URL이 localhost라 env 게이트로 발행을 막는다.
+  const isLocal = (Deno.env.get('SUPABASE_URL') ?? '').includes('localhost') ||
+    (Deno.env.get('SUPABASE_URL') ?? '').includes('127.0.0.1') ||
+    (Deno.env.get('SUPABASE_URL') ?? '').includes('kong');
+  const key = Deno.env.get('POSTHOG_PROJECT_KEY') ??
+    (isLocal ? null : 'phc_m4FeRoXAFtxo6RUrUXynHBKMaBwqiaoLjVwKdS5YDxN2');
+  if (!key) return;
+  fetch('https://us.i.posthog.com/capture/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      api_key: key,
+      event: 'share_card_opened',
+      distinct_id: 'og-card',
+      properties: { kind, target, env: envFromProjectUrl() },
+    }),
+  }).catch(() => {});
+}
+
+// 배포 대상 프로젝트 ref로 환경 판정 (별도 env 주입 없이 결정적)
+function envFromProjectUrl(): string {
+  const url = Deno.env.get('SUPABASE_URL') ?? '';
+  if (url.includes('obvptavokimkssaxdmdf')) return 'production';
+  if (url.includes('yuowtahjkfzqhcgqluoi')) return 'preview';
+  return 'development';
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   // 경로 규약: /og-card/p/{id} 또는 /og-card/@{handle} (랜딩웹 rewrite가 붙여준다)
@@ -39,6 +70,7 @@ Deno.serve(async (req) => {
     const media = (post.post_media as { storage_path: string; media_type: string }[]).find(
       (m) => m.media_type === 'image',
     );
+    captureShareCardOpened('post', post.id as string);
     return html({
       title: pet ? `${pet.name} (@${pet.handle}) | ${SITE_NAME}` : SITE_NAME,
       description: (post.body as string | null) ?? '동물이 주인공이 되는 소셜 네트워크',
@@ -56,6 +88,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (!pet) return notFound();
 
+    captureShareCardOpened('pet', pet.handle as string);
     return html({
       title: `${pet.name} (@${pet.handle}) | ${SITE_NAME}`,
       description: (pet.bio as string | null) ?? `팔로워 ${pet.follower_count} · ${SITE_NAME}에서 만나요`,

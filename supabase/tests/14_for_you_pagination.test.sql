@@ -6,7 +6,7 @@
 --   ① 페이지 경계 중복 없음  ② 누락 없음(전 페이지 합집합 = 전체)  ③ 순서 일치
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(6);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'a@test.local');
@@ -89,6 +89,22 @@ select is(
    where id::text like 'b0000000-%'),
   9,
   '④ 동률 경계 포함 전량 유일 수집 (7 + 동률 2)'
+);
+
+-- ⑤ 0022 회귀 가드: kind='short'는 홈 For You에서 제외된다
+--    (Act-2가 실행으로 잡은 결함의 자동 검증 — 전면 재스캔이 가드 부재를 지적)
+reset role;
+insert into posts (id, actor_user_id, author_pet_id, body, kind)
+select 'b0000000-0000-0000-0000-0000000000ff', '00000000-0000-0000-0000-000000000001', tp.id,
+       '숏폼은 홈에 안 나온다', 'short'
+from tp;
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';
+select is(
+  (select count(*)::int from for_you_feed((select id from tp), null, 50, 0)
+   where id = 'b0000000-0000-0000-0000-0000000000ff'),
+  0,
+  '⑤ kind=short 홈 피드 제외 (0022 회귀 가드)'
 );
 
 select * from finish();

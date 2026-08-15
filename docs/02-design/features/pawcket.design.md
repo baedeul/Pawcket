@@ -534,11 +534,21 @@ memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알�
 
 ## 10. 계측 이벤트 태소노미 v2 (PRD 25.1)
 
-기존 19종 유지 + 신규. 공통 속성 `pet_id?`, `app_version`, `locale` (기존 미부착 갭은 P2에서 함께 해소).
+기존 19종 유지 + 신규. 공통 속성 `pet_id?`, `app_version`, `locale`, `env`(preview/production
+분리 축 — Act-5에서 추가, Sentry는 `environment` 태그로 동일 분리).
 
-**관계 형성 퍼널(핵심 KPI)**: `pet_created` → `post_created` → `first_reaction_received` → `follow_created{direction}` → `challenge_joined` → (D7 재방문은 PostHog 기본 리텐션)
+**관계 형성 퍼널(핵심 KPI)**: `pet_created` → `post_created` → `first_reaction_received` → `follow_created` → `challenge_joined` → (D7 재방문은 PostHog 기본 리텐션)
 
-신규 이벤트: `follow_created/removed`, `challenge_joined{challenge_slug}`, `challenge_post_created`, `short_uploaded{duration}`, `short_viewed{watched_ms}`, `share_card_opened{target}`, `invite_link_created/converted`, `xp_granted{reason}`(서버 사이드 검토 — V1은 클라 발행), `badge_granted{code}`, `active_pet_switched`, `handle_check{available}`
+신규 이벤트 (Act-5 구현 확정 — 코드가 정본):
+- 클라 발행: `follow_created`/`follow_removed`(direction 속성 대신 이벤트 분리로 확정),
+  `challenge_joined{challenge_slug}`, `challenge_post_created{challenge_id}`,
+  `short_uploaded{duration}`, `short_viewed{post_id, watched_ms}`(이탈 시점 발행),
+  `invite_shared`/`invite_claimed`(구 invite_link_created/converted에서 개명),
+  `xp_granted{source, amount}`, `badge_granted{badge_code}`, `active_pet_switched`,
+  `handle_check{available}`
+- 서버 발행: `first_reaction_received{post_id, reaction, pet_id}` — 받는 쪽 클라가 관찰
+  불가하므로 0025 트리거(pg_net)가 발행, 키는 `analytics_config`(RLS 차단) /
+  `share_card_opened{kind, target}` — og-card EF가 렌더 시 발행
 
 ---
 

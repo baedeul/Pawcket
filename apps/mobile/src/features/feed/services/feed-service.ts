@@ -179,6 +179,9 @@ export const feedService = {
       has_media: media != null,
       is_challenge_proof: input.challengeId != null,
     });
+    if (input.challengeId) {
+      track('challenge_post_created', { challenge_id: input.challengeId });
+    }
     return ok(post.id);
   },
 

@@ -39,8 +39,10 @@ select lives_ok(
   $$ select join_challenge((select id from tch), (select id from tp)) $$,
   '재참가는 멱등 흡수'
 );
+-- E2E 잔류 참가 행이 있을 수 있어 이 테스트의 펫으로 스코프한다 (시드 오염 대비 관행)
 select is(
-  (select count(*)::int from challenge_participants),
+  (select count(*)::int from challenge_participants
+   where pet_id = (select id from tp)),
   1,
   '참가 행 1건 유지'
 );

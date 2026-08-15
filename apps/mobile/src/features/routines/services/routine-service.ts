@@ -174,6 +174,7 @@ export function createRoutineService(getStore: () => Promise<QueueStore>, timezo
 
       const row = data as { log: { id: string }; is_new: boolean; completed_by: string };
       track('routine_completed', { type: ref.type, is_new: row.is_new, offline: false });
+      if (row.is_new) track('xp_granted', { source: 'routine', amount: 10 });
       return ok({
         isNew: row.is_new,
         completedBy: row.completed_by,

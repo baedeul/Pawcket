@@ -102,6 +102,7 @@ export const petService = {
   async checkHandle(handle: string): Promise<Result<boolean>> {
     const { data, error } = await supabase.rpc('check_handle', { p_handle: handle });
     if (error) return err(codeFromRpcHint(error.hint ?? undefined), error.message);
+    track('handle_check', { available: data as boolean });
     return ok(data as boolean);
   },
 

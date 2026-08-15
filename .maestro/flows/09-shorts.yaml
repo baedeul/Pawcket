@@ -1,8 +1,11 @@
-# 흐름 9 — 숏폼 세로 피드 UI (FR-24, PRD v2.0 §7.3) — Act-2 신규
+# 흐름 9 — 숏폼 세로 피드 (FR-24, PRD v2.0 §7.3) — Act-5 재작성
 #
-# 이 머신은 storage-api가 부팅 불가라 실제 영상 업로드·재생은 실기 QA 범위다.
-# 여기서는 시드 숏폼(reset-test-data.sql)이 세로 피드로 렌더되고
-# 액션 레일(좋아요·댓글·공유·신고)과 업로드 진입점이 동작 가능한 상태인지 검증한다.
+# Act-2 초판은 요소 존재만 봤다 — 전면 재스캔이 "존재하지 않는 시드 파일에 전 assert 통과"를
+# 적발(E-17 하향). 이 판은 액션 레일을 실제로 탭한다:
+#   ① 좋아요 토글 → 카운트 전환 (라벨에 카운트 포함 — iOS 라벨 병합 규약)
+#   ② 댓글 작성 → 목록 반영 ③ 업로드 진입점 → 시스템 피커 실기동 ④ 신고 시트 T1
+# 영상 "재생"과 업로드 완주는 이 머신의 storage-api 제약으로 실기 QA 범위다
+# (docs/qa/device-qa-act5.md B-1) — 여기서는 플레이어 컨테이너 존재까지만 본다.
 appId: ${MAESTRO_APP_ID}
 ---
 - launchApp
@@ -14,20 +17,52 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: 'tab-shorts'
 
-# 시드 숏폼 렌더 (author 오버레이 텍스트)
+# 시드 숏폼 렌더 + 플레이어 컨테이너
 - extendedWaitUntil:
     visible: 'E2E 숏폼 시드 — 액션 레일 검증'
     timeout: 30000
 - assertVisible: 'Pawcket Daily @pawcket_daily'
-
-# 액션 레일 + 업로드 진입점
 - assertVisible:
-    id: 'short-share'
-- assertVisible:
-    id: 'short-report'
-- assertVisible: '영상 올리기'
+    id: 'short-video'
 
-# 신고 시트가 숏폼에서도 열리고 T1 사유가 상단 그룹에 있다 (§17.1 — 영상 동일 적용)
+# ── ① 좋아요 실탭 — 계정당 1회 유니크(0015)가 서버에서 강제되는 경로
+- assertVisible: '좋아요 0'
+- tapOn:
+    id: 'short-like'
+- extendedWaitUntil:
+    visible: '좋아요 1'
+    timeout: 15000
+
+# ── ② 댓글 실작성 — 숏폼도 같은 posts 테이블(재사용 자산)임을 실행으로 증명
+- tapOn:
+    id: 'short-comments'
+- extendedWaitUntil:
+    visible: '첫 댓글을 남겨보세요'
+    timeout: 15000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: '따뜻한 댓글을 남겨주세요'
+      - eraseText
+      - inputText: '숏폼 첫 댓글!'
+- tapOn: '등록'
+- extendedWaitUntil:
+    visible: '숏폼 첫 댓글!'
+    timeout: 15000
+- tapOn: '닫기'
+
+# ── ③ 업로드 진입점 — 시스템 사진 피커가 실제로 열린다 (업로드 완주는 실기 QA)
+- tapOn: '영상 올리기'
+- extendedWaitUntil:
+    visible: '취소|Cancel'
+    timeout: 20000
+- tapOn: '취소|Cancel'
+
+# ── ④ 신고 시트 — T1 사유 상단 그룹 (§17.1 영상 동일 적용)
+- extendedWaitUntil:
+    visible:
+      id: 'short-report'
+    timeout: 15000
 - tapOn:
     id: 'short-report'
 - extendedWaitUntil:

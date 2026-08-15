@@ -3,6 +3,7 @@
 import { supabase } from '@/lib/supabase';
 import { codeFromRpcHint, err, ok, type Result } from '@/domain/result';
 import { reported } from '@/services/error-reporter';
+import { track } from '@/services/analytics';
 
 export interface PetLevel {
   xp: number;
@@ -44,6 +45,8 @@ export const xpService = {
   async claimBadges(petId: string): Promise<Result<string[]>> {
     const { data, error } = await supabase.rpc('claim_badges', { p_pet_id: petId });
     if (error) return err(codeFromRpcHint(error.hint ?? undefined), error.message);
-    return ok((data ?? []) as string[]);
+    const granted = (data ?? []) as string[];
+    for (const code of granted) track('badge_granted', { badge_code: code });
+    return ok(granted);
   },
 };

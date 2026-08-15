@@ -44,7 +44,7 @@ export const challengeService = {
   },
 
   /** 참가 — 멱등(재참가 흡수), 기간 외는 CHALLENGE_CLOSED (Design §6.1) */
-  async join(challengeId: string, petId: string): Promise<Result<void>> {
+  async join(challengeId: string, petId: string, slug?: string): Promise<Result<void>> {
     const { error } = await supabase.rpc('join_challenge', {
       p_challenge_id: challengeId,
       p_pet_id: petId,
@@ -56,7 +56,7 @@ export const challengeService = {
       }
       return reported(err(code, error.message));
     }
-    track('challenge_joined');
+    track('challenge_joined', { challenge_slug: slug ?? null });
     return ok(undefined);
   },
 };

@@ -5,11 +5,11 @@
 > **Project**: Pawcket
 > **Version**: 0.1.0 (pre-release)
 > **Analyst**: gap-detector agent — 핵심 판정은 메인 세션에서 코드 재확인
-> **Date**: 2026-08-15 (v2.4.1 — 전면 재스캔 반영)
+> **Date**: 2026-08-16 (v2.4.2 — Act-5)
 > **Design Doc**: [pawcket.design.md](../02-design/features/pawcket.design.md) (v2.0)
 > **Plan Doc**: [pawcket.plan.md](../01-plan/features/pawcket.plan.md) (v2.0)
-> **Overall Match Rate**: **81.2%** (✅74 / ⚠️42 / ❌1, 117항목)
-> **산정 이력**: baseline 리셋 → 61.5% → 70.1% (Act-1) → 79.1% (Act-2·3) → 82.9% (Act-4) → **81.2% (v2.4.1 전면 재스캔 — ✅ 4건 하향)**
+> **Overall Match Rate**: **81.2%** (✅74 / ⚠️42 / ❌1, 117항목 — Act-5는 점수 불변, ⚠️ 사유 대폭 축소)
+> **산정 이력**: baseline 리셋 → 61.5% → 70.1% (Act-1) → 79.1% (Act-2·3) → 82.9% (Act-4) → 81.2% (전면 재스캔 하향) → **81.2% 유지 (v2.4.2 Act-5)**
 
 ---
 
@@ -27,6 +27,31 @@
 | **전체** | **117** | **74** | **42** | **1** | **81.2%** | 79.1% | 70.1% |
 
 산식(v0.1부터 동일): `(✅ + ⚠️×0.5) / 전체` = 95 / 117.
+
+### Act-5 반영 내역 (v2.4.2 — 점수 불변, 재스캔 하향 4건의 사유 축소 + 🔴 3건 해소)
+
+**Maestro 8/8 재통과 + pgTAP 16파일 122 assertion green + CI 재검증 대상 push.**
+
+- **태소노미 v2 완결 (재스캔 지적 7종 전부)**: 클라 `challenge_post_created`·`xp_granted`·
+  `badge_granted`·`handle_check` + 페이로드 정합(`short_viewed{watched_ms}` 체류 측정,
+  `challenge_joined{challenge_slug}`) / **서버 발행 2종** — `first_reaction_received`
+  (0025 pg_net 트리거, **pgTAP 16 6/6**: 자기 반응 제외·첫 1회만·수신 주체·키 미설정 no-op),
+  `share_card_opened`(og-card v2 재배포·라이브 200). **🔴#13 해소** — 관계 형성 퍼널이
+  전 단계 측정 가능해졌다. §10 역동기화 완료(개명 2건 코드 정본 확정).
+- **계측 환경 분리 해소**: 공통 속성 `env` + Sentry `environment` 태그 —
+  eas.json 4개 프로필에 `EXPO_PUBLIC_APP_ENV` 주입, 서버 발행분은 analytics_config
+  환경 라벨(preview/production 원격 시드 완료). 별도 프로젝트 없이 속성 필터로 분리.
+- **흐름 09 재작성 (E-17 ⚠️ 사유 축소)**: 존재-확인을 실탭으로 교체 — 좋아요 0→1
+  서버 왕복(라벨에 카운트 노출), 댓글 작성→목록 반영, 업로드 진입점→시스템 피커
+  실기동, 신고 T1. **잔여: 재생·업로드 완주(storage 제약 — 실기 QA B-1)**.
+- **0022 회귀 가드 신설**: kind='short' 홈 제외를 pgTAP 14-⑤가 지킨다 (재스캔 지적).
+  14 파일명도 실체에 맞게 `for_you_pagination`으로 정정. 11은 E2E 잔류 스코프 보강.
+- **트래커 정리**: 🔴#9(초대·Founding — Act-4 구현+pgTAP)·#10(Maestro 07~09 작성·통과)은
+  실질 해소였는데 갱신 누락 — 해소 표기. **잔여 🔴: #6(영상 신고 QA·펫 신고 UI)·
+  #8(푸시=FCM 외부)·#11(Apple revoke 실기)·#12(법무·운영) 4건.**
+- **FR-16이 그래도 ⚠️인 이유**: 공통 속성 3종+env의 실기 부착 확인(QA E-1)만 남았다.
+  C-22(전환 동작)·주체 표시(4개 시점)·E-17(재생·업로드)도 실기 QA로만 오른다 —
+  **다음 점수 이동은 전부 기기에서 나온다.**
 
 ### 전면 재스캔 (v2.4.1 — gap-detector 전수 대조, Act-4 직후)
 
@@ -374,6 +399,7 @@ claim_badges manual 분기(Founding) / throw 금지 eslint 룰 신설 / reports 
 
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
+| 2.4.2 | 2026-08-16 | **Act-5 — 81.2% 유지, 🔴 3건 해소(#13·#9·#10 정리)**. 태소노미 v2 완결(서버 발행 2종 + pgTAP 16 신설 6/6), 계측 환경 분리(env 속성·Sentry environment), 흐름 09 실탭 재작성(8/8 재통과), 0022 회귀 가드. pgTAP 16파일 122 assertion. 잔여 ⚠️의 점수 이동은 실기 QA 의존 | 메인 세션 (Act-5) |
 | 2.4.1 | 2026-08-15 | **전면 재스캔 — 82.9% → 81.2%** (✅→⚠️ 4건: FR-16·C-22·주체 표시·E-17). 신규 🔴#13(first_reaction_received 부재 = 퍼널 측정 불가), 미푸시 31커밋(CI 미검증), preview/production 계측 키 미분리 적발. targeted 재산정의 편향(존재=근거)을 전수 대조가 교정 | gap-detector (전면 재스캔) |
 | 2.4.0 | 2026-08-15 | **Act-4 — 82.9%** (▲3.8). ❌ 5→1: E-7 keyset 테스트가 실손실 결함을 재현·0023 오프셋 전환(3환경), C-22 전역 스위처·C-15 Founding 섹션(E2E assert 통과), FR-28 초대 게임화(0024+pgTAP 9/9, 딥링크 실기만 잔여 ⚠️). FR-16 계측 ✅(공통 속성+identify), preflight 7종 완전 통과(Kakao/Google 키 발굴·주입 + Android OAuth 클라이언트 생성). Maestro 8/8 재통과. 잔여 ❌ = FR-14 푸시(FCM 외부 3종) | 메인 세션 (Act-4) |
 | 2.3.3 | 2026-08-14 | **재빌드 + E2E 회귀 — 79.1% 유지.** 엔타이틀먼트 반영 재빌드 후 iOS 8흐름 재통과, PostHog에 앱 발신 이벤트 9종 실시간 수신 실증(계측 가동 완결). FR-16 잔여: 공통 속성 3종 부착 + identify 검증 | 메인 세션 (Act-3) |

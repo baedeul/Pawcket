@@ -83,12 +83,12 @@ export function DiscoverScreen() {
     },
   });
 
-  const joinChallenge = async (challengeId: string) => {
+  const joinChallenge = async (challengeId: string, slug: string) => {
     if (!activePetId) {
       Alert.alert('반려동물을 먼저 등록해 주세요', '챌린지는 내 펫 명의로 참가해요.');
       return;
     }
-    const result = await challengeService.join(challengeId, activePetId);
+    const result = await challengeService.join(challengeId, activePetId, slug);
     if (!result.ok) {
       Alert.alert('참가 실패', result.error.message);
       return;
@@ -131,7 +131,7 @@ export function DiscoverScreen() {
                       <ChallengeCard
                         challenge={c}
                         joined={participationsQuery.data?.has(c.id) ?? false}
-                        onJoin={() => void joinChallenge(c.id)}
+                        onJoin={() => void joinChallenge(c.id, c.slug)}
                       />
                     </View>
                   ))
