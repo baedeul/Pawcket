@@ -124,10 +124,11 @@ ${input.image ? `<meta property="og:image" content="${escapeHtml(input.image)}">
 <script>location.href=${JSON.stringify(input.deepLink)};</script>
 </body>
 </html>`;
-  return new Response(body, {
-    status: 200,
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
-  });
+  const headers = new Headers();
+  headers.set('Content-Type', 'text/html; charset=utf-8');
+  headers.set('Cache-Control', 'public, max-age=300');
+  headers.set('X-OG-Card', 'v3');
+  return new Response(body, { status: 200, headers });
 }
 
 function notFound(): Response {

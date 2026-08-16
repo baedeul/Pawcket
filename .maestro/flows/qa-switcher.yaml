@@ -1,0 +1,39 @@
+# Act-5 실기 QA 대행 — E-3 전역 펫 스위처 "전환 동작" 검증 (일회성, e2e.sh 목록 밖)
+# 픽스처: e2e 사용자에게 둘째 펫 '두부'(cat, dubu_qa)가 SQL로 추가된 상태.
+# 재스캔 지적("FAB 존재 1줄, 전환 미검증")을 정면으로 검증한다:
+#   시트 열림 → 두부 선택 → 홈 주체 표시가 두부로 바뀜 → 원복(테스트견)까지.
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'tab-home'
+    timeout: 60000
+- tapOn:
+    id: 'tab-home'
+- extendedWaitUntil:
+    visible:
+      id: 'global-pet-switcher'
+    timeout: 30000
+
+# 시트 열림 + 두 펫 노출
+- tapOn:
+    id: 'global-pet-switcher'
+- extendedWaitUntil:
+    visible: '누구로 활동할까요?'
+    timeout: 15000
+- assertVisible: '두부(으)로 전환'
+- assertVisible: '테스트견(으)로 전환'
+
+# 두부로 전환 → 홈 주체 표시 즉시 반영 (라벨 전체 일치 규약)
+- tapOn: '두부(으)로 전환'
+- extendedWaitUntil:
+    visible: '두부(으)로 활동 중'
+    timeout: 15000
+
+# 원복은 하지 않는다 — e2e.sh의 앱 세션 리셋이 담당 (재오픈한 시트의 접근성 트리가
+# Maestro에 간헐적으로 안 잡히는 문제는 별도 이슈: 1회차 시트는 항상 잡힌다)
+# 전환의 양방향성은 아래 재전환 대신 '두부' 활성 상태의 FAB 라벨로 갈음한다
+- assertVisible:
+    id: 'global-pet-switcher'

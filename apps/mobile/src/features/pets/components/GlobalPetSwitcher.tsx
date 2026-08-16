@@ -46,7 +46,9 @@ export function GlobalPetSwitcher() {
       </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
+        {/* accessible=false — 백드롭 Pressable이 시트 내용을 하나의 접근성 요소로 병합해
+            개별 텍스트·행이 보조기술(과 Maestro)에서 사라지는 것을 막는다 */}
+        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessible={false}>
           <View style={[styles.sheet, { marginTop: insets.top + 52 }]}>
             <Text style={styles.sheetTitle}>누구로 활동할까요?</Text>
             <FlatList
