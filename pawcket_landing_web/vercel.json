@@ -2,17 +2,22 @@
   "headers": [
     {
       "source": "/.well-known/apple-app-site-association",
-      "headers": [{ "key": "Content-Type", "value": "application/json" }]
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        }
+      ]
     }
   ],
   "rewrites": [
     {
       "source": "/p/:id",
-      "destination": "https://obvptavokimkssaxdmdf.supabase.co/functions/v1/og-card/p/:id"
+      "destination": "/api/og?path=/p/:id"
     },
     {
       "source": "/@:handle",
-      "destination": "https://obvptavokimkssaxdmdf.supabase.co/functions/v1/og-card/@:handle"
+      "destination": "/api/og?path=/@:handle"
     }
   ]
 }
