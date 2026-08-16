@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
 
   // 3) 게시물 처리: 기본 삭제, keep_posts면 author 익명화(FK set null이 담당하므로 no-op)
   if (!keep_posts) {
-    const { error } = await admin.from('posts').delete().eq('author_id', userId);
+    const { error } = await admin.from('posts').delete().eq('actor_user_id', userId);
     if (error) return json({ error: { code: 'UNKNOWN', message: error.message } }, 500);
   }
 

@@ -22,6 +22,14 @@ export type AppErrorCode =
   | 'INVITE_INVALID'
   /** 자기 초대(같은 보호자 파밍 포함) 클레임 시도 (migration 0024) */
   | 'INVITE_SELF'
+  /** 주변 후보를 검토하지 않은 길동물 등록 시도 (migration 0026 — 중복 프로필 방지) */
+  | 'DUPLICATE_REVIEW_REQUIRED'
+  /** 종결(구조·입양·사망)·병합된 길동물에 기록 시도 (migration 0026) */
+  | 'ANIMAL_NOT_ACTIVE'
+  /** 신고 킬스위치로 정지된 길동물 (migration 0026) */
+  | 'ANIMAL_SUSPENDED'
+  /** 해당 길동물의 Contributor가 아님 (migration 0026) */
+  | 'NOT_CONTRIBUTOR'
   | 'NETWORK'
   /** 사용자가 시스템 시트를 닫은 경우 — 오류가 아니므로 화면은 조용히 넘긴다 */
   | 'CANCELED'
@@ -68,6 +76,9 @@ const USER_FACING: ReadonlySet<AppErrorCode> = new Set([
   'VIDEO_REJECTED',
   'INVITE_INVALID',
   'INVITE_SELF',
+  'DUPLICATE_REVIEW_REQUIRED',
+  'ANIMAL_NOT_ACTIVE',
+  'ANIMAL_SUSPENDED',
 ]);
 
 const isUserFacing = (code: AppErrorCode): boolean => USER_FACING.has(code);
@@ -92,6 +103,10 @@ const SERVER_CODES: readonly AppErrorCode[] = [
   'VIDEO_REJECTED',
   'INVITE_INVALID',
   'INVITE_SELF',
+  'DUPLICATE_REVIEW_REQUIRED',
+  'ANIMAL_NOT_ACTIVE',
+  'ANIMAL_SUSPENDED',
+  'NOT_CONTRIBUTOR',
 ];
 
 const asServerCode = (value: unknown): AppErrorCode =>

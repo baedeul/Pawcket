@@ -88,6 +88,7 @@ export const feedService = {
       .select(POST_SELECT)
       .eq('status', 'published')
       .neq('kind', 'short') // 숏폼은 숏폼 탭 전용 (0022와 동일 규칙)
+      .eq('subject_type', 'pet') // 길동물은 발견 탭 전용 (0026 — featured 분기로 새는 것 차단)
       .order('created_at', { ascending: false })
       .limit(PAGE_SIZE);
     if (before) query = query.lt('created_at', before);
