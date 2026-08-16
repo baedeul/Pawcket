@@ -73,7 +73,7 @@
 
 **별도 PDCA 사이클 (게이트 2~4)**
 - AI 릴스 생성·템플릿·렌더링 Worker·음원 (게이트 2 — `pawcket-reels`)
-- 길동물 등록·돌봄팀·흐린 지도·Nearby (게이트 3 — `pawcket-care`)
+- 길동물 등록·돌봄팀·흐린 지도·Nearby — **별도 사이클로 착수됨**: [pawcket-care.plan.md](pawcket-care.plan.md) (2026-08-16, PRD v2.1 §7.4 재정의)
 - Plus 구독·크레딧·기부 적립·브랜드 챌린지 유가 전환 (게이트 4 — `pawcket-monetization`)
 
 **이연 (게이트 1′ 제외, 제외 아님 — PRD §27.5)**

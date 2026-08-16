@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-16T05:22:02.284686+00:00",
+  "lastUpdated": "2026-08-16T07:51:14.457909+00:00",
   "activeFeatures": [
     "pawcket",
     "mobile",
@@ -27,7 +27,8 @@
     "video-ingest",
     "shorts",
     "og-card",
-    "main"
+    "main",
+    "api"
   ],
   "primaryFeature": "pawcket",
   "features": {
@@ -376,6 +377,27 @@
         "lastUpdated": "2026-08-13T07:14:33.763Z"
       },
       "lastFile": "/Volumes/DevSSD/dev/lobit/supabase/functions/main/index.ts"
+    },
+    "api": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-08-16T06:39:44.333Z",
+        "lastUpdated": "2026-08-16T06:39:44.333Z"
+      },
+      "lastFile": "/Volumes/DevSSD/dev/lobit/pawcket_landing_web/api/og.js"
+    },
+    "pawcket-care": {
+      "phase": "design",
+      "matchRate": null,
+      "iterationCount": 0,
+      "planDoc": "docs/01-plan/features/pawcket-care.plan.md",
+      "designDoc": "docs/02-design/features/pawcket-care.design.md",
+      "note": "P0(문서) 완료 — P1(0026 스키마) 착수는 별도 승인. 출시 게이트: LBS 신고·파일럿 지역·MOU (코드 외 트랙)"
     }
   },
   "pipeline": {
@@ -386,7 +408,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-16T05:08:19.046Z"
+    "lastActivity": "2026-08-16T06:39:44.333Z"
   },
   "history": [
     {
@@ -3068,6 +3090,12 @@
     {
       "timestamp": "2026-08-16T05:08:19.046Z",
       "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-16T06:39:44.333Z",
+      "feature": "api",
       "phase": "do",
       "action": "updated"
     }
