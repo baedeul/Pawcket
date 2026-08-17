@@ -37,7 +37,17 @@ export type AnalyticsEvent =
   | 'challenge_post_created'
   | 'xp_granted'
   | 'badge_granted'
-  | 'handle_check';
+  | 'handle_check'
+  // pawcket-care V1 (Design §5)
+  | 'animal_registered'
+  | 'animal_candidate_labeled'
+  | 'sighting_confirmed'
+  | 'care_logged'
+  | 'care_warning_shown'
+  | 'care_team_joined'
+  | 'animal_post_created'
+  | 'info_edit_proposed'
+  | 'info_edit_resolved';
 
 let client: PostHog | null = null;
 

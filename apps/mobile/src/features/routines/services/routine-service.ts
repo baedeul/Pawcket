@@ -1,12 +1,13 @@
 // Application: 루틴 서비스 (Design §2.2·§4) — 낙관적 완료 + 오프라인 큐 + 멱등 RPC + 계측
 // Result 반환, throw 금지 (Design §6.2). 화면은 supabase를 직접 만지지 않는다 (§9).
 import { supabase } from '@/lib/supabase';
-import { flushQueue, type QueueItem, type QueueStore } from '@/lib/offline-queue';
+import { type QueueStore } from '@/lib/offline-queue';
 import { newIdempotencyKey } from '@/lib/uuid';
 import { slotFor, type SlotScheme } from '@/domain/routine-slots';
 import { codeFromRpcHint, err, ok, type Result } from '@/domain/result';
 import { track } from '@/services/analytics';
 import { reported } from '@/services/error-reporter';
+import { RPC_TIMEOUT_MS, TIMED_OUT, flushPendingQueue, withTimeout } from '@/services/queue-flush';
 
 export interface CompleteRoutineResult {
   isNew: boolean;
@@ -42,52 +43,7 @@ export interface RoutineLog {
   completed_at: string;
 }
 
-/**
- * 서버 응답을 기다리는 상한.
- *
- * React Native의 fetch에는 기본 타임아웃이 없다. 기내 모드에서는 TCP 연결 타임아웃이
- * 만료될 때까지 프로미스가 매달려 있고, Android 에뮬레이터 실측으로 약 3분이었다.
- * 이 상한이 없으면 아래 complete()의 "실패 시 큐 적재"가 그동안 실행되지 않는다.
- */
-const RPC_TIMEOUT_MS = 8_000;
-
-const TIMED_OUT = Symbol('rpc-timeout');
-
-/**
- * 응답이 제한 시간 안에 오지 않으면 TIMED_OUT을 돌려준다.
- * 거부도 TIMED_OUT으로 접는다 — 호출부가 어차피 오프라인 경로로 보내야 하고,
- * 여기서 던지면 Result 규약이 깨진다 (Design §6.2).
- *
- * 시간이 지난 뒤 원래 요청이 성공하더라도 안전하다. 큐에 넣는 항목이 같은 멱등키를
- * 쓰므로 complete_routine이 서버에서 중복을 흡수한다.
- */
-function withTimeout<T>(work: PromiseLike<T>, ms: number): Promise<T | typeof TIMED_OUT> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(TIMED_OUT), ms);
-    Promise.resolve(work).then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      () => {
-        clearTimeout(timer);
-        resolve(TIMED_OUT);
-      },
-    );
-  });
-}
-
 export function createRoutineService(getStore: () => Promise<QueueStore>, timezone: string) {
-  async function callRpc(item: QueueItem): Promise<'done' | 'retry' | 'drop'> {
-    const result = await withTimeout(supabase.rpc('complete_routine', item.payload), RPC_TIMEOUT_MS);
-    // 응답 없음 → 아직 오프라인. 큐에 남겨 다음 flush에서 다시 보낸다.
-    if (result === TIMED_OUT) return 'retry';
-    const { error } = result;
-    if (!error) return 'done';
-    // 도메인 오류(hint 존재)는 재시도 무의미, 네트워크성 오류만 재시도
-    return error.hint ? 'drop' : 'retry';
-  }
-
   return {
     async listRoutines(petId: string): Promise<Result<Routine[]>> {
       const { data, error } = await supabase
@@ -189,12 +145,9 @@ export function createRoutineService(getStore: () => Promise<QueueStore>, timezo
       * 포그라운드로 돌아올 때마다 터진다. Result로 감싼다 (§6.2).
       */
     async flush(): Promise<Result<{ done: number; retried: number; dropped: number }>> {
-      try {
-        const store = await getStore();
-        return ok(await flushQueue(store, callRpc));
-      } catch (cause) {
-        return reported(err('UNKNOWN', '대기 중인 기록을 전송하지 못했어요.', { cause, report: true }));
-      }
+      // 큐는 하나이고 소비자는 여럿이다 — 종류별 RPC 라우팅은 공유 디스패처가 한다.
+      // (이전엔 종류를 무시하고 complete_routine으로 보내 돌봄 기록이 drop됐다)
+      return flushPendingQueue(getStore);
     },
 
     async pendingCount(): Promise<Result<number>> {
