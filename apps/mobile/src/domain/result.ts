@@ -30,6 +30,10 @@ export type AppErrorCode =
   | 'ANIMAL_SUSPENDED'
   /** 해당 길동물의 Contributor가 아님 (migration 0026) */
   | 'NOT_CONTRIBUTOR'
+  /** 제안자 본인이 자기 수정 제안을 승인 시도 (migration 0027 Wiki) */
+  | 'SELF_APPROVE_FORBIDDEN'
+  /** 같은 필드에 이미 pending 제안이 있거나 이미 처리된 제안 (migration 0027) */
+  | 'EDIT_CONFLICT'
   | 'NETWORK'
   /** 사용자가 시스템 시트를 닫은 경우 — 오류가 아니므로 화면은 조용히 넘긴다 */
   | 'CANCELED'
@@ -79,6 +83,7 @@ const USER_FACING: ReadonlySet<AppErrorCode> = new Set([
   'DUPLICATE_REVIEW_REQUIRED',
   'ANIMAL_NOT_ACTIVE',
   'ANIMAL_SUSPENDED',
+  'EDIT_CONFLICT',
 ]);
 
 const isUserFacing = (code: AppErrorCode): boolean => USER_FACING.has(code);
@@ -107,6 +112,8 @@ const SERVER_CODES: readonly AppErrorCode[] = [
   'ANIMAL_NOT_ACTIVE',
   'ANIMAL_SUSPENDED',
   'NOT_CONTRIBUTOR',
+  'SELF_APPROVE_FORBIDDEN',
+  'EDIT_CONFLICT',
 ];
 
 const asServerCode = (value: unknown): AppErrorCode =>
