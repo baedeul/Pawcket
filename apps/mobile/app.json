@@ -31,7 +31,12 @@
       },
       "permissions": [
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "config": {
+        "googleMaps": {
+          "apiKey": "${EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY}"
+        }
+      }
     },
     "plugins": [
       "expo-sqlite",
@@ -43,7 +48,13 @@
         }
       ],
       "@sentry/react-native",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "주변 길동물을 찾고 목격 위치를 기록하기 위해 위치를 사용해요. 정확한 위치는 공개되지 않아요."
+        }
+      ]
     ],
     "extra": {
       "eas": {

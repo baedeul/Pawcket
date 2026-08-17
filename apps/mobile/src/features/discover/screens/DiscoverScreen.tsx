@@ -14,6 +14,9 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { discoverService } from '../services/discover-service';
+import { AnimalMapSection } from '@/features/care/components/AnimalMapSection';
+import { careService } from '@/features/care/care-singleton';
+import type { NearbyAnimal } from '@/features/care/services/care-service';
 import { challengeService } from '@/features/challenges/services/challenge-service';
 import { ChallengeCard } from '@/features/challenges/components/ChallengeCard';
 import { useActivePet } from '@/features/pets/active-pet-context';
@@ -30,6 +33,8 @@ export function DiscoverScreen() {
   const { activePetId } = useActivePet();
   const [query, setQuery] = useState('');
   const [profilePet, setProfilePet] = useState<string | null>(null);
+  // 발견 탭은 두 세그먼트다: 기존 펫·챌린지 / 주변 길동물 (PRD v2.1 §7.4)
+  const [segment, setSegment] = useState<'pets' | 'animals'>('pets');
 
   const myPetsQuery = useQuery({
     queryKey: ['pets'],
@@ -55,6 +60,16 @@ export function DiscoverScreen() {
         (myPetsQuery.data ?? []).map((p) => p.id),
       );
       return result.ok ? result.value : [];
+    },
+  });
+
+  // 주변 길동물 — 위치 권한은 P4-b에서 붙는다. 스파이크는 기본 지역으로 조회한다.
+  const nearbyQuery = useQuery({
+    queryKey: ['care-nearby'],
+    enabled: segment === 'animals',
+    queryFn: async () => {
+      const result = await careService.listNearby({ lat: 37.5665, lng: 126.978 });
+      return result.ok ? result.value : ([] as NearbyAnimal[]);
     },
   });
 
@@ -99,7 +114,8 @@ export function DiscoverScreen() {
   };
 
   const searching = query.trim().length >= 2;
-  const listData = searching ? (searchQuery.data ?? []) : (recommendedQuery.data ?? []);
+  const listData =
+    segment !== 'pets' ? [] : searching ? (searchQuery.data ?? []) : (recommendedQuery.data ?? []);
 
   return (
     <Screen>
@@ -110,6 +126,58 @@ export function DiscoverScreen() {
         ListHeaderComponent={
           <>
             <Text style={styles.title}>발견</Text>
+            <View style={styles.segments}>
+              <Pressable
+                testID="discover-seg-pets"
+                onPress={() => setSegment('pets')}
+                style={[styles.segment, segment === 'pets' && styles.segmentOn]}
+              >
+                <Text style={[styles.segmentText, segment === 'pets' && styles.segmentTextOn]}>
+                  펫·챌린지
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="discover-seg-animals"
+                onPress={() => setSegment('animals')}
+                style={[styles.segment, segment === 'animals' && styles.segmentOn]}
+              >
+                <Text style={[styles.segmentText, segment === 'animals' && styles.segmentTextOn]}>
+                  주변 길동물
+                </Text>
+              </Pressable>
+            </View>
+
+            {segment === 'animals' && (
+              <>
+                <AnimalMapSection animals={nearbyQuery.data ?? []} />
+                <Text style={styles.sectionTitle}>주변에서 발견된 아이들</Text>
+                {(nearbyQuery.data ?? []).length === 0 && (
+                  <Text style={styles.emptyText}>
+                    {nearbyQuery.isLoading
+                      ? '주변을 살펴보는 중…'
+                      : '아직 이 근처에 기록된 아이가 없어요.'}
+                  </Text>
+                )}
+                {(nearbyQuery.data ?? []).map((a) => (
+                  <View key={a.id} style={styles.animalCard} testID={`animal-card-${a.handle}`}>
+                    <Text style={styles.petName}>
+                      {a.species === 'cat' ? '🐈' : '🐕'} {a.name}
+                    </Text>
+                    <Text style={styles.petMeta}>
+                      약 {a.approx_distance_m}m 근처{a.area_label ? ` · ${a.area_label}` : ''}
+                    </Text>
+                    <Text style={styles.petMeta}>
+                      👥 함께 기록하는 사람 {a.contributor_count}명 · 📖 기록 {a.sighting_count}개
+                    </Text>
+                    <Text style={styles.petMeta}>
+                      {a.fed_today ? '🍚 오늘 밥 먹음' : '🍚 오늘 급식 기록 없음'} ·{' '}
+                      {a.watered_today ? '💧 물 확인됨' : '💧 물 확인 필요'}
+                    </Text>
+                  </View>
+                ))}
+              </>
+            )}
+            {segment === 'pets' && (
             <TextInput
               style={styles.search}
               placeholder="펫 이름이나 @handle로 검색"
@@ -119,8 +187,9 @@ export function DiscoverScreen() {
               testID="discover-search-input"
               accessibilityLabel="펫 검색"
             />
+            )}
 
-            {!searching && (
+            {segment === 'pets' && !searching && (
               <>
                 <Text style={styles.sectionTitle}>진행 중인 챌린지</Text>
                 {(challengesQuery.data ?? []).length === 0 ? (
@@ -174,16 +243,20 @@ export function DiscoverScreen() {
                 <Text style={styles.sectionTitle}>새 친구를 만나보세요</Text>
               </>
             )}
-            {searching && <Text style={styles.sectionTitle}>검색 결과</Text>}
+            {segment === 'pets' && searching && (
+              <Text style={styles.sectionTitle}>검색 결과</Text>
+            )}
           </>
         }
         renderItem={({ item }) => (
           <PetListRow pet={item} onPress={() => setProfilePet(item.id)} />
         )}
         ListEmptyComponent={
-          <Text style={styles.emptyText}>
-            {searching ? '검색 결과가 없어요.' : '아직 추천할 친구가 없어요.'}
-          </Text>
+          segment === 'pets' ? (
+            <Text style={styles.emptyText}>
+              {searching ? '검색 결과가 없어요.' : '아직 추천할 친구가 없어요.'}
+            </Text>
+          ) : null
         }
       />
       <PetPublicProfileModal petId={profilePet} onClose={() => setProfilePet(null)} />
@@ -241,6 +314,26 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   challengeItem: { marginBottom: 8 },
+  segments: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  segment: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+  },
+  segmentOn: { backgroundColor: colors.surfaceGreen, borderColor: colors.primary },
+  segmentText: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary },
+  segmentTextOn: { color: colors.primary },
+  animalCard: {
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    borderRadius: radius.card,
+    padding: 12,
+    marginBottom: 8,
+    backgroundColor: colors.card,
+    gap: 2,
+  },
   foundingSub: {
     fontSize: 12,
     fontFamily: fonts.regular,
