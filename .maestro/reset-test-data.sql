@@ -108,15 +108,25 @@ values
    'active', '88000000-0000-0000-0000-000000000001', now())
 on conflict (id) do update set
   name = excluded.name, species = excluded.species, status = excluded.status,
-  features_text = excluded.features_text, area_label = excluded.area_label;
+  features_text = excluded.features_text, area_label = excluded.area_label,
+  -- sex·neutered도 되돌린다. 흐름 13이 "성별 female → male" 제안을 승인하므로
+  -- 여기서 안 되돌리면 두 번째 실행부터 제안이 이미 반영된 값을 다시 제안한다.
+  sex = excluded.sex, neutered = excluded.neutered;
 
 -- 매 회귀마다 기록을 초깃값으로 되돌린다. 누적되면 흐름 10의 "오늘 밥 기록 없음"
 -- 같은 상태 문구가 이전 실행 결과에 좌우돼 흐름이 자기 자신을 오염시킨다.
 -- 흐름 12가 등록한 아이는 다음 실행에서 사전 비교 후보로 남아 단계 수를 바꾼다
--- (강아지 후보가 1마리 → 2마리가 되면 "다른 아이" 탭을 한 번 더 해야 한다).
--- E2E 계정이 처음 발견한 것만 지운다 — 시드 3마리는 시드 계정 소유라 남는다.
+-- (강아지 후보가 1마리 → 2마리가 되면 "다른 아이" 탭을 한 번 더 해야 해서 흐름이 깨진다).
+--
+-- 처음에는 first_discoverer_id로 골라 지웠는데 하나도 안 지워졌다: 위 블록이 이미
+-- auth.users를 지웠고, 그 FK가 on delete set null이라 발견자가 null이 되어 있었다
+-- (전체 스위트에서만 재현 — 흐름 12 단독 실행은 통과했다).
+-- 그래서 소유자가 아니라 "시드가 아닌 것"을 기준으로 지운다. 이 스크립트는 어차피
+-- 로컬·전용 스테이징 전용이고(파일 머리말), 알려진 상태로 되돌리는 것이 목적이다.
 delete from public.community_animals
-where first_discoverer_id = (select id from auth.users where email = :'email');
+where id not in ('88000000-0000-0000-0000-0000000000a1',
+                 '88000000-0000-0000-0000-0000000000a2',
+                 '88000000-0000-0000-0000-0000000000a3');
 
 -- 일상 게시물도 되돌린다. posts에 남아 있으면 흐름 11의 "아직 일상 기록이 없어요"가
 -- 첫 실행에만 참이 되어, 두 번째 실행부터 게시 성공을 구분할 수 없다.
@@ -160,6 +170,21 @@ values
    extensions.ST_SetSRID(extensions.ST_MakePoint(126.9735, 37.5675), 4326),
    '88000000-0000-0000-0000-0000000000c4', '88000000-0000-0000-0000-0000000000d3',
    now() - interval '5 hours');
+
+-- 흐름 13(Wiki)이 승인할 "남의 제안" 하나. 제안자 본인은 승인할 수 없으므로
+-- (proposed_by <> resolved_by, DB check) E2E 계정이 아니라 시드 계정이 제안해야 한다.
+-- 삼색이의 성별은 시드에서 female이고, 제안은 "그건 사실 수컷이었다"는 정정이다.
+delete from public.animal_info_edits
+where animal_id in ('88000000-0000-0000-0000-0000000000a1',
+                    '88000000-0000-0000-0000-0000000000a2',
+                    '88000000-0000-0000-0000-0000000000a3');
+
+insert into public.animal_info_edits
+  (id, animal_id, field, old_value, new_value, status, proposed_by)
+values ('88000000-0000-0000-0000-0000000000e1',
+        '88000000-0000-0000-0000-0000000000a1',
+        'sex', 'female', 'male', 'pending',
+        '88000000-0000-0000-0000-000000000001');
 
 -- 집계는 트리거가 올려 두지만, 위 delete는 되돌리지 않으므로 실행마다 값이 밀린다.
 -- 시드 계정 1명·기록 N개로 못박아 흐름의 assert가 실행 순서에 무관해지도록 한다.

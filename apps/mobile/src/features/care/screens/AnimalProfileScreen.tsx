@@ -20,9 +20,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { careService } from '../care-singleton';
 import type { CareLogEntry, SightingKind } from '../services/care-service';
+import { InfoEditSheet } from '../components/InfoEditSheet';
 import { ReportSheet } from '@/features/feed/components/ReportSheet';
 import { feedService } from '@/features/feed/services/feed-service';
 import { track } from '@/services/analytics';
+import { currentUserId } from '@/services/session';
 import { Center } from '@/components/Center';
 import { colors, fonts, radius } from '@/theme';
 
@@ -51,6 +53,7 @@ interface Props {
 export function AnimalProfileScreen({ animalId, onClose }: Props) {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
+  const [editing, setEditing] = useState<{ field: string; current: string | null } | null>(null);
   const [tab, setTab] = useState<'daily' | 'care' | 'info'>('daily');
   const [reporting, setReporting] = useState(false);
 
@@ -83,6 +86,15 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
     enabled: animalId != null && tab === 'care',
     queryFn: async () => {
       const r = await careService.getCareReminder(animalId!);
+      return r.ok ? r.value : null;
+    },
+  });
+  // 자기 제안에는 승인 버튼을 띄우지 않는다 — 서버가 반드시 거절하는 버튼이다
+  // (proposed_by <> resolved_by, DB check). 누구인지 알아야 가릴 수 있다.
+  const meQuery = useQuery({
+    queryKey: ['me'],
+    queryFn: async () => {
+      const r = await currentUserId();
       return r.ok ? r.value : null;
     },
   });
@@ -157,27 +169,19 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
     );
   };
 
-  const propose = (field: string, current: string | null) => {
+  const propose = async (field: string, value: string) => {
     if (!animalId) return;
-    Alert.prompt?.(
-      `${FIELD_LABELS[field] ?? field} 수정 제안`,
-      '다른 발견자가 확인하면 반영돼요.',
-      async (value?: string) => {
-        if (!value?.trim()) return;
-        const r = await careService.proposeInfoEdit(
-          { type: 'community_animal', id: animalId },
-          field as 'name',
-          value.trim(),
-        );
-        if (!r.ok) {
-          Alert.alert('제안하지 못했어요', r.error.message);
-          return;
-        }
-        queryClient.invalidateQueries({ queryKey: ['care-edits', animalId] });
-      },
-      'plain-text',
-      current ?? '',
+    setEditing(null);
+    const r = await careService.proposeInfoEdit(
+      { type: 'community_animal', id: animalId },
+      field as 'name',
+      value,
     );
+    if (!r.ok) {
+      Alert.alert('제안하지 못했어요', r.error.message);
+      return;
+    }
+    queryClient.invalidateQueries({ queryKey: ['care-edits', animalId] });
   };
 
   const resolve = async (editId: string, approve: boolean) => {
@@ -341,7 +345,7 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
                     key={field}
                     style={styles.infoRow}
                     testID={`animal-info-${field}`}
-                    onPress={() => propose(field, value ?? null)}
+                    onPress={() => setEditing({ field, current: value ?? null })}
                   >
                     <Text style={styles.infoLabel}>{FIELD_LABELS[field]}</Text>
                     <Text style={styles.infoValue}>{value ?? '모름'}</Text>
@@ -358,14 +362,26 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
                           {FIELD_LABELS[e.field] ?? e.field}: {e.old_value ?? '모름'} →{' '}
                           {e.new_value}
                         </Text>
-                        <View style={styles.editActions}>
-                          <Pressable onPress={() => void resolve(e.id, true)}>
-                            <Text style={styles.approve}>동의</Text>
-                          </Pressable>
-                          <Pressable onPress={() => void resolve(e.id, false)}>
-                            <Text style={styles.reject}>아니에요</Text>
-                          </Pressable>
-                        </View>
+                        {e.proposed_by && e.proposed_by === meQuery.data ? (
+                          <Text style={styles.editMine} testID={`animal-edit-mine-${e.field}`}>
+                            내 제안 · 다른 발견자의 확인을 기다려요
+                          </Text>
+                        ) : (
+                          <View style={styles.editActions}>
+                            <Pressable
+                              onPress={() => void resolve(e.id, true)}
+                              testID={`animal-edit-approve-${e.field}`}
+                            >
+                              <Text style={styles.approve}>동의</Text>
+                            </Pressable>
+                            <Pressable
+                              onPress={() => void resolve(e.id, false)}
+                              testID={`animal-edit-reject-${e.field}`}
+                            >
+                              <Text style={styles.reject}>아니에요</Text>
+                            </Pressable>
+                          </View>
+                        )}
                       </View>
                     ))}
                   </>
@@ -386,6 +402,14 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
           <Text style={styles.closeText}>닫기</Text>
         </Pressable>
       </ScrollView>
+
+      <InfoEditSheet
+        visible={editing != null}
+        fieldLabel={FIELD_LABELS[editing?.field ?? ''] ?? '정보'}
+        currentValue={editing?.current ?? null}
+        onCancel={() => setEditing(null)}
+        onSubmit={(value) => void propose(editing!.field, value)}
+      />
 
       <ReportSheet
         visible={reporting}
@@ -504,6 +528,7 @@ interface AnimalPost {
 }
 
 const styles = StyleSheet.create({
+  editMine: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 6 },
   composer: {
     borderWidth: 1,
     borderColor: colors.cardBorder,

@@ -31,7 +31,8 @@ case "$PLATFORM" in
     FLOWS=(01-onboarding-signup 02-routine-complete-undo 03-consent-toggle
            04-account-delete-guard 05-family-invite
            07-follow 08-challenge 09-shorts
-           10-care-discover 11-care-register 12-care-register-new)
+           10-care-discover 11-care-register 12-care-register-new
+           13-care-wiki)
     DEV_SERVER="${E2E_DEV_SERVER:-http://localhost:8081}"
     ;;
   android)

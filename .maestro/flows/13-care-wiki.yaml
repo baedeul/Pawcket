@@ -1,0 +1,77 @@
+# 흐름 13 — 길동물 정보 Wiki: 수정 제안 → 다른 발견자의 확인 → 반영 (FR-21, PRD v2.1 §10.6)
+#
+# 이 기능의 요지는 "혼자서는 못 바꾼다"다. 중성화·성별 같은 정보는 한 사람의 착각으로
+# 바뀌면 다음 사람의 판단까지 오염시키므로, 제안과 승인을 다른 사람이 해야 한다
+# (DB check: proposed_by <> resolved_by). 그래서 이 흐름은 두 종류를 함께 본다:
+#   ① 시드 계정이 남긴 제안을 E2E 계정이 승인 → 프로필에 반영
+#   ② E2E 계정 자신의 제안에는 승인 버튼이 아예 없다 (서버가 반드시 거절할 버튼)
+#
+# 사전 조건은 흐름 10~12와 같다(시드·시뮬 위치·위치 권한).
+# reset-test-data.sql이 삼색이에 "성별: female → male" 제안 1건을 시드 계정으로 남긴다.
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'tab-discover'
+    timeout: 60000
+- tapOn:
+    id: 'tab-discover'
+- tapOn:
+    id: 'discover-seg-animals'
+- runFlow:
+    when:
+      visible: '주변 길동물을 찾을까요?'
+    commands:
+      - tapOn: '동의하고 계속'
+- extendedWaitUntil:
+    visible:
+      id: 'animal-card-samsek_seed'
+    timeout: 30000
+- tapOn:
+    id: 'animal-card-samsek_seed'
+- extendedWaitUntil:
+    visible:
+      id: 'animal-profile'
+    timeout: 20000
+- tapOn:
+    id: 'animal-tab-info'
+
+# ① 남의 제안 — 승인 버튼이 있고, 누르면 프로필에 반영된다
+- extendedWaitUntil:
+    visible: '확인이 필요한 제안'
+    timeout: 15000
+- assertVisible: '.*성별: female → male.*'
+- assertVisible:
+    id: 'animal-edit-approve-sex'
+- tapOn:
+    id: 'animal-edit-approve-sex'
+# 반영되면 제안이 목록에서 사라지고 필드 값이 바뀐다
+- extendedWaitUntil:
+    notVisible: '확인이 필요한 제안'
+    timeout: 20000
+- assertVisible: '.*male.*'
+
+# ② 내 제안 — Alert.prompt가 아니라 실제 시트가 열린다(Android에서도 열려야 한다)
+- tapOn:
+    id: 'animal-info-features_text'
+- extendedWaitUntil:
+    visible:
+      id: 'info-edit-sheet'
+    timeout: 15000
+- assertVisible: '바로 바뀌지 않아요. 다른 발견자가 확인하면 반영돼요.'
+# 입력칸을 다시 탭하지 않는다 — 시트가 autoFocus로 이미 잡고 있고, 현재 값은
+# placeholder로만 보여주므로 빈 칸에 그대로 쓰인다.
+- inputText: '왼쪽 앞발 흰 양말 무늬'
+- tapOn:
+    id: 'info-edit-submit'
+
+# 내가 낸 제안에는 승인 버튼이 없다 — 서버가 반드시 거절할 버튼을 보여주지 않는다
+- extendedWaitUntil:
+    visible:
+      id: 'animal-edit-mine-features_text'
+    timeout: 20000
+- assertVisible: '.*왼쪽 앞발 흰 양말 무늬.*'
+- assertNotVisible:
+    id: 'animal-edit-approve-features_text'

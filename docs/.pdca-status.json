@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-18T07:10:00.000Z",
+  "lastUpdated": "2026-08-18T09:00:00.000Z",
   "activeFeatures": [
     "pawcket",
     "mobile",
@@ -403,8 +403,8 @@
       },
       "baseline": "docs/pawcket-PRD-v2.0.md",
       "scope": "gate-3 (PRD v2.1 §7.4·§9.2·§10·§12.1 — Community Animal Network V1)",
-      "matchRate": 88.4,
-      "iterationCount": 2,
+      "matchRate": 92.0,
+      "iterationCount": 3,
       "lastAnalysis": "2026-08-18"
     },
     "care": {
@@ -416,9 +416,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-17T02:15:02.925Z",
-        "lastUpdated": "2026-08-17T02:41:01.352Z"
+        "lastUpdated": "2026-08-18T06:58:58.576Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/care/screens/RegisterAnimalScreen.tsx"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/care/components/InfoEditSheet.tsx"
     }
   },
   "pipeline": {
@@ -429,7 +429,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-17T02:41:01.352Z"
+    "lastActivity": "2026-08-18T06:58:58.576Z"
   },
   "history": [
     {
@@ -3158,6 +3158,12 @@
     },
     {
       "timestamp": "2026-08-17T02:41:01.352Z",
+      "feature": "care",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-18T06:58:58.576Z",
       "feature": "care",
       "phase": "do",
       "action": "updated"
