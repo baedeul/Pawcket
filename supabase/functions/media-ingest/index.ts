@@ -40,21 +40,43 @@ Deno.serve(async (req) => {
   }
 
   const buf = new Uint8Array(await req.arrayBuffer());
+  // 실패 이유를 남긴다. 이 함수가 400을 6번 내는 동안 로그에는 'POST | 400'뿐이어서
+  // 원인을 좁히는 데 DB·스토리지를 전부 뒤져야 했다(실기 QA에서 확인).
   if (buf.byteLength === 0 || buf.byteLength > MAX_BYTES) {
-    return json({ error: { code: 'MEDIA_REJECTED', message: 'invalid size' } }, 400);
+    console.error(`media-ingest reject: size ${buf.byteLength} (max ${MAX_BYTES})`);
+    return json(
+      {
+        error: {
+          code: 'MEDIA_REJECTED',
+          message: buf.byteLength === 0 ? '사진이 비어 있어요.' : '사진이 너무 커요 (최대 10MB).',
+        },
+      },
+      400,
+    );
   }
 
   // 디코드 → 재인코딩: 원본 컨테이너의 EXIF/GPS/메이커노트가 결과물에 존재할 수 없다.
+  // imagescript가 읽는 것은 JPEG/PNG/TIFF/GIF다. HEIC은 못 읽는다 — 아이폰 기본
+  // 촬영 형식이라, 피커가 원본 표현을 그대로 주면 여기서 전부 걸린다.
+  // 클라이언트는 pickPhoto()가 Compatible 모드로 JPEG을 받아 오게 해 두었다.
   let image: Image;
   try {
     const decoded = await Image.decode(buf);
     if (decoded instanceof Image) {
       image = decoded;
     } else {
-      return json({ error: { code: 'MEDIA_REJECTED', message: 'unsupported format' } }, 400);
+      console.error(`media-ingest reject: not a still image (${describe(buf)})`);
+      return json(
+        { error: { code: 'MEDIA_REJECTED', message: '이 사진 형식은 지원하지 않아요.' } },
+        400,
+      );
     }
-  } catch {
-    return json({ error: { code: 'MEDIA_REJECTED', message: 'decode failed' } }, 400);
+  } catch (cause) {
+    console.error(`media-ingest reject: decode failed (${describe(buf)}) — ${cause}`);
+    return json(
+      { error: { code: 'MEDIA_REJECTED', message: '이 사진 형식은 지원하지 않아요.' } },
+      400,
+    );
   }
 
   if (image.width > MAX_DIMENSION || image.height > MAX_DIMENSION) {
@@ -77,6 +99,19 @@ Deno.serve(async (req) => {
 
   return json({ data: { storage_path: path, width: image.width, height: image.height } }, 201);
 });
+
+/** 앞부분 바이트로 형식을 짚어 로그에 남긴다 — 다음 실패는 한 줄로 진단된다 */
+function describe(buf: Uint8Array): string {
+  const magic = Array.from(buf.slice(0, 4))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  // ftyp 박스의 브랜드(heic/heix/mif1…)는 8~12바이트에 있다
+  const brand = new TextDecoder().decode(buf.slice(4, 12));
+  if (brand.startsWith('ftyp')) return `container ${brand.slice(4).trim()} (${buf.byteLength}B)`;
+  if (magic.startsWith('ffd8')) return `jpeg (${buf.byteLength}B)`;
+  if (magic.startsWith('89504e47')) return `png (${buf.byteLength}B)`;
+  return `magic ${magic} (${buf.byteLength}B)`;
+}
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {

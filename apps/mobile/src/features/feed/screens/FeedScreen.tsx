@@ -14,12 +14,12 @@ import {
   View,
 } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as ImagePicker from 'expo-image-picker';
 
 import { feedService, PAGE_SIZE, type Post } from '../services/feed-service';
 import { petService } from '@/features/pets/services/pet-service';
 import { CommentsModal } from '../components/CommentsModal';
 import { ReportSheet } from '../components/ReportSheet';
+import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { Screen } from '@/components/Screen';
 import { useActivePet } from '@/features/pets/active-pet-context';
 import { PetPublicProfileModal } from '@/features/pets/components/PetPublicProfileModal';
@@ -288,11 +288,8 @@ function Composer({
 
   const pickPhoto = async () => {
     // 사진 권한은 미디어 선택 시점에 요청 (PRD 8.4)
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.9,
-    });
-    if (!result.canceled && result.assets[0]) setPhotoUri(result.assets[0].uri);
+    const uri = await pickFromLibrary();
+    if (uri) setPhotoUri(uri);
   };
 
   const submit = async () => {

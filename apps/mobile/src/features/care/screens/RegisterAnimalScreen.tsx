@@ -16,12 +16,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 
 import { careService } from '../care-singleton';
 import type { Coords, DuplicateCandidate } from '../services/care-service';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { formatCandidateDistance } from '@/domain/animal-distance';
 import { track } from '@/services/analytics';
 
@@ -69,8 +69,8 @@ export function RegisterAnimalScreen({
   };
 
   const pickPhoto = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0].uri);
+    const uri = await pickFromLibrary();
+    if (uri) setPhoto(uri);
   };
 
   /** 1단계 → 사전 비교. 후보가 없으면 곧장 등록으로 넘어간다. */

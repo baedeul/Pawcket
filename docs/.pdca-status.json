@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-18T09:40:00.000Z",
+  "lastUpdated": "2026-08-18T15:04:28.339Z",
   "activeFeatures": [
     "pawcket",
     "mobile",
@@ -64,9 +64,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:06.169Z",
-        "lastUpdated": "2026-08-17T02:13:46.324Z"
+        "lastUpdated": "2026-08-18T15:04:28.339Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/services/queue-flush.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/lib/pick-photo.ts"
     },
     "routines": {
       "phase": "do",
@@ -404,7 +404,7 @@
       },
       "baseline": "docs/pawcket-PRD-v2.0.md",
       "scope": "gate-3 (PRD v2.1 §7.4·§9.2·§10·§12.1 — Community Animal Network V1)",
-      "matchRate": 92.0,
+      "matchRate": 92,
       "iterationCount": 3,
       "lastAnalysis": "2026-08-18",
       "completedAt": "2026-08-18"
@@ -431,7 +431,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-18T06:58:58.576Z"
+    "lastActivity": "2026-08-18T15:04:28.339Z"
   },
   "history": [
     {
@@ -3167,6 +3167,12 @@
     {
       "timestamp": "2026-08-18T06:58:58.576Z",
       "feature": "care",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-18T15:04:28.339Z",
+      "feature": "mobile",
       "phase": "do",
       "action": "updated"
     }

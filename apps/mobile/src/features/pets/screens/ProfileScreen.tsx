@@ -17,11 +17,11 @@ import {
 } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import * as ImagePicker from 'expo-image-picker';
 
 import { petService, type Pet } from '../services/pet-service';
 import { useActivePet } from '../active-pet-context';
 import { inviteService } from '@/features/follow/services/invite-service';
+import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { isValidHandle } from '@/domain/pet-handle';
 import { authService } from '@/features/auth/services/auth-service';
 import { feedService, type Post } from '@/features/feed/services/feed-service';
@@ -184,13 +184,8 @@ function EditProfileSheet({
   const [saving, setSaving] = useState(false);
 
   const pickAvatar = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.9,
-      allowsEditing: true,
-      aspect: [1, 1],
-    });
-    if (!result.canceled && result.assets[0]) setAvatarUri(result.assets[0].uri);
+    const uri = await pickFromLibrary({ square: true });
+    if (uri) setAvatarUri(uri);
   };
 
   const save = async () => {

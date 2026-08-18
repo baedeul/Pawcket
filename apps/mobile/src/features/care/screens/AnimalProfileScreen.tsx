@@ -14,7 +14,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -23,6 +22,7 @@ import type { CareLogEntry, SightingKind } from '../services/care-service';
 import { InfoEditSheet } from '../components/InfoEditSheet';
 import { ReportSheet } from '@/features/feed/components/ReportSheet';
 import { feedService } from '@/features/feed/services/feed-service';
+import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { track } from '@/services/analytics';
 import { currentUserId } from '@/services/session';
 import { Center } from '@/components/Center';
@@ -447,11 +447,8 @@ function AnimalComposer({
 
   const pickPhoto = async () => {
     // 사진 권한은 선택 시점에 요청한다 (PRD §8.4)
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.9,
-    });
-    if (!result.canceled && result.assets[0]) setPhotoUri(result.assets[0].uri);
+    const uri = await pickFromLibrary();
+    if (uri) setPhotoUri(uri);
   };
 
   const submit = async () => {

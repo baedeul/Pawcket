@@ -14,11 +14,11 @@ import {
   View,
 } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import * as ImagePicker from 'expo-image-picker';
 
 import { authService, isOldEnough, type ConsentInput } from '../services/auth-service';
 import { petService } from '@/features/pets/services/pet-service';
 import { useActivePet } from '@/features/pets/active-pet-context';
+import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { isValidHandle, suggestHandle } from '@/domain/pet-handle';
 import { Screen } from '@/components/Screen';
 import { colors, fonts, radius } from '@/theme';
@@ -335,13 +335,8 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
   };
 
   const pickAvatar = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.9,
-      allowsEditing: true,
-      aspect: [1, 1],
-    });
-    if (!result.canceled && result.assets[0]) setAvatarUri(result.assets[0].uri);
+    const uri = await pickFromLibrary({ square: true });
+    if (uri) setAvatarUri(uri);
   };
 
   return (
