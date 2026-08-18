@@ -186,10 +186,12 @@ non-2xx status code"가 그대로 떴다(실기 스크린샷). 원인은 `cause`
 
 ## E. 계측 (100%)
 
-### ✅ 5
+### ✅ 9
 
-`animal_profile_viewed` · `sighting_confirmed` · `care_logged{kind}` · `care_warning_shown{kind}` ·
-공통 속성 자동 부착. 다섯 항목 모두 **수집기가 실제 전송을 받아** 확인했다 —
+`animal_profile_viewed` · `animal_registered{species}` · `animal_candidate_labeled{same}` ·
+`sighting_confirmed` · `care_logged{kind}` · `care_warning_shown{kind}` ·
+`info_edit_proposed{field}` · `info_edit_resolved{approved}` · 공통 속성 자동 부착.
+아홉 항목 모두 **수집기가 실제 전송을 받아** 확인했다 —
 "태소노미에 있다"가 아니라 "나갔다"가 근거다.
 
 ```

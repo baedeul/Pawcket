@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-18T09:00:00.000Z",
+  "lastUpdated": "2026-08-18T09:40:00.000Z",
   "activeFeatures": [
     "pawcket",
     "mobile",
@@ -394,18 +394,20 @@
       "lastFile": "/Volumes/DevSSD/dev/lobit/pawcket_landing_web/api/og.js"
     },
     "pawcket-care": {
-      "phase": "check",
+      "phase": "completed",
       "startedAt": "2026-08-16T00:00:00.000Z",
       "documents": {
         "plan": "docs/01-plan/features/pawcket-care.plan.md",
         "design": "docs/02-design/features/pawcket-care.design.md",
-        "analysis": "docs/03-analysis/pawcket-care.analysis.md"
+        "analysis": "docs/03-analysis/pawcket-care.analysis.md",
+        "report": "docs/04-report/features/pawcket-care.report.md"
       },
       "baseline": "docs/pawcket-PRD-v2.0.md",
       "scope": "gate-3 (PRD v2.1 §7.4·§9.2·§10·§12.1 — Community Animal Network V1)",
       "matchRate": 92.0,
       "iterationCount": 3,
-      "lastAnalysis": "2026-08-18"
+      "lastAnalysis": "2026-08-18",
+      "completedAt": "2026-08-18"
     },
     "care": {
       "phase": "do",
