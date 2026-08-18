@@ -16,6 +16,12 @@ insert into public.profiles (user_id, handle, display_name, birthdate, timezone)
   ('00000000-0000-0000-0000-000000000001', 'nt_a', 'A', '1990-01-01', 'Asia/Seoul'),
   ('00000000-0000-0000-0000-000000000002', 'nt_b', 'B', '1990-01-01', 'Asia/Seoul');
 
+-- 0030: 위치 조회는 법정 동의를 서버에서 요구한다. 테스트 사용자도 동의를 남긴다
+-- (앱은 세그먼트 진입 시 사전 설명 → consents.location 순으로 받는다).
+insert into public.consents (user_id, consent_type, granted, doc_version)
+select u.id, 'location', true, 'test' from auth.users u
+on conflict (user_id, consent_type) do update set granted = true;
+
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';
 create temporary table an as

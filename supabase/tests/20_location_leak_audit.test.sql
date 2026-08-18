@@ -7,7 +7,7 @@
 -- 여기서 터진다. 길동물의 위치는 한 번 새면 되돌릴 수 없다.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(12);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'a@test.local'),
@@ -80,6 +80,12 @@ select is(
 -- ============================================================
 -- ④ 실제 데이터로 확인 — 저장된 값이 원좌표가 아니라 셀 중심이다
 -- ============================================================
+-- 0030: 위치 조회는 법정 동의를 서버에서 요구한다. 테스트 사용자도 동의를 남긴다
+-- (앱은 세그먼트 진입 시 사전 설명 → consents.location 순으로 받는다).
+insert into public.consents (user_id, consent_type, granted, doc_version)
+select u.id, 'location', true, 'test' from auth.users u
+on conflict (user_id, consent_type) do update set granted = true;
+
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';
 
@@ -139,6 +145,21 @@ select throws_ok(
   format($$select * from get_sighting_coords(%L)$$,
          (select s.id from animal_sightings s where s.animal_id = (select id from an) limit 1)),
   null, null, '⑪ 남의 기록에는 유일한 통로도 닫혀 있다');
+
+-- ============================================================
+-- ⑦ 동의 없는 위치 조회는 서버가 막는다 (0030 — 위치정보법 근거를 서버가 가진다)
+-- ============================================================
+-- 삭제는 소유자 역할로 한다. authenticated로 남의 동의 행을 지우려 하면 RLS가
+-- 0행을 지우고 조용히 성공해, 게이트가 열려 있는 것처럼 보인다(실행으로 확인).
+reset role;
+delete from public.consents
+ where user_id = '00000000-0000-0000-0000-000000000002' and consent_type = 'location';
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}';
+select throws_ok(
+  $$select * from find_nearby_animal_candidates(35.159321, 129.075612, 'cat')$$,
+  'P0001', 'location consent required',
+  '⑫ 위치 동의가 없으면 주변 조회 자체가 거부된다');
 
 select * from finish();
 rollback;

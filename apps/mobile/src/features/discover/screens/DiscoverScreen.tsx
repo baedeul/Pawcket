@@ -76,9 +76,14 @@ export function DiscoverScreen() {
     queryKey: ['care-nearby', myCoords?.lat, myCoords?.lng],
     enabled: segment === 'animals',
     queryFn: async () => {
-      // 위치 권한 전에는 기본 지역으로 보여준다 — 빈 화면보다 낫고, 권한을 강요하지 않는다
+      // 위치 동의 전에는 서버가 조회를 거부한다(0030). 그때 빈 배열만 돌려주면 화면이
+      // "근처에 아이가 없어요"라고 거짓말을 한다 — 사정을 구분해서 넘긴다.
       const result = await careService.listNearby(myCoords ?? { lat: 37.5665, lng: 126.978 });
-      return result.ok ? result.value : ([] as NearbyAnimal[]);
+      if (result.ok) return { items: result.value, needsConsent: false };
+      return {
+        items: [] as NearbyAnimal[],
+        needsConsent: result.error.code === 'CONSENT_REQUIRED',
+      };
     },
   });
 
@@ -163,7 +168,7 @@ export function DiscoverScreen() {
 
             {segment === 'animals' && (
               <>
-                <AnimalMapSection animals={nearbyQuery.data ?? []} center={myCoords} />
+                <AnimalMapSection animals={nearbyQuery.data?.items ?? []} center={myCoords} />
                 <Pressable
                   testID="care-register-entry"
                   style={styles.registerButton}
@@ -180,14 +185,16 @@ export function DiscoverScreen() {
                   <Text style={styles.registerText}>+ 새 동물 발견하기</Text>
                 </Pressable>
                 <Text style={styles.sectionTitle}>주변에서 발견된 아이들</Text>
-                {(nearbyQuery.data ?? []).length === 0 && (
-                  <Text style={styles.emptyText}>
+                {(nearbyQuery.data?.items ?? []).length === 0 && (
+                  <Text style={styles.emptyText} testID="care-nearby-empty">
                     {nearbyQuery.isLoading
                       ? '주변을 살펴보는 중…'
-                      : '아직 이 근처에 기록된 아이가 없어요.'}
+                      : nearbyQuery.data?.needsConsent
+                        ? '주변 아이들을 보려면 위치 사용에 동의해 주세요.'
+                        : '아직 이 근처에 기록된 아이가 없어요.'}
                   </Text>
                 )}
-                {(nearbyQuery.data ?? []).map((a) => (
+                {(nearbyQuery.data?.items ?? []).map((a) => (
                   <Pressable
                     key={a.id}
                     style={styles.animalCard}

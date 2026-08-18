@@ -118,7 +118,7 @@ V2에서: `alter follows add target_type check in ('pet','community_animal') def
 
 ```
 animal 기본 필드(neutered 포함 — pets와 달리 준공개)
-+ last_seen_at · cell_center(스냅 셀 중심) · radius_bucket ('~200m'|'~500m')
++ last_seen_at · cell_center(스냅 셀 중심) · radius_bucket ('~300m'|'~500m')
 + area_label · contributor_count · sighting_count
 + fed_today boolean · watered_today boolean (오늘 kind별 집계)
 - suspended면 cell_center·radius_bucket NULL (킬스위치 마스킹)
@@ -139,21 +139,31 @@ security definer·stable. **is_guardian()·pets 불변식(0004/0012)과 완전 �
 
 | RPC | 시그니처 요지 | 동작 | 에러 hint |
 |---|---|---|---|
-| `find_nearby_animal_candidates` | (p_lat, p_lng, p_species) | 스냅 셀 기준 근사 거리·최근 목격·대표 사진의 후보 목록 (원좌표 미사용 — 요청 좌표도 스냅 후 비교) | `CONSENT_REQUIRED`(location 동의 부재) |
-| `register_community_animal` | (payload, p_reviewed_ids uuid[], p_dog_ack bool, p_lat, p_lng, p_idem) | ① 후보 미검토 시 거부 ② dog면 p_dog_ack 필수 ③ 프로필+첫 sighting+coords+First Discoverer+contributor+`different` 라벨 일괄 생성 (멱등) | `DUPLICATE_REVIEW_REQUIRED` · `HANDLE_TAKEN` · `RATE_LIMITED`(5/d) · `AGE_RESTRICTED` |
+| `find_nearby_animal_candidates` | (p_lat, p_lng, p_species) | 스냅 셀 기준 근사 거리·최근 목격·대표 사진의 후보 목록 (원좌표 미사용 — 요청 좌표도 스냅 후 비교). **동의를 서버에서 확인한다**(0030) — register가 내부에서 부르므로 등록도 같은 문을 지난다 | `CONSENT_REQUIRED`(location 동의 부재) |
+| `register_community_animal` | (payload, p_reviewed_ids uuid[], p_dog_ack bool, p_lat, p_lng, p_idem) | ① 후보 미검토 시 거부 ② dog면 p_dog_ack 필수 ③ 프로필+첫 sighting+coords+First Discoverer+contributor+`different` 라벨 일괄 생성 (멱등) | `DUPLICATE_REVIEW_REQUIRED` · `HANDLE_TAKEN` · `RATE_LIMITED`(5/d) · `CONSENT_REQUIRED` |
 | `confirm_sighting` | (p_animal_id, p_kinds text[], p_lat, p_lng, p_note, p_idem) | "이 아이 맞아요" — sighted+fed/watered를 **단일 호출**로 기록, coords 저장, `same` 라벨 축적, contributor 등재. 멱등 재호출 시 기존 결과 | `ANIMAL_NOT_ACTIVE` · `RATE_LIMITED`(30/d) |
-| `log_care` | (p_animal_id, p_kind, p_idem, p_force bool) | 같은 kind 최근 90분 내 기록 존재 + p_force=false → **soft 에러**로 최근 기록자·시각 반환(클라 경고 시트). p_force=true → 기록 허용 | `CARE_RECENTLY_LOGGED`(soft — report=false) · `ANIMAL_SUSPENDED` |
+| `log_care` | (p_animal_id, p_kind, p_idem, p_force bool) | 같은 kind 최근 90분 내 기록 존재 + p_force=false → `(logged=false, recent_recorder, recent_minutes_ago)` **정상 반환**(에러 아님 — 클라가 경고 시트를 띄운다). p_force=true → 기록 허용 | `ANIMAL_SUSPENDED` |
 | `propose_info_edit` | (p_animal_id, p_field, p_new) | contributor만. 필드당 pending 1건 | `NOT_CONTRIBUTOR` · `EDIT_CONFLICT` |
 | `resolve_info_edit` | (p_edit_id, p_approve) | 타 contributor만. applied 시 트리거 반영 | `SELF_APPROVE_FORBIDDEN` · `NOT_CONTRIBUTOR` |
 | `label_duplicate` | (p_a, p_b, p_same) | 라벨 축적 전용 | `NOT_FOUND` |
 | `create_animal_post` | (p_animal_id, p_body, p_media, p_idem) | posts(subject='community_animal') + sighting(kind daily_post) 원자 생성 | `NOT_CONTRIBUTOR` · `ANIMAL_NOT_ACTIVE` |
 
-신규 AppErrorCode (result.ts 3곳 동시): `DUPLICATE_REVIEW_REQUIRED` · `CARE_RECENTLY_LOGGED`(USER_FACING) · `NOT_CONTRIBUTOR` · `SELF_APPROVE_FORBIDDEN` · `EDIT_CONFLICT` · `ANIMAL_NOT_ACTIVE` · `ANIMAL_SUSPENDED` · `CONSENT_REQUIRED`는 기존 코드 재사용.
+신규 AppErrorCode (result.ts 3곳 동시): `DUPLICATE_REVIEW_REQUIRED` · `NOT_CONTRIBUTOR` · `SELF_APPROVE_FORBIDDEN` · `EDIT_CONFLICT` · `ANIMAL_NOT_ACTIVE` · `ANIMAL_SUSPENDED`. `CONSENT_REQUIRED`는 기존 코드 재사용.
+
+설계 초판에 있던 `CARE_RECENTLY_LOGGED`와 register의 `AGE_RESTRICTED`는 두지 않는다 — 전자는 급식 중복이 에러가 아니라 정상 반환이 되었고(차단이 아니라 안내라는 PRD §10.5에 그쪽이 맞다), 후자는 PRD §10.3의 연령 제한이 trusted 승격·상세 위치에 걸리지 등록에는 걸리지 않기 때문이다.
 
 ## 3. 신고·킬스위치
 
 - `reports.target_type`에 `'community_animal'` 추가 (report-tiers.ts 동시 — **T1 `location_exposed`·`poison_trap` 라벨 기존재**)
 - `tg_reports_triage` 예약 훅(0003:168 주석 자리): community_animal 대상 T1 접수 → `status='suspended'` + 뷰 위치 마스킹 (운영 해제 전까지)
+
+## 3.1 돌봄 알림 (0029 — P5 추가)
+
+0027이 `notification_schedules.category`에 `care_task`를 넣었지만 `pet_id`가 NOT NULL +
+`is_guardian` 정책이라 도달 불가였다. 0029가 `animal_id`를 더하고(pet과 XOR, category↔주체 짝
+제약) 정책에 `is_caretaker` 분기를 얹어 **Contributor만, 길동물에만** 걸 수 있게 했다.
+`due_notifications`가 길동물 분기를 갖고, 상태 전환 트리거가 suspended·종결 시 `active=false`로
+끈다. 화면은 프로필 돌봄 탭의 "돌봄 알림" 한 줄.
 
 ## 4. 화면 (`apps/mobile/src/features/care/` 신설)
 

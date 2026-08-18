@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-17T02:41:01.352Z",
+  "lastUpdated": "2026-08-18T05:20:00.000Z",
   "activeFeatures": [
     "pawcket",
     "mobile",
@@ -29,7 +29,8 @@
     "og-card",
     "main",
     "api",
-    "care"
+    "care",
+    "pawcket-care"
   ],
   "primaryFeature": "pawcket",
   "features": {
@@ -393,12 +394,18 @@
       "lastFile": "/Volumes/DevSSD/dev/lobit/pawcket_landing_web/api/og.js"
     },
     "pawcket-care": {
-      "phase": "design",
-      "matchRate": null,
+      "phase": "check",
+      "startedAt": "2026-08-16T00:00:00.000Z",
+      "documents": {
+        "plan": "docs/01-plan/features/pawcket-care.plan.md",
+        "design": "docs/02-design/features/pawcket-care.design.md",
+        "analysis": "docs/03-analysis/pawcket-care.analysis.md"
+      },
+      "baseline": "docs/pawcket-PRD-v2.0.md",
+      "scope": "gate-3 (PRD v2.1 §7.4·§9.2·§10·§12.1 — Community Animal Network V1)",
+      "matchRate": 83.9,
       "iterationCount": 0,
-      "planDoc": "docs/01-plan/features/pawcket-care.plan.md",
-      "designDoc": "docs/02-design/features/pawcket-care.design.md",
-      "note": "P0(문서) 완료 — P1(0026 스키마) 착수는 별도 승인. 출시 게이트: LBS 신고·파일럿 지역·MOU (코드 외 트랙)"
+      "lastAnalysis": "2026-08-18"
     },
     "care": {
       "phase": "do",
