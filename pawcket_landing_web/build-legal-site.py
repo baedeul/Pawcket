@@ -9,7 +9,7 @@ import shutil
 import sys
 from pathlib import Path
 
-SRC = Path("/Volumes/DevSSD/dev/lobit/pawcket_landing_web")
+SRC = Path(__file__).resolve().parent
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "./pawcket-legal").resolve()
 
 # canonical 기준 주소. 2026-08-11 pawcketapp.com을 구매해 여기로 옮겼다 —

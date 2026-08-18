@@ -80,4 +80,82 @@ select p.id, 'founding_pet' from public.pets p
 where p.is_official
 on conflict do nothing;
 
+-- ── 발견 탭 = Community Animal Network 픽스처 (pawcket-care P4-b) ─────────────────
+-- 흐름 10·11이 쓰는 길동물 3마리. 좌표는 서울시청 반경 500m 안에 두어
+-- `xcrun simctl location … set 37.5665,126.9780` 한 줄로 재현된다.
+--
+-- 기록자는 E2E 계정이 아닌 별도 시드 계정이다 — 같은 계정이 남긴 기록에는 급식 중복
+-- 안내가 "누군가"가 아니라 본인으로 뜨고, contributor 합류(1→2)도 관측할 수 없다.
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password,
+                        email_confirmed_at, created_at, updated_at)
+values ('88000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+        'care-seed@pawcket.test', '', now(), now(), now())
+on conflict (id) do nothing;
+
+insert into public.community_animals
+  (id, handle, name, species, sex, neutered, features_text, area_label,
+   status, first_discoverer_id, dog_report_acknowledged_at)
+values
+  ('88000000-0000-0000-0000-0000000000a1', 'samsek_seed', '삼색이', 'cat',
+   'female', 'yes', '삼색 무늬, 왼쪽 귀 끝 잘림(TNR)', '중구 정동',
+   'active', '88000000-0000-0000-0000-000000000001', null),
+  ('88000000-0000-0000-0000-0000000000a2', 'chibi_seed', '치비', 'cat',
+   'unknown', 'unknown', '검정 턱시도', '중구 소공동',
+   'active', '88000000-0000-0000-0000-000000000001', null),
+  ('88000000-0000-0000-0000-0000000000a3', 'nurung_seed', '누렁이', 'dog',
+   'male', 'unknown', '누런 진돗개 믹스', '중구 태평로',
+   'active', '88000000-0000-0000-0000-000000000001', now())
+on conflict (id) do update set
+  name = excluded.name, species = excluded.species, status = excluded.status,
+  features_text = excluded.features_text, area_label = excluded.area_label;
+
+-- 매 회귀마다 기록을 초깃값으로 되돌린다. 누적되면 흐름 10의 "오늘 밥 기록 없음"
+-- 같은 상태 문구가 이전 실행 결과에 좌우돼 흐름이 자기 자신을 오염시킨다.
+delete from public.animal_sightings
+where animal_id in ('88000000-0000-0000-0000-0000000000a1',
+                    '88000000-0000-0000-0000-0000000000a2',
+                    '88000000-0000-0000-0000-0000000000a3');
+delete from public.animal_contributors
+where animal_id in ('88000000-0000-0000-0000-0000000000a1',
+                    '88000000-0000-0000-0000-0000000000a2',
+                    '88000000-0000-0000-0000-0000000000a3');
+
+-- geom은 이미 셀 중심으로 스냅된 값을 넣는다(트리거는 RPC 경로에만 있다).
+-- 삼색이의 fed는 15분 전 — 흐름 10의 급식 중복 안내(임계 90분)를 결정적으로 띄운다.
+insert into public.animal_sightings
+  (id, animal_id, user_id, kind, snapped_geom, idempotency_key, batch_key, created_at)
+values
+  ('88000000-0000-0000-0000-0000000000b1', '88000000-0000-0000-0000-0000000000a1',
+   '88000000-0000-0000-0000-000000000001', 'sighted',
+   extensions.ST_SetSRID(extensions.ST_MakePoint(126.9765, 37.5675), 4326),
+   '88000000-0000-0000-0000-0000000000c1', '88000000-0000-0000-0000-0000000000d1',
+   now() - interval '2 hours'),
+  ('88000000-0000-0000-0000-0000000000b2', '88000000-0000-0000-0000-0000000000a1',
+   '88000000-0000-0000-0000-000000000001', 'fed',
+   extensions.ST_SetSRID(extensions.ST_MakePoint(126.9765, 37.5675), 4326),
+   '88000000-0000-0000-0000-0000000000c2', '88000000-0000-0000-0000-0000000000d1',
+   now() - interval '15 minutes'),
+  ('88000000-0000-0000-0000-0000000000b3', '88000000-0000-0000-0000-0000000000a2',
+   '88000000-0000-0000-0000-000000000001', 'sighted',
+   extensions.ST_SetSRID(extensions.ST_MakePoint(126.9825, 37.5645), 4326),
+   '88000000-0000-0000-0000-0000000000c3', '88000000-0000-0000-0000-0000000000d2',
+   now() - interval '3 hours'),
+  ('88000000-0000-0000-0000-0000000000b4', '88000000-0000-0000-0000-0000000000a3',
+   '88000000-0000-0000-0000-000000000001', 'sighted',
+   extensions.ST_SetSRID(extensions.ST_MakePoint(126.9735, 37.5675), 4326),
+   '88000000-0000-0000-0000-0000000000c4', '88000000-0000-0000-0000-0000000000d3',
+   now() - interval '5 hours');
+
+-- 집계는 트리거가 올려 두지만, 위 delete는 되돌리지 않으므로 실행마다 값이 밀린다.
+-- 시드 계정 1명·기록 N개로 못박아 흐름의 assert가 실행 순서에 무관해지도록 한다.
+update public.community_animals a set
+  sighting_count = (select count(*) from public.animal_sightings s where s.animal_id = a.id),
+  contributor_count = (select count(distinct s.user_id) from public.animal_sightings s
+                       where s.animal_id = a.id and s.user_id is not null),
+  last_seen_at = (select max(s.created_at) from public.animal_sightings s where s.animal_id = a.id)
+where a.id in ('88000000-0000-0000-0000-0000000000a1',
+               '88000000-0000-0000-0000-0000000000a2',
+               '88000000-0000-0000-0000-0000000000a3');
+
 commit;

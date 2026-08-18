@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-16T07:51:14.457909+00:00",
+  "lastUpdated": "2026-08-17T02:41:01.352Z",
   "activeFeatures": [
     "pawcket",
     "mobile",
@@ -28,7 +28,8 @@
     "shorts",
     "og-card",
     "main",
-    "api"
+    "api",
+    "care"
   ],
   "primaryFeature": "pawcket",
   "features": {
@@ -62,9 +63,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:06.169Z",
-        "lastUpdated": "2026-08-15T17:45:01.552Z"
+        "lastUpdated": "2026-08-17T02:13:46.324Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/lib/sentry.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/services/queue-flush.ts"
     },
     "routines": {
       "phase": "do",
@@ -398,6 +399,19 @@
       "planDoc": "docs/01-plan/features/pawcket-care.plan.md",
       "designDoc": "docs/02-design/features/pawcket-care.design.md",
       "note": "P0(문서) 완료 — P1(0026 스키마) 착수는 별도 승인. 출시 게이트: LBS 신고·파일럿 지역·MOU (코드 외 트랙)"
+    },
+    "care": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-08-17T02:15:02.925Z",
+        "lastUpdated": "2026-08-17T02:41:01.352Z"
+      },
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/care/screens/RegisterAnimalScreen.tsx"
     }
   },
   "pipeline": {
@@ -408,7 +422,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-16T06:39:44.333Z"
+    "lastActivity": "2026-08-17T02:41:01.352Z"
   },
   "history": [
     {
@@ -3096,6 +3110,48 @@
     {
       "timestamp": "2026-08-16T06:39:44.333Z",
       "feature": "api",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-17T02:13:46.324Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-17T02:15:02.925Z",
+      "feature": "care",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-17T02:16:05.187Z",
+      "feature": "care",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-17T02:30:49.792Z",
+      "feature": "care",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-17T02:38:58.546Z",
+      "feature": "care",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-17T02:40:03.704Z",
+      "feature": "care",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-17T02:41:01.352Z",
+      "feature": "care",
       "phase": "do",
       "action": "updated"
     }

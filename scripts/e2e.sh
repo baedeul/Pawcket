@@ -30,7 +30,8 @@ case "$PLATFORM" in
   ios)
     FLOWS=(01-onboarding-signup 02-routine-complete-undo 03-consent-toggle
            04-account-delete-guard 05-family-invite
-           07-follow 08-challenge 09-shorts)
+           07-follow 08-challenge 09-shorts
+           10-care-discover 11-care-register)
     DEV_SERVER="${E2E_DEV_SERVER:-http://localhost:8081}"
     ;;
   android)
@@ -61,6 +62,17 @@ run_sql_file .maestro/reset-test-data.sql
 
 echo "▶ 앱 세션 초기화"
 ./.maestro/reset-app-session.sh "$APP_ID" "$PLATFORM" || true
+
+# ── 시뮬레이터 위치 (흐름 10·11) ──────────────────────────────────────────────
+# 길동물 시드는 서울시청 반경 500m 안에 있다. 기기 위치가 다른 곳이면 후보 조회가
+# 빈 결과를 내고 흐름이 "지도는 떴는데 카드가 없다"로 실패한다.
+# OS 권한은 미리 준다 — 시스템 다이얼로그는 앱 UI가 아니라 Maestro가 다루기 까다롭다.
+# 법정 동의 시트는 앱 화면이므로 흐름이 직접 통과한다(PRD v2.1 §12.1의 순서 검증).
+if [ "$PLATFORM" = "ios" ]; then
+  echo "▶ 시뮬레이터 위치 설정 (흐름 10·11)"
+  xcrun simctl privacy booted grant location "$APP_ID" 2>/dev/null || true
+  xcrun simctl location booted set 37.5665,126.9780 2>/dev/null || true
+fi
 
 # ── OTP 서버 ─────────────────────────────────────────────────────────────────
 OTP_PID=""

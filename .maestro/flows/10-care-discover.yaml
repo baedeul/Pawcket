@@ -1,0 +1,89 @@
+# 흐름 10 — 발견 탭 = Community Animal Network: 지도·프로필 3탭·돌봄 기록 (FR-17~21, PRD v2.1 §7.4·§9.2)
+#
+# 이 흐름이 지키는 것은 "위치를 어떻게 다루는가"다. 지도에는 셀 원만 그리고 핀은 없다
+# (AnimalMapSection에 Marker가 아예 없다 — 정확 위치가 화면에 도달하지 않는다).
+# 그래서 여기서는 좌표가 아니라 ①원 오버레이 캡션 ②거리 버킷 문구("약 300m 근처")를 본다.
+#
+# 사전 조건 (실행으로 확인된 것들):
+#   · psql -v email=… -f .maestro/reset-test-data.sql — 길동물 3마리 + 기록 초기화
+#   · xcrun simctl location <udid> set 37.5665,126.9780 — 시드 좌표(서울시청) 반경 안
+#   · 위치 권한: 흐름은 OS 다이얼로그를 다루지 않는다. 사전 부여를 권장한다
+#       xcrun simctl privacy <udid> grant location app.pawcket.mobile
+#     권한이 없으면 앱이 법정 동의 시트를 먼저 띄우므로 아래 첫 탭이 시트에 먹힌다.
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'tab-discover'
+    timeout: 60000
+- tapOn:
+    id: 'tab-discover'
+
+# 세그먼트 — 기존 펫·챌린지 면과 길동물 면이 공존한다
+- assertVisible:
+    id: 'discover-seg-pets'
+- tapOn:
+    id: 'discover-seg-animals'
+
+# 최초 진입에는 법정 동의 시트가 OS 권한보다 먼저 뜬다 (PRD v2.1 §12.1 — 순서가 뒤바뀌면
+# 동의 없이 수집한 위치가 된다). 한 번 동의한 계정에서는 뜨지 않으므로 optional로 둔다.
+- runFlow:
+    when:
+      visible: '주변 길동물을 찾을까요?'
+    commands:
+      - tapOn: '동의하고 계속'
+
+# 지도: 정확 위치가 아니라 "대략적인 범위"라는 것이 캡션으로 사용자에게 고지된다
+- extendedWaitUntil:
+    visible: '이 근처에서 자주 발견돼요 · 정확한 위치는 공개되지 않아요'
+    timeout: 30000
+
+# 카드 — 거리는 버킷 문구로만 나온다
+- extendedWaitUntil:
+    visible:
+      id: 'animal-card-samsek_seed'
+    timeout: 30000
+# iOS는 카드의 자식 텍스트를 하나의 라벨로 병합한다 — 부분 문자열은 매칭되지 않으므로
+# 정규식으로 감싼다(저장소 전반의 규약).
+- assertVisible: '.*삼색이.*'
+- assertVisible: '.*중구 정동.*'
+
+# 프로필 3탭
+- tapOn:
+    id: 'animal-card-samsek_seed'
+- extendedWaitUntil:
+    visible:
+      id: 'animal-profile'
+    timeout: 20000
+- assertVisible: '.*@samsek_seed.*'
+- assertVisible: '일상'
+- assertVisible: '돌봄'
+- assertVisible: '정보'
+
+# 돌봄 보드 — 물은 기록이 없으므로 곧장 저장된다
+- tapOn:
+    id: 'animal-tab-care'
+- extendedWaitUntil:
+    visible:
+      id: 'care-log-watered'
+    timeout: 15000
+- assertVisible: '같은 기록이 최근에 있으면 알려드려요. 판단은 여러분의 몫이에요.'
+- tapOn:
+    id: 'care-log-watered'
+- extendedWaitUntil:
+    visible: '.*@e2etester.*'
+    timeout: 20000
+
+# 급식 중복 안내 — 시드가 15분 전 fed를 넣어 뒀다(임계 90분).
+# 차단이 아니라 안내다: "그래도 기록"이 반드시 남아 있어야 한다.
+- tapOn:
+    id: 'care-log-fed'
+- extendedWaitUntil:
+    visible: '최근 기록이 있어요'
+    timeout: 20000
+# 알림 본문은 줄바꿈을 포함한 한 노드다 — (?s)로 DOTALL을 켜야 매칭된다.
+- assertVisible: '(?s).*추가로 하지 않아도 괜찮을 수 있어요.*'
+- assertVisible: '그래도 기록'
+- tapOn: '괜찮아요'

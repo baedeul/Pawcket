@@ -302,7 +302,7 @@ export const feedService = {
 
   /** 신고 — 티어·SLA·T1 즉시 숨김은 DB 트리거가 산정. v2.0: 대상에 pet 추가 (0015) */
   async report(
-    targetType: 'post' | 'comment' | 'user' | 'pet',
+    targetType: 'post' | 'comment' | 'user' | 'pet' | 'community_animal',
     targetId: string,
     reason: ReportReason,
   ): Promise<Result<void>> {

@@ -170,6 +170,24 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
       return ok(merged);
     },
 
+    /**
+     * 사진 업로드 — media-ingest EF가 EXIF/GPS를 물리적으로 소거한 뒤 저장한다.
+     * 길동물 사진은 배경만으로도 위치가 드러날 수 있어 메타데이터 제거가 필수다 (PRD §12.2).
+     */
+    async uploadPhoto(uri: string): Promise<Result<string>> {
+      let file: ArrayBuffer;
+      try {
+        file = await fetch(uri).then((r) => r.arrayBuffer());
+      } catch (cause) {
+        return err('MEDIA_REJECTED', '사진을 읽지 못했어요.', { cause });
+      }
+      const { data, error } = await supabase.functions.invoke('media-ingest', { body: file });
+      if (error) return err('MEDIA_REJECTED', error.message);
+      const path = (data as { data: { storage_path: string } | null }).data?.storage_path;
+      if (!path) return err('MEDIA_REJECTED', '사진을 저장하지 못했어요.');
+      return ok(path);
+    },
+
     /** 등록 전 사전 비교 — 이 결과를 사용자가 검토해야 등록이 열린다 (PRD §10.1) */
     async findCandidates(
       coords: Coords,

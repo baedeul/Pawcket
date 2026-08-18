@@ -1,0 +1,67 @@
+# 흐름 11 — 새 길동물 등록: 사전 중복 비교 → "같은 동물이에요" 분기 (FR-18, PRD v2.1 §10.1)
+#
+# 중복 프로필은 한 번 갈라지면 기록이 두 곳에 쌓이고 병합은 비가역이다. 그래서 이 제품은
+# 등록 버튼을 누른 뒤에도 곧장 만들지 않고 주변 후보를 먼저 보여준다. 이 흐름의 요지는
+# "같아요를 누르면 새 프로필이 생기지 않고, 그 아이의 기록이 하나 늘어난다"는 것이다.
+#
+# 사전 조건은 흐름 10과 같다(시드·시뮬 위치·위치 권한).
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'tab-discover'
+    timeout: 60000
+- tapOn:
+    id: 'tab-discover'
+- tapOn:
+    id: 'discover-seg-animals'
+
+# 최초 진입에는 법정 동의 시트가 OS 권한보다 먼저 뜬다 (PRD v2.1 §12.1 — 순서가 뒤바뀌면
+# 동의 없이 수집한 위치가 된다). 한 번 동의한 계정에서는 뜨지 않으므로 optional로 둔다.
+- runFlow:
+    when:
+      visible: '주변 길동물을 찾을까요?'
+    commands:
+      - tapOn: '동의하고 계속'
+- extendedWaitUntil:
+    visible:
+      id: 'care-register-entry'
+    timeout: 30000
+- tapOn:
+    id: 'care-register-entry'
+
+# 1단계 — 사진은 선택이다. 이름만으로도 다음으로 넘어간다.
+- extendedWaitUntil:
+    visible:
+      id: 'register-name'
+    timeout: 20000
+- assertVisible: '사진과 몇 가지만 알려주세요. 모르는 건 비워도 돼요.'
+- tapOn:
+    id: 'register-name'
+- inputText: '테스트냥'
+# hideKeyboard는 iOS에서 실패한다(실행으로 확인). 한 줄 입력은 Enter로 blur시킨다.
+- pressKey: Enter
+- tapOn:
+    id: 'register-next'
+
+# 2단계 — 사전 비교. 강아지(누렁이)는 고양이 후보에 섞이지 않는다.
+- extendedWaitUntil:
+    visible: '혹시 이 동물인가요?'
+    timeout: 25000
+- assertVisible: '이미 기록된 아이라면 새로 만들지 않고 그 아이의 기록에 이어가요.'
+- assertVisible:
+    id: 'candidate-same-samsek_seed'
+- assertNotVisible:
+    id: 'candidate-same-nurung_seed'
+
+# "같아요" — 등록이 아니라 합류다. 새 프로필 대신 그 아이의 프로필이 열린다.
+- tapOn:
+    id: 'candidate-same-samsek_seed'
+- extendedWaitUntil:
+    visible:
+      id: 'animal-profile'
+    timeout: 20000
+- assertVisible: '.*@samsek_seed.*'
+- assertNotVisible: '.*테스트냥.*'

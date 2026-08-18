@@ -1,0 +1,366 @@
+// Presentation: 새 길동물 등록 (PRD v2.1 §10.1)
+//
+// ★핵심은 "바로 프로필을 만들지 않는다"는 것이다. 사진·최소 정보를 받은 뒤 먼저
+// 주변 기존 동물을 보여주고 같은 아이인지 물어본다 — 중복 프로필은 한 번 갈라지면
+// 기록이 두 곳에 쌓이고 병합은 비가역이라, 만들기 전에 막는 것이 유일한 방어다.
+// 서버도 후보 미검토 등록을 거부한다(DUPLICATE_REVIEW_REQUIRED) — UI가 유일한 게이트가 아니다.
+import { useState } from 'react';
+import {
+  Alert,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+
+import { careService } from '../care-singleton';
+import type { Coords, DuplicateCandidate } from '../services/care-service';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { colors, fonts, radius } from '@/theme';
+
+const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
+
+type Step = 'form' | 'compare' | 'dog_notice';
+
+interface Props {
+  visible: boolean;
+  coords: Coords | null;
+  onClose: () => void;
+  onRegistered: (animalId: string) => void;
+  /** "같은 동물이에요" — 등록 대신 그 아이의 목격 기록으로 분기한다 */
+  onSameAnimal: (animalId: string) => void;
+}
+
+export function RegisterAnimalScreen({
+  visible,
+  coords,
+  onClose,
+  onRegistered,
+  onSameAnimal,
+}: Props) {
+  const insets = useSafeAreaInsets();
+  const [step, setStep] = useState<Step>('form');
+  const [name, setName] = useState('');
+  const [species, setSpecies] = useState<'cat' | 'dog'>('cat');
+  const [features, setFeatures] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<DuplicateCandidate[]>([]);
+  const [reviewed, setReviewed] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const reset = () => {
+    setStep('form');
+    setName('');
+    setSpecies('cat');
+    setFeatures('');
+    setPhoto(null);
+    setCandidates([]);
+    setReviewed([]);
+    setBusy(false);
+  };
+
+  const pickPhoto = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0].uri);
+  };
+
+  /** 1단계 → 사전 비교. 후보가 없으면 곧장 등록으로 넘어간다. */
+  const toCompare = async () => {
+    if (!coords) {
+      Alert.alert('위치가 필요해요', '주변 아이와 비교하려면 현재 위치가 필요해요.');
+      return;
+    }
+    if (!name.trim()) {
+      Alert.alert('이름을 정해주세요', '모르면 특징으로 불러도 괜찮아요 (예: 삼색이).');
+      return;
+    }
+    setBusy(true);
+    const result = await careService.findCandidates(coords, species);
+    setBusy(false);
+    if (!result.ok) {
+      Alert.alert('주변을 확인하지 못했어요', result.error.message);
+      return;
+    }
+    setCandidates(result.value);
+    if (result.value.length === 0) {
+      void submit([]);
+      return;
+    }
+    setStep('compare');
+  };
+
+  const markDifferent = (id: string) => {
+    const next = [...reviewed, id];
+    setReviewed(next);
+    if (next.length >= candidates.length) {
+      // 전부 "다른 아이" — 강아지면 지자체 신고 안내를 거쳐야 한다 (건너뛰기 불가)
+      if (species === 'dog') setStep('dog_notice');
+      else void submit(next);
+    }
+  };
+
+  const submit = async (reviewedIds: string[], dogAck = false) => {
+    if (!coords) return;
+    setBusy(true);
+    let mediaPaths: string[] = [];
+    if (photo) {
+      // media-ingest EF가 EXIF·GPS를 물리적으로 소거한 뒤 저장한다 (PRD §12.2)
+      const uploaded = await careService.uploadPhoto(photo);
+      if (!uploaded.ok) {
+        setBusy(false);
+        Alert.alert('사진을 올리지 못했어요', uploaded.error.message);
+        return;
+      }
+      mediaPaths = [uploaded.value];
+    }
+    const result = await careService.registerAnimal({
+      name: name.trim(),
+      species,
+      coords,
+      reviewedCandidateIds: reviewedIds,
+      dogReportAcknowledged: dogAck,
+      featuresText: features.trim() || null,
+      mediaPaths,
+    });
+    setBusy(false);
+    if (!result.ok) {
+      Alert.alert('등록하지 못했어요', result.error.message);
+      return;
+    }
+    const id = result.value.id;
+    reset();
+    onRegistered(id);
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.container,
+          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 48 },
+        ]}
+        testID="register-animal"
+      >
+        {step === 'form' && (
+          <>
+            <Text style={styles.title}>새 동물 발견하기</Text>
+            <Text style={styles.sub}>사진과 몇 가지만 알려주세요. 모르는 건 비워도 돼요.</Text>
+
+            <Pressable style={styles.photoBox} onPress={() => void pickPhoto()} testID="register-photo">
+              {photo ? (
+                <Image source={{ uri: photo }} style={styles.photo} />
+              ) : (
+                <Text style={styles.photoText}>📸 사진 추가</Text>
+              )}
+            </Pressable>
+
+            <View style={styles.speciesRow}>
+              {(['cat', 'dog'] as const).map((s) => (
+                <Pressable
+                  key={s}
+                  testID={`register-species-${s}`}
+                  style={[styles.species, species === s && styles.speciesOn]}
+                  onPress={() => setSpecies(s)}
+                >
+                  <Text style={[styles.speciesText, species === s && styles.speciesTextOn]}>
+                    {s === 'cat' ? '🐈 고양이' : '🐕 강아지'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <TextInput
+              style={styles.input}
+              placeholder="이름 (모르면 특징으로 — 예: 삼색이)"
+              value={name}
+              onChangeText={setName}
+              testID="register-name"
+            />
+            <TextInput
+              style={[styles.input, styles.multiline]}
+              placeholder="특징 (무늬, 귀 끝 잘림, 목줄 등)"
+              value={features}
+              onChangeText={setFeatures}
+              multiline
+              testID="register-features"
+            />
+
+            <Pressable
+              style={[styles.primary, busy && styles.disabled]}
+              onPress={() => void toCompare()}
+              disabled={busy}
+              testID="register-next"
+            >
+              <Text style={styles.primaryText}>{busy ? '주변 확인 중…' : '다음'}</Text>
+            </Pressable>
+          </>
+        )}
+
+        {step === 'compare' && (
+          <>
+            <Text style={styles.title}>혹시 이 동물인가요?</Text>
+            <Text style={styles.sub}>
+              이미 기록된 아이라면 새로 만들지 않고 그 아이의 기록에 이어가요.
+            </Text>
+            {candidates
+              .filter((c) => !reviewed.includes(c.animal_id))
+              .map((c) => (
+                <View key={c.animal_id} style={styles.candidate} testID={`candidate-${c.handle}`}>
+                  {c.media_path && (
+                    <Image source={{ uri: MEDIA_BASE + c.media_path }} style={styles.candidatePhoto} />
+                  )}
+                  <Text style={styles.candidateName}>
+                    {c.species === 'cat' ? '🐈' : '🐕'} {c.name}
+                  </Text>
+                  <Text style={styles.candidateMeta}>
+                    약 {c.approx_distance_m}m 거리 · 기록 {c.sighting_count}개
+                  </Text>
+                  <Text style={styles.candidateMeta}>
+                    마지막 목격:{' '}
+                    {c.last_seen_at ? new Date(c.last_seen_at).toLocaleString('ko-KR') : '기록 없음'}
+                  </Text>
+                  <View style={styles.candidateActions}>
+                    <Pressable
+                      testID={`candidate-same-${c.handle}`}
+                      style={styles.same}
+                      onPress={() => {
+                        reset();
+                        onSameAnimal(c.animal_id);
+                      }}
+                    >
+                      <Text style={styles.sameText}>같은 동물이에요</Text>
+                    </Pressable>
+                    <Pressable
+                      testID={`candidate-diff-${c.handle}`}
+                      style={styles.diff}
+                      onPress={() => markDifferent(c.animal_id)}
+                    >
+                      <Text style={styles.diffText}>다른 동물이에요</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ))}
+          </>
+        )}
+
+        {step === 'dog_notice' && (
+          <>
+            <Text style={styles.title}>잠깐, 강아지를 발견하셨네요</Text>
+            <Text style={styles.sub}>
+              주인을 잃은 개는 법적으로 유실물에 해당해요. 지자체(동물보호센터·구청)에
+              신고하면 보호자를 찾을 가능성이 크게 올라가고, 보호 조치도 시작돼요.
+              {'\n\n'}
+              Pawcket 기록은 신고를 대신하지 않아요.
+            </Text>
+            <Pressable
+              style={styles.primary}
+              testID="register-dog-ack"
+              onPress={() => void submit(reviewed, true)}
+            >
+              <Text style={styles.primaryText}>안내를 확인했어요 · 등록하기</Text>
+            </Pressable>
+          </>
+        )}
+
+        <Pressable
+          style={styles.cancel}
+          testID="register-cancel"
+          onPress={() => {
+            reset();
+            onClose();
+          }}
+        >
+          <Text style={styles.cancelText}>취소</Text>
+        </Pressable>
+      </ScrollView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 16, paddingBottom: 48, gap: 10 },
+  title: { fontSize: 20, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 8 },
+  sub: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 20 },
+  photoBox: {
+    height: 180,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.checkIdle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    marginTop: 8,
+  },
+  photo: { width: '100%', height: '100%' },
+  photoText: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
+  speciesRow: { flexDirection: 'row', gap: 8 },
+  species: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    alignItems: 'center',
+  },
+  speciesOn: { backgroundColor: colors.surfaceGreen, borderColor: colors.primary },
+  speciesText: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
+  speciesTextOn: { color: colors.primary },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    borderRadius: radius.card,
+    padding: 12,
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    color: colors.textPrimary,
+    backgroundColor: colors.card,
+  },
+  multiline: { minHeight: 72, textAlignVertical: 'top' },
+  primary: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.pill,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  primaryText: { color: '#ffffff', fontFamily: fonts.bold, fontSize: 15 },
+  disabled: { opacity: 0.6 },
+  candidate: {
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    borderRadius: radius.card,
+    padding: 12,
+    gap: 4,
+    marginTop: 8,
+  },
+  candidatePhoto: { width: '100%', height: 160, borderRadius: radius.card },
+  candidateName: { fontFamily: fonts.bold, fontSize: 16, color: colors.textPrimary },
+  candidateMeta: { fontFamily: fonts.regular, fontSize: 12, color: colors.textSecondary },
+  candidateActions: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  same: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceGreen,
+    alignItems: 'center',
+  },
+  sameText: { fontFamily: fonts.bold, fontSize: 13, color: colors.primary },
+  diff: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    alignItems: 'center',
+  },
+  diffText: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary },
+  cancel: { marginTop: 16, paddingVertical: 12, alignItems: 'center' },
+  cancelText: { fontFamily: fonts.medium, fontSize: 15, color: colors.textSecondary },
+});

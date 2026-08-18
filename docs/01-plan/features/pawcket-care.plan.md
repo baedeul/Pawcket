@@ -63,8 +63,8 @@
 | P1 스키마 코어 | 0026+pgTAP 17 green: **일반 사용자 원좌표 select 0건** · is_guardian 비간섭 · 홈/For You pet 필터 무회귀(pgTAP 10·14 재실행) · register/confirm 멱등 |
 | P2 스키마 확장 | pgTAP 18 green: 급식 임계 soft 에러·자기 승인 금지·suspended 마스킹·신고 훅 |
 | P3 서비스 | vitest green (Result 규약·throw 0·오프라인 큐 통합) |
-| P4-a 지도 스파이크 | react-native-maps 리빌드 + 실기 렌더 확인 (실패 시 폴백: 카드+동 라벨) |
-| P4-b UI | Maestro: 등록→사전 비교→같아요 분기 / 급식 경고 / 프로필 3탭 |
+| P4-a 지도 스파이크 | ✅ react-native-maps 1.20.1 리빌드 후 iOS 시뮬 렌더 확인 — 반경 버킷별 `Circle` 3개, `Marker` 0개(컴포넌트에 아예 없다), 폴백 불필요 |
+| P4-b UI | ✅ Maestro 10·11 green — 등록→사전 비교→같아요 합류(새 프로필 0건, 목격 +1) / 급식 중복 안내(차단 아님, "그래도 기록" 존재) / 프로필 3탭 + 돌봄 기록 |
 | P5 마감 | E2E 전 흐름 + analysis 산정 ("코드가 있다는 것은 ✅의 근거가 아니다") |
 
 ## 5. 출시 게이트 (코드 외 선행 트랙 — 병행, 미충족 시 feature flag off 출시)

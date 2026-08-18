@@ -1,0 +1,417 @@
+// Presentation: 길동물 공동 프로필 (PRD v2.1 §9.2 — 일상 | 돌봄 | 정보)
+//
+// 프로필의 주체는 동물 자체다. 소유자가 없으므로 "내 펫" 화면과 달리 편집 버튼이 없고,
+// 정보는 Wiki식 제안으로만 바뀐다. XP·배지는 부르지 않는다 — 돌봄 신뢰도는 별도 축이다.
+import { useState } from 'react';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { careService } from '../care-singleton';
+import type { CareLogEntry, SightingKind } from '../services/care-service';
+import { ReportSheet } from '@/features/feed/components/ReportSheet';
+import { feedService } from '@/features/feed/services/feed-service';
+import { Center } from '@/components/Center';
+import { colors, fonts, radius } from '@/theme';
+
+const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
+
+const CARE_KINDS: { kind: SightingKind; label: string; icon: string }[] = [
+  { kind: 'fed', label: '밥', icon: '🍚' },
+  { kind: 'watered', label: '물', icon: '💧' },
+  { kind: 'sighted', label: '목격', icon: '👀' },
+  { kind: 'med', label: '약', icon: '💊' },
+];
+
+const FIELD_LABELS: Record<string, string> = {
+  name: '이름',
+  sex: '성별',
+  neutered: '중성화',
+  features_text: '특징',
+  area_label: '활동 지역',
+};
+
+interface Props {
+  animalId: string | null;
+  onClose: () => void;
+}
+
+export function AnimalProfileScreen({ animalId, onClose }: Props) {
+  const queryClient = useQueryClient();
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<'daily' | 'care' | 'info'>('daily');
+  const [reporting, setReporting] = useState(false);
+
+  const animalQuery = useQuery({
+    queryKey: ['care-animal', animalId],
+    enabled: animalId != null,
+    queryFn: async () => {
+      const r = await careService.getAnimal(animalId!);
+      return r.ok ? r.value : null;
+    },
+  });
+  const careLogQuery = useQuery({
+    queryKey: ['care-log', animalId],
+    enabled: animalId != null,
+    queryFn: async () => {
+      const r = await careService.listCareLog(animalId!);
+      return r.ok ? r.value : ([] as CareLogEntry[]);
+    },
+  });
+  const postsQuery = useQuery({
+    queryKey: ['care-posts', animalId],
+    enabled: animalId != null,
+    queryFn: async () => {
+      const r = await careService.listAnimalPosts(animalId!);
+      return r.ok ? (r.value as AnimalPost[]) : [];
+    },
+  });
+  const editsQuery = useQuery({
+    queryKey: ['care-edits', animalId],
+    enabled: animalId != null && tab === 'info',
+    queryFn: async () => {
+      const r = await careService.listPendingEdits(animalId!);
+      return r.ok ? r.value : [];
+    },
+  });
+
+  const animal = animalQuery.data;
+
+  /** 돌봄 기록 — 최근 기록이 있으면 확인을 받고 force로 다시 부른다 (PRD §10.5) */
+  const record = async (kind: SightingKind, force = false) => {
+    if (!animalId) return;
+    const result = await careService.logCare({ type: 'community_animal', id: animalId }, kind, null, {
+      force,
+    });
+    if (!result.ok) {
+      Alert.alert('기록하지 못했어요', result.error.message);
+      return;
+    }
+    if (!result.value.logged) {
+      const who = result.value.recentRecorder ? `@${result.value.recentRecorder}님이` : '누군가';
+      const mins = result.value.recentMinutesAgo ?? 0;
+      Alert.alert(
+        '최근 기록이 있어요',
+        `${mins}분 전 ${who} 기록했어요.\n추가로 하지 않아도 괜찮을 수 있어요.`,
+        [
+          { text: '괜찮아요', style: 'cancel' },
+          { text: '그래도 기록', onPress: () => void record(kind, true) },
+        ],
+      );
+      return;
+    }
+    queryClient.invalidateQueries({ queryKey: ['care-log', animalId] });
+    queryClient.invalidateQueries({ queryKey: ['care-animal', animalId] });
+    queryClient.invalidateQueries({ queryKey: ['care-nearby'] });
+  };
+
+  const propose = (field: string, current: string | null) => {
+    if (!animalId) return;
+    Alert.prompt?.(
+      `${FIELD_LABELS[field] ?? field} 수정 제안`,
+      '다른 발견자가 확인하면 반영돼요.',
+      async (value?: string) => {
+        if (!value?.trim()) return;
+        const r = await careService.proposeInfoEdit(
+          { type: 'community_animal', id: animalId },
+          field as 'name',
+          value.trim(),
+        );
+        if (!r.ok) {
+          Alert.alert('제안하지 못했어요', r.error.message);
+          return;
+        }
+        queryClient.invalidateQueries({ queryKey: ['care-edits', animalId] });
+      },
+      'plain-text',
+      current ?? '',
+    );
+  };
+
+  const resolve = async (editId: string, approve: boolean) => {
+    const r = await careService.resolveInfoEdit(editId, approve);
+    if (!r.ok) {
+      Alert.alert('처리하지 못했어요', r.error.message);
+      return;
+    }
+    queryClient.invalidateQueries({ queryKey: ['care-edits', animalId] });
+    queryClient.invalidateQueries({ queryKey: ['care-animal', animalId] });
+  };
+
+  return (
+    <Modal visible={animalId != null} animationType="slide" onRequestClose={onClose}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.container,
+          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 48 },
+        ]}
+        testID="animal-profile"
+      >
+        {!animal ? (
+          <Center text={animalQuery.isLoading ? '불러오는 중…' : '프로필을 찾을 수 없어요.'} />
+        ) : (
+          <>
+            <Text style={styles.name} testID="animal-profile-name">
+              {animal.species === 'cat' ? '🐈' : '🐕'} {animal.name}
+              {animal.is_verified ? ' ✔' : ''}
+            </Text>
+            <Text style={styles.handle}>@{animal.handle}</Text>
+            <Text style={styles.meta}>
+              {animal.area_label ?? '활동 지역 미상'}에서 지내는{' '}
+              {animal.species === 'cat' ? '길고양이' : '길강아지'}
+            </Text>
+            <Text style={styles.meta}>
+              마지막 목격:{' '}
+              {animal.last_seen_at
+                ? new Date(animal.last_seen_at).toLocaleString('ko-KR')
+                : '기록 없음'}
+            </Text>
+            <Text style={styles.stats}>
+              👥 Contributors {animal.contributor_count} · 📖 기록 {animal.sighting_count}
+            </Text>
+
+            <View style={styles.tabs}>
+              {(
+                [
+                  ['daily', '일상'],
+                  ['care', '돌봄'],
+                  ['info', '정보'],
+                ] as const
+              ).map(([key, label]) => (
+                <Pressable
+                  key={key}
+                  testID={`animal-tab-${key}`}
+                  onPress={() => setTab(key)}
+                  style={[styles.tab, tab === key && styles.tabOn]}
+                >
+                  <Text style={[styles.tabText, tab === key && styles.tabTextOn]}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {tab === 'daily' && (
+              <View testID="animal-daily">
+                {(postsQuery.data ?? []).length === 0 ? (
+                  <Text style={styles.empty}>
+                    아직 일상 기록이 없어요. 이 아이의 첫 순간을 남겨보세요.
+                  </Text>
+                ) : (
+                  (postsQuery.data ?? []).map((p) => (
+                    <View key={p.id} style={styles.post}>
+                      {p.post_media?.[0] && (
+                        <Image
+                          source={{ uri: MEDIA_BASE + p.post_media[0].storage_path }}
+                          style={styles.postImage}
+                        />
+                      )}
+                      {p.body ? <Text style={styles.postBody}>{p.body}</Text> : null}
+                      <Text style={styles.postMeta}>
+                        ❤️ {p.like_count} · 💬 {p.comment_count}
+                      </Text>
+                    </View>
+                  ))
+                )}
+              </View>
+            )}
+
+            {tab === 'care' && (
+              <View testID="animal-care">
+                <Text style={styles.sectionTitle}>오늘의 {animal.name}</Text>
+                <View style={styles.careBoard}>
+                  {CARE_KINDS.map(({ kind, label, icon }) => {
+                    const last = (careLogQuery.data ?? []).find(
+                      (e) =>
+                        e.kind === kind &&
+                        new Date(e.created_at).toDateString() === new Date().toDateString(),
+                    );
+                    return (
+                      <View key={kind} style={styles.careRow}>
+                        <Text style={styles.careLabel}>
+                          {icon} {label}
+                        </Text>
+                        <Text style={styles.careValue}>
+                          {last
+                            ? `✅ ${new Date(last.created_at).toLocaleTimeString('ko-KR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}${last.recorder_handle ? ` @${last.recorder_handle}` : ''}`
+                            : '기록 없음'}
+                        </Text>
+                        <Pressable
+                          testID={`care-log-${kind}`}
+                          style={styles.careButton}
+                          onPress={() => void record(kind)}
+                        >
+                          <Text style={styles.careButtonText}>기록</Text>
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                </View>
+                <Text style={styles.note}>
+                  같은 기록이 최근에 있으면 알려드려요. 판단은 여러분의 몫이에요.
+                </Text>
+              </View>
+            )}
+
+            {tab === 'info' && (
+              <View testID="animal-info">
+                {(
+                  [
+                    ['name', animal.name],
+                    ['sex', animal.sex],
+                    ['neutered', animal.neutered],
+                    ['features_text', animal.features_text],
+                    ['area_label', animal.area_label],
+                  ] as const
+                ).map(([field, value]) => (
+                  <Pressable
+                    key={field}
+                    style={styles.infoRow}
+                    testID={`animal-info-${field}`}
+                    onPress={() => propose(field, value ?? null)}
+                  >
+                    <Text style={styles.infoLabel}>{FIELD_LABELS[field]}</Text>
+                    <Text style={styles.infoValue}>{value ?? '모름'}</Text>
+                    <Text style={styles.infoEdit}>수정 제안</Text>
+                  </Pressable>
+                ))}
+
+                {(editsQuery.data ?? []).length > 0 && (
+                  <>
+                    <Text style={styles.sectionTitle}>확인이 필요한 제안</Text>
+                    {(editsQuery.data ?? []).map((e) => (
+                      <View key={e.id} style={styles.editRow} testID={`animal-edit-${e.field}`}>
+                        <Text style={styles.editText}>
+                          {FIELD_LABELS[e.field] ?? e.field}: {e.old_value ?? '모름'} →{' '}
+                          {e.new_value}
+                        </Text>
+                        <View style={styles.editActions}>
+                          <Pressable onPress={() => void resolve(e.id, true)}>
+                            <Text style={styles.approve}>동의</Text>
+                          </Pressable>
+                          <Pressable onPress={() => void resolve(e.id, false)}>
+                            <Text style={styles.reject}>아니에요</Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    ))}
+                  </>
+                )}
+              </View>
+            )}
+
+            <Pressable
+              testID="animal-report"
+              style={styles.reportRow}
+              onPress={() => setReporting(true)}
+            >
+              <Text style={styles.reportText}>이 프로필 신고</Text>
+            </Pressable>
+          </>
+        )}
+        <Pressable testID="animal-profile-close" style={styles.close} onPress={onClose}>
+          <Text style={styles.closeText}>닫기</Text>
+        </Pressable>
+      </ScrollView>
+
+      <ReportSheet
+        visible={reporting}
+        onClose={() => setReporting(false)}
+        onSelect={async (reason) => {
+          setReporting(false);
+          if (!animalId) return;
+          const r = await feedService.report('community_animal', animalId, reason);
+          Alert.alert(
+            r.ok ? '신고를 접수했어요' : '신고하지 못했어요',
+            r.ok ? '확인 후 조치할게요.' : r.error.message,
+          );
+        }}
+      />
+    </Modal>
+  );
+}
+
+interface AnimalPost {
+  id: string;
+  body: string | null;
+  like_count: number;
+  comment_count: number;
+  post_media: { storage_path: string }[] | null;
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 16, paddingBottom: 48, gap: 4 },
+  name: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 8 },
+  handle: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },
+  meta: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
+  stats: { fontSize: 13, fontFamily: fonts.medium, color: colors.textPrimary, marginTop: 8 },
+  tabs: { flexDirection: 'row', gap: 8, marginTop: 16, marginBottom: 8 },
+  tab: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+  },
+  tabOn: { backgroundColor: colors.surfaceGreen, borderColor: colors.primary },
+  tabText: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary },
+  tabTextOn: { color: colors.primary },
+  sectionTitle: {
+    fontSize: 15,
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  empty: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, paddingVertical: 20 },
+  post: { marginBottom: 14, gap: 4 },
+  postImage: { width: '100%', height: 220, borderRadius: radius.card },
+  postBody: { fontSize: 14, fontFamily: fonts.regular, color: colors.textPrimary },
+  postMeta: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
+  careBoard: {
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    borderRadius: radius.card,
+    padding: 12,
+    gap: 10,
+  },
+  careRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  careLabel: { fontFamily: fonts.medium, fontSize: 14, color: colors.textPrimary, width: 64 },
+  careValue: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary },
+  careButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceGreen,
+  },
+  careButtonText: { fontFamily: fonts.medium, fontSize: 12, color: colors.primary },
+  note: { fontSize: 11, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 8 },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.cardBorder,
+  },
+  infoLabel: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary, width: 72 },
+  infoValue: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.textPrimary },
+  infoEdit: { fontFamily: fonts.medium, fontSize: 12, color: colors.primary },
+  editRow: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radius.card,
+    padding: 12,
+    marginBottom: 8,
+    gap: 8,
+  },
+  editText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textPrimary },
+  editActions: { flexDirection: 'row', gap: 16 },
+  approve: { fontFamily: fonts.bold, fontSize: 13, color: colors.primary },
+  reject: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary },
+  reportRow: { marginTop: 20, paddingVertical: 10 },
+  reportText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary },
+  close: { marginTop: 12, paddingVertical: 12, alignItems: 'center' },
+  closeText: { fontFamily: fonts.medium, fontSize: 15, color: colors.primary },
+});

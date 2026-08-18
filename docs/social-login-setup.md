@@ -24,10 +24,24 @@ env가 곧 기능 스위치다. 키가 없으면 `app.config.ts`가 네이티브
 
 ## ⚠️ 놓치기 쉬운 세 가지
 
-**1. 카카오는 앱에 넣는 키와 Supabase에 넣는 키가 다르다.**
-앱에는 **네이티브 앱 키**, Supabase provider의 Client ID에는 **REST API 키**를 넣는다.
-같은 카카오 앱에서 나오는 서로 다른 값이다. 바꿔 넣으면 로그인 시트까지는 뜨고
-Supabase가 `aud` 불일치로 거부한다.
+**1. 카카오는 Supabase에 키를 두 개 넣어야 한다 — REST API 키만으로는 실패한다.**
+Supabase Kakao provider에는 역할이 다른 두 자리가 있다.
+
+| 자리 | 값 | 쓰임 |
+|---|---|---|
+| Client ID / Secret | **REST API 키** + Client Secret | OAuth 웹 플로우용 |
+| **Client IDs**(허용 aud 목록) | **네이티브 앱 키** | `signInWithIdToken` 검증용 ← **우리가 쓰는 방식** |
+
+우리는 네이티브 SDK로 idToken을 받으므로 그 토큰의 `aud`는 **네이티브 앱 키**다.
+이 값을 허용 목록에 넣지 않으면 로그인 시트까지는 뜨고 마지막에 거부된다:
+
+```
+로그인 실패: Unacceptable audience in id_token: [<네이티브 앱 키>]
+```
+
+> 실제로 이 오류를 겪었다(2026-08-12, preview). REST API 키만 넣어 둔 상태였다.
+> **REST API 키를 네이티브 키로 교체하는 게 아니라, 네이티브 앱 키를 허용 목록에 추가**한다.
+> 필드가 하나뿐이면 콤마로 병기한다. Google에서 iOS·웹 ID를 둘 다 넣는 것과 같은 구조다.
 
 **2. Google은 Supabase에 클라이언트 ID를 두 개 등록해야 한다.**
 idToken의 `aud`가 iOS는 iOS 클라이언트 ID, Android는 웹 클라이언트 ID다.
@@ -124,8 +138,9 @@ production EAS env · Google 두 키 · Kakao/Google 콘솔 설정은 미완.
 6. **동의항목** → 닉네임 필수, 이메일 선택 (이메일은 비즈 앱 검수가 필요할 수 있다)
 7. **보안** → Client Secret 발급 → `ON`
 8. Supabase 대시보드 → Authentication → Providers → **Kakao** 활성화
-   - Client ID: **REST API 키** (네이티브 앱 키 아님 — 위 ⚠️1)
-   - Client Secret: 7번에서 발급한 값
+   - Client ID: **REST API 키** / Client Secret: 7번에서 발급한 값
+   - **Client IDs(허용 aud 목록)에 네이티브 앱 키를 추가** — 이게 빠지면
+     `Unacceptable audience in id_token`으로 로그인이 실패한다 (위 ⚠️1)
 9. Kakao 콘솔 → 카카오 로그인 → **Redirect URI**에 추가:
    `https://<project-ref>.supabase.co/auth/v1/callback`
 

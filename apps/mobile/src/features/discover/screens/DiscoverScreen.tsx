@@ -17,6 +17,9 @@ import { discoverService } from '../services/discover-service';
 import { AnimalMapSection } from '@/features/care/components/AnimalMapSection';
 import { careService } from '@/features/care/care-singleton';
 import type { NearbyAnimal } from '@/features/care/services/care-service';
+import { AnimalProfileScreen } from '@/features/care/screens/AnimalProfileScreen';
+import { RegisterAnimalScreen } from '@/features/care/screens/RegisterAnimalScreen';
+import { useCareLocation } from '@/features/care/use-care-location';
 import { challengeService } from '@/features/challenges/services/challenge-service';
 import { ChallengeCard } from '@/features/challenges/components/ChallengeCard';
 import { useActivePet } from '@/features/pets/active-pet-context';
@@ -35,6 +38,10 @@ export function DiscoverScreen() {
   const [profilePet, setProfilePet] = useState<string | null>(null);
   // 발견 탭은 두 세그먼트다: 기존 펫·챌린지 / 주변 길동물 (PRD v2.1 §7.4)
   const [segment, setSegment] = useState<'pets' | 'animals'>('pets');
+  const [profileAnimal, setProfileAnimal] = useState<string | null>(null);
+  const [registering, setRegistering] = useState(false);
+  const { state: locationState, request: requestLocation } = useCareLocation();
+  const myCoords = locationState.status === 'ready' ? locationState.coords : null;
 
   const myPetsQuery = useQuery({
     queryKey: ['pets'],
@@ -65,13 +72,19 @@ export function DiscoverScreen() {
 
   // 주변 길동물 — 위치 권한은 P4-b에서 붙는다. 스파이크는 기본 지역으로 조회한다.
   const nearbyQuery = useQuery({
-    queryKey: ['care-nearby'],
+    queryKey: ['care-nearby', myCoords?.lat, myCoords?.lng],
     enabled: segment === 'animals',
     queryFn: async () => {
-      const result = await careService.listNearby({ lat: 37.5665, lng: 126.978 });
+      // 위치 권한 전에는 기본 지역으로 보여준다 — 빈 화면보다 낫고, 권한을 강요하지 않는다
+      const result = await careService.listNearby(myCoords ?? { lat: 37.5665, lng: 126.978 });
       return result.ok ? result.value : ([] as NearbyAnimal[]);
     },
   });
+
+  const openAnimals = async () => {
+    setSegment('animals');
+    if (locationState.status === 'idle') await requestLocation();
+  };
 
   const foundingQuery = useQuery({
     queryKey: ['discover-founding'],
@@ -138,7 +151,7 @@ export function DiscoverScreen() {
               </Pressable>
               <Pressable
                 testID="discover-seg-animals"
-                onPress={() => setSegment('animals')}
+                onPress={() => void openAnimals()}
                 style={[styles.segment, segment === 'animals' && styles.segmentOn]}
               >
                 <Text style={[styles.segmentText, segment === 'animals' && styles.segmentTextOn]}>
@@ -149,7 +162,22 @@ export function DiscoverScreen() {
 
             {segment === 'animals' && (
               <>
-                <AnimalMapSection animals={nearbyQuery.data ?? []} />
+                <AnimalMapSection animals={nearbyQuery.data ?? []} center={myCoords} />
+                <Pressable
+                  testID="care-register-entry"
+                  style={styles.registerButton}
+                  onPress={() => {
+                    if (!myCoords) {
+                      void requestLocation().then((s) => {
+                        if (s.status === 'ready') setRegistering(true);
+                      });
+                      return;
+                    }
+                    setRegistering(true);
+                  }}
+                >
+                  <Text style={styles.registerText}>+ 새 동물 발견하기</Text>
+                </Pressable>
                 <Text style={styles.sectionTitle}>주변에서 발견된 아이들</Text>
                 {(nearbyQuery.data ?? []).length === 0 && (
                   <Text style={styles.emptyText}>
@@ -159,7 +187,12 @@ export function DiscoverScreen() {
                   </Text>
                 )}
                 {(nearbyQuery.data ?? []).map((a) => (
-                  <View key={a.id} style={styles.animalCard} testID={`animal-card-${a.handle}`}>
+                  <Pressable
+                    key={a.id}
+                    style={styles.animalCard}
+                    testID={`animal-card-${a.handle}`}
+                    onPress={() => setProfileAnimal(a.id)}
+                  >
                     <Text style={styles.petName}>
                       {a.species === 'cat' ? '🐈' : '🐕'} {a.name}
                     </Text>
@@ -173,7 +206,7 @@ export function DiscoverScreen() {
                       {a.fed_today ? '🍚 오늘 밥 먹음' : '🍚 오늘 급식 기록 없음'} ·{' '}
                       {a.watered_today ? '💧 물 확인됨' : '💧 물 확인 필요'}
                     </Text>
-                  </View>
+                  </Pressable>
                 ))}
               </>
             )}
@@ -260,6 +293,36 @@ export function DiscoverScreen() {
         }
       />
       <PetPublicProfileModal petId={profilePet} onClose={() => setProfilePet(null)} />
+      <AnimalProfileScreen animalId={profileAnimal} onClose={() => setProfileAnimal(null)} />
+      <RegisterAnimalScreen
+        visible={registering}
+        coords={myCoords}
+        onClose={() => setRegistering(false)}
+        onRegistered={(id) => {
+          setRegistering(false);
+          queryClient.invalidateQueries({ queryKey: ['care-nearby'] });
+          setProfileAnimal(id);
+        }}
+        onSameAnimal={(id) => {
+          // "같은 동물이에요" — 새 프로필을 만들지 않고 그 아이의 기록에 이어간다.
+          // 지금 눈앞에서 보고 있으니 목격 자체가 사실이다: 프로필만 열고 끝내면
+          // 사용자가 방금 확인해준 정보가 버려진다 (PRD v2.1 §10.1).
+          setRegistering(false);
+          setProfileAnimal(id);
+          if (!myCoords) return;
+          void careService
+            .confirmSighting({ type: 'community_animal', id }, ['sighted'], myCoords)
+            .then((r) => {
+              if (!r.ok) {
+                Alert.alert('목격을 기록하지 못했어요', r.error.message);
+                return;
+              }
+              queryClient.invalidateQueries({ queryKey: ['care-nearby'] });
+              queryClient.invalidateQueries({ queryKey: ['care-log', id] });
+              queryClient.invalidateQueries({ queryKey: ['care-animal', id] });
+            });
+        }}
+      />
     </Screen>
   );
 }
@@ -325,6 +388,16 @@ const styles = StyleSheet.create({
   segmentOn: { backgroundColor: colors.surfaceGreen, borderColor: colors.primary },
   segmentText: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary },
   segmentTextOn: { color: colors.primary },
+  registerButton: {
+    marginTop: 12,
+    paddingVertical: 12,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    alignItems: 'center',
+  },
+  registerText: { fontFamily: fonts.medium, fontSize: 14, color: colors.primary },
   animalCard: {
     borderWidth: 1,
     borderColor: colors.cardBorder,
