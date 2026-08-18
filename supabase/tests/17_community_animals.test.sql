@@ -5,7 +5,7 @@
 -- "0건"이 아니라 "권한 거부"로 증명한다 (테이블 grant 자체를 하지 않았으므로).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(39);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'a@test.local'),
@@ -218,10 +218,20 @@ select is(
           (select count(*) from pet_guardians) - guardians_n from baseline),
   '1/1', '㉖ 길동물 작업은 pets·pet_guardians를 건드리지 않는다 (create_pet 1건만 증가)');
 
+-- backfill의 요지는 "community_animal 주체가 없다"가 아니다 — 그 주체가 실제로 생기는
+-- 순간(일상 게시) 그 단언은 거짓이 되고, 기능이 동작할수록 테스트가 깨진다(실행으로 확인).
+-- 봐야 하는 것은 두 주체가 각자의 규약을 지키는지다: 펫 글은 subject_id가 author_pet_id와
+-- 같고, 길동물 글은 author_pet_id를 갖지 않는다.
 select is(
   (select count(*)::int from posts
-   where subject_type <> 'pet' or subject_id is distinct from author_pet_id),
-  0, '㉗ posts backfill 정합 — 기존 게시물 전부 pet 주체');
+   where subject_type = 'pet'
+     and (author_pet_id is null or subject_id is distinct from author_pet_id)),
+  0, '㉗ posts backfill 정합 — 펫 주체 글은 subject_id = author_pet_id');
+
+select is(
+  (select count(*)::int from posts
+   where subject_type = 'community_animal' and author_pet_id is not null),
+  0, '㉗-2 길동물 주체 글에는 author_pet_id가 없다');
 
 -- 길동물 게시물은 posts에 저장되지만 For You에는 나오지 않는다 (V2에서 개방)
 set local role authenticated;

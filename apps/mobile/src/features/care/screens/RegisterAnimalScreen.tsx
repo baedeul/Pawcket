@@ -23,6 +23,7 @@ import type { Coords, DuplicateCandidate } from '../services/care-service';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatCandidateDistance } from '@/domain/animal-distance';
+import { track } from '@/services/analytics';
 
 import { colors, fonts, radius } from '@/theme';
 
@@ -97,7 +98,18 @@ export function RegisterAnimalScreen({
     setStep('compare');
   };
 
+  /** 실패해도 지금까지의 입력·검토 결과를 잃지 않게 같은 자리에서 다시 시도한다 */
+  const retryable = (title: string, message: string, retry: () => void) => {
+    Alert.alert(title, message, [
+      { text: '그만두기', style: 'cancel' },
+      { text: '다시 시도', onPress: retry },
+    ]);
+  };
+
   const markDifferent = (id: string) => {
+    // 사용자의 판단 자체가 신호다 — 서버는 등록 시점에 'different' 라벨을 한꺼번에
+    // 쌓지만, 그 판단이 언제 몇 번 일어났는지는 여기서만 알 수 있다 (Design §5).
+    track('animal_candidate_labeled', { same: false });
     const next = [...reviewed, id];
     setReviewed(next);
     if (next.length >= candidates.length) {
@@ -116,7 +128,11 @@ export function RegisterAnimalScreen({
       const uploaded = await careService.uploadPhoto(photo);
       if (!uploaded.ok) {
         setBusy(false);
-        Alert.alert('사진을 올리지 못했어요', uploaded.error.message);
+        // 여기서 그냥 돌려보내면 후보를 전부 검토한 빈 비교 화면에 갇힌다(실기로 확인).
+        // 입력·검토 결과를 그대로 들고 재시도할 길을 준다.
+        retryable('사진을 올리지 못했어요', uploaded.error.message, () =>
+          void submit(reviewedIds, dogAck),
+        );
         return;
       }
       mediaPaths = [uploaded.value];
@@ -132,7 +148,7 @@ export function RegisterAnimalScreen({
     });
     setBusy(false);
     if (!result.ok) {
-      Alert.alert('등록하지 못했어요', result.error.message);
+      retryable('등록하지 못했어요', result.error.message, () => void submit(reviewedIds, dogAck));
       return;
     }
     const id = result.value.id;
@@ -235,6 +251,7 @@ export function RegisterAnimalScreen({
                       testID={`candidate-same-${c.handle}`}
                       style={styles.same}
                       onPress={() => {
+                        track('animal_candidate_labeled', { same: true });
                         reset();
                         onSameAnimal(c.animal_id);
                       }}

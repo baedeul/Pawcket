@@ -112,6 +112,12 @@ on conflict (id) do update set
 
 -- 매 회귀마다 기록을 초깃값으로 되돌린다. 누적되면 흐름 10의 "오늘 밥 기록 없음"
 -- 같은 상태 문구가 이전 실행 결과에 좌우돼 흐름이 자기 자신을 오염시킨다.
+-- 흐름 12가 등록한 아이는 다음 실행에서 사전 비교 후보로 남아 단계 수를 바꾼다
+-- (강아지 후보가 1마리 → 2마리가 되면 "다른 아이" 탭을 한 번 더 해야 한다).
+-- E2E 계정이 처음 발견한 것만 지운다 — 시드 3마리는 시드 계정 소유라 남는다.
+delete from public.community_animals
+where first_discoverer_id = (select id from auth.users where email = :'email');
+
 -- 일상 게시물도 되돌린다. posts에 남아 있으면 흐름 11의 "아직 일상 기록이 없어요"가
 -- 첫 실행에만 참이 되어, 두 번째 실행부터 게시 성공을 구분할 수 없다.
 delete from public.posts

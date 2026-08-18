@@ -183,7 +183,16 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
         return err('MEDIA_REJECTED', '사진을 읽지 못했어요.', { cause });
       }
       const { data, error } = await supabase.functions.invoke('media-ingest', { body: file });
-      if (error) return err('MEDIA_REJECTED', error.message);
+      // SDK 원문("Edge Function returned a non-2xx status code")이 그대로 사용자에게
+      // 뜨던 자리다(실기로 확인). 원인은 cause로 넘겨 Sentry가 갖게 하고, 화면에는
+      // 사람이 읽을 문장을 준다.
+      if (error) {
+        return reported(
+          err('MEDIA_REJECTED', '사진을 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.', {
+            cause: error,
+          }),
+        );
+      }
       const path = (data as { data: { storage_path: string } | null }).data?.storage_path;
       if (!path) return err('MEDIA_REJECTED', '사진을 저장하지 못했어요.');
       return ok(path);
