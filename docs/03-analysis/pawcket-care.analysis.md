@@ -6,10 +6,11 @@
 > **Design Doc**: [pawcket-care.design.md](../02-design/features/pawcket-care.design.md) (v1.0)
 > **Plan Doc**: [pawcket-care.plan.md](../01-plan/features/pawcket-care.plan.md)
 > **PRD**: v2.1 §7.4·§9.2·§10·§11·§12.1
-> **Date**: 2026-08-18 (v1.0.0 — P5 마감 시점 초회 산정)
-> **Overall Match Rate**: **83.9%** (✅39 / ⚠️16 / ❌1, 56항목)
+> **Date**: 2026-08-18 (v1.1.0 — ❌1건 해소 + 일상 게시 진입점)
+> **Overall Match Rate**: **86.6%** (✅41 / ⚠️15 / ❌0, 56항목)
+> **산정 이력**: 83.9% → **86.6%**
 
-산식(pawcket과 동일): `(✅ + ⚠️×0.5) / 전체` = 47 / 56.
+산식(pawcket과 동일): `(✅ + ⚠️×0.5) / 전체` = 48.5 / 56.
 
 **판정 규칙**: 코드가 있다는 것은 ✅의 근거가 아니다. 각 항목은 실행 근거(pgTAP·vitest·
 Maestro·실기 스크린샷·DB 실측) 중 하나 이상을 인용할 수 있을 때만 ✅다. 서버 계약과
@@ -24,12 +25,12 @@ Maestro·실기 스크린샷·DB 실측) 중 하나 이상을 인용할 수 있�
 | A. 데이터 모델 (§1.1~1.11) | 11 | 9 | 2 | 0 | **90.9%** |
 | B. RPC·에러 코드 (§2) | 9 | 7 | 2 | 0 | **88.9%** |
 | C. 신고·킬스위치 (§3) | 2 | 2 | 0 | 0 | **100%** |
-| D. 화면 (§4) | 10 | 6 | 4 | 0 | **80.0%** |
-| E. 계측 (§5) | 9 | 4 | 4 | 1 | **66.7%** |
+| D. 화면 (§4) | 10 | 7 | 3 | 0 | **85.0%** |
+| E. 계측 (§5) | 9 | 5 | 4 | 0 | **77.8%** |
 | F. 테스트 계획 (§6) | 5 | 5 | 0 | 0 | **100%** |
 | G. V1→V2 계약 (§7) | 5 | 4 | 1 | 0 | **90.0%** |
 | H. Phase 완료 기준 (Plan §4) | 5 | 2 | 3 | 0 | **70.0%** |
-| **전체** | **56** | **39** | **16** | **1** | **83.9%** |
+| **전체** | **56** | **41** | **15** | **0** | **86.6%** |
 
 ### 이번 산정에 사용한 실행 근거
 
@@ -38,7 +39,8 @@ Maestro·실기 스크린샷·DB 실측) 중 하나 이상을 인용할 수 있�
 | pgTAP 17·18·19·20 | 88 assertion (전체 211 green) | 원좌표 3계층·급식 임계·Wiki·킬스위치·알림 주체·**노출면 허용목록** |
 | Maestro 10·11 | 흐름 2개 green (iOS 전체 10흐름 green) | 지도·프로필 3탭·돌봄 기록·급식 안내·사전 비교·같아요 합류 |
 | vitest | 93 green (care-service 13 + animal-distance 5) | Result 규약·큐 라우팅·거리 표시 |
-| 실기 스크린샷·DB 실측 | 6장 + 쿼리 | 지도 원 렌더·핀 0·신고→suspended→마스킹·동의 기록 |
+| 실기 스크린샷·DB 실측 | 7장 + 쿼리 | 지도 원 렌더·핀 0·신고→suspended→마스킹·동의 기록 |
+| **계측 수집기** (`.maestro/analytics-capture.py`) | 이벤트 8종 실수신 | 태소노미 등록이 아니라 **실제 전송**을 본다 — 페이로드·공통 속성 포함 |
 
 ---
 
@@ -122,43 +124,62 @@ Maestro·실기 스크린샷·DB 실측) 중 하나 이상을 인용할 수 있�
 
 ---
 
-## D. 화면 (80.0%)
+## D. 화면 (85.0%)
 
-### ✅ 6
+### ✅ 7
 
 발견 탭 세그먼트 / 위치 권한 3단(사전 설명 → `consents.location` → OS 권한, DB 실측으로
 순서 확인) / 지도(`Circle`만, `Marker` 0 — 컴포넌트에 존재 자체가 없다) / "같아요" 합류
-(새 프로필 0건 + 목격 +1) / 프로필 3탭 / CareBoard + 급식 안내 시트.
+(새 프로필 0건 + 목격 +1) / 프로필 3탭 / CareBoard + 급식 안내 시트 /
+**길동물 일상 게시**(흐름 11 — `posts(subject_type='community_animal', author_pet_id=null)` +
+`animal_sightings(kind='daily_post')` 동시 생성, For You 11건 중 노출 0건으로 격리 확인).
 
-### ⚠️ 4
+### ⚠️ 3
 
 - **등록 플로우의 사진 단계** — 코드 경로만. 사진 없이도 진행되도록 만들어 두었고 E2E는
   그 경로만 탄다. 등록 완주(새 프로필 생성) 자체가 실기 미수행이다.
 - **Wiki 제안·승인 UI** — 정보 탭에 제안 행·"동의/아니에요" 버튼까지 있으나 실기 0.
   `Alert.prompt`는 iOS 전용이라 Android에서는 제안 자체가 열리지 않는다(미확인).
-- **길동물 일상 게시 진입점 0** — `create_animal_post` RPC·`createAnimalPost` 서비스는 있는데
-  화면에서 부르는 곳이 없다. 일상 탭은 읽기 전용이다. PRD §10.4의 "(선택) 일상 사진"이 닫혀 있다.
 - **PostCard를 FeedScreen에서 추출·공유** (설계 §4-3) — 미수행. 일상 탭이 자체 렌더를 갖고 있다.
 
 ### 화면에서 부르지 않는 서비스 메서드 (위 ⚠️의 근거)
 
-`createAnimalPost` 0곳 · `getPreciseCoords` 0곳(위치 권한 2·3단계 열람 UI 없음) ·
-`labelDuplicate` 0곳 · `joinCareTeam` 0곳.
+`getPreciseCoords` 0곳(위치 권한 2·3단계 열람 UI 없음) · `labelDuplicate` 0곳 ·
+`joinCareTeam` 0곳. (`createAnimalPost`는 해소 — 일상 탭 컴포저)
+
+### 실기가 찾아낸 결함 (수정함)
+
+**RN `ScrollView`의 기본 `keyboardShouldPersistTaps='never'`가 첫 탭을 삼킨다.** 글을 쓰고
+"남기기"를 누르면 그 탭이 키보드 해제에 쓰이고 버튼에 닿지 않는다 — 사용자는 두 번
+눌러야 했다. 프로필·등록 두 화면의 ScrollView에 `"handled"`를 줬다.
+같은 함정이 흐름을 통과시킬 뻔했다: 본문 문자열로 확인하는 assert가 **컴포저 입력값에
+매칭돼** 게시 실패를 green으로 보고했다. 빈 상태 문구가 사라지는지로 바꿨다.
 
 ---
 
-## E. 계측 (66.7%)
+## E. 계측 (77.8%)
 
-### ✅ 4
-`sighting_confirmed` · `care_logged` · `care_warning_shown` (셋 다 실기 발화) · 공통 속성 자동 부착.
+### ✅ 5
+
+`animal_profile_viewed` · `sighting_confirmed` · `care_logged{kind}` · `care_warning_shown{kind}` ·
+공통 속성 자동 부착. 다섯 항목 모두 **수집기가 실제 전송을 받아** 확인했다 —
+"태소노미에 있다"가 아니라 "나갔다"가 근거다.
+
+```
+animal_profile_viewed × 2 → {animal_id, app_version 0.1.0, env development, locale ko-KR, pet_id}
+care_logged           × 1 → {kind: watered, …공통 4종}
+care_warning_shown    × 1 → {kind: fed, …공통 4종}
+```
+
+`animal_profile_viewed`는 직전 산정의 유일한 ❌였다(태소노미 등록조차 없었다). 모달이
+열릴 때 `animalId`만 의존하는 `useEffect`로 한 번 발행한다 — 탭 전환·재렌더로 중복
+발화하지 않는다.
 
 ### ⚠️ 4
 `animal_registered`(등록 완주 실기 0) · `animal_candidate_labeled`(호출부 0) ·
 `info_edit_proposed` · `info_edit_resolved`(태소노미 등록됨, 발화 실증 0).
 
-### ❌ 1
-**`animal_profile_viewed`** — 설계 §5에 명시됐으나 analytics 태소노미에 등록조차 되지 않았다.
-프로필 진입은 이 기능의 핵심 퍼널인데 측정 수단이 없다.
+*(설계 §5 목록 밖이지만 `animal_post_created`도 이번에 실수신 확인했다.)*
 
 ---
 
@@ -217,8 +238,8 @@ subjectRef 서비스 시그니처(`{type, id}`).
 
 ## 다음 사이클 최단 경로 (⚠️ 16건 → ✅)
 
-1. **`animal_profile_viewed` 태소노미 등록 + 발화** — 유일한 ❌. 30분.
-2. **일상 게시 진입점** — `createAnimalPost`를 일상 탭에 연결. 여기까지 하면 D·E의 ⚠️ 3건이 함께 움직인다.
+1. ~~`animal_profile_viewed` 태소노미 등록 + 발화~~ — **완료** (v1.1.0).
+2. ~~일상 게시 진입점~~ — **완료** (v1.1.0).
 3. **등록 완주 + 사진 업로드 실기** — 흐름 11에 "전부 다른 아이" 분기를 추가하면
    `animal_registered` 계측과 media-ingest 경로가 같이 실증된다.
 4. **`same` 라벨 설계 재정의** — 등록 전에는 페어가 없다. "같아요"를 A↔B 두 기존 동물
@@ -233,3 +254,4 @@ subjectRef 서비스 시그니처(`{type, id}`).
 | 버전 | 날짜 | 내용 |
 |---|---|---|
 | v1.0.0 | 2026-08-18 | P5 마감 시점 초회 산정 — 83.9% (✅39/⚠️16/❌1, 56항목) |
+| v1.1.0 | 2026-08-18 | `animal_profile_viewed` 발화 실증 + 일상 게시 진입점 → **86.6%** (✅41/⚠️15/❌0). 계측 수집기로 이벤트 8종 실수신 확인 |

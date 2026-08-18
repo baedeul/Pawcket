@@ -2,8 +2,19 @@
 //
 // 프로필의 주체는 동물 자체다. 소유자가 없으므로 "내 펫" 화면과 달리 편집 버튼이 없고,
 // 정보는 Wiki식 제안으로만 바뀐다. XP·배지는 부르지 않는다 — 돌봄 신뢰도는 별도 축이다.
-import { useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  Alert,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +22,7 @@ import { careService } from '../care-singleton';
 import type { CareLogEntry, SightingKind } from '../services/care-service';
 import { ReportSheet } from '@/features/feed/components/ReportSheet';
 import { feedService } from '@/features/feed/services/feed-service';
+import { track } from '@/services/analytics';
 import { Center } from '@/components/Center';
 import { colors, fonts, radius } from '@/theme';
 
@@ -84,6 +96,12 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
   });
 
   const animal = animalQuery.data;
+
+  // 발견 → 프로필 진입은 이 기능의 핵심 퍼널이다. 모달이 열릴 때 한 번만 발행한다
+  // (탭 전환·재렌더로 중복 발화하지 않게 animalId만 의존한다).
+  useEffect(() => {
+    if (animalId) track('animal_profile_viewed', { animal_id: animalId });
+  }, [animalId]);
 
   /** 돌봄 기록 — 최근 기록이 있으면 확인을 받고 force로 다시 부른다 (PRD §10.5) */
   const record = async (kind: SightingKind, force = false) => {
@@ -180,6 +198,9 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
           { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 48 },
         ]}
         testID="animal-profile"
+        // 기본값(never)이면 키보드가 떠 있을 때 첫 탭이 키보드 해제에 먹혀
+        // 버튼이 눌리지 않는다 — 사용자는 두 번 눌러야 한다(실행으로 확인).
+        keyboardShouldPersistTaps="handled"
       >
         {!animal ? (
           <Center text={animalQuery.isLoading ? '불러오는 중…' : '프로필을 찾을 수 없어요.'} />
@@ -225,6 +246,13 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
 
             {tab === 'daily' && (
               <View testID="animal-daily">
+                <AnimalComposer
+                  animalId={animalId}
+                  onPosted={() => {
+                    queryClient.invalidateQueries({ queryKey: ['care-posts', animalId] });
+                    queryClient.invalidateQueries({ queryKey: ['care-animal', animalId] });
+                  }}
+                />
                 {(postsQuery.data ?? []).length === 0 ? (
                   <Text style={styles.empty}>
                     아직 일상 기록이 없어요. 이 아이의 첫 순간을 남겨보세요.
@@ -376,6 +404,97 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
   );
 }
 
+/** 길동물 일상 게시 — 이 아이의 프로필에 남기는 글이지 내 펫의 글이 아니다.
+ *
+ *  주체가 다르므로 FeedScreen의 컴포저를 그대로 쓰지 않는다: 활성 펫을 요구하지 않고
+ *  (펫이 없는 사용자도 길동물은 기록한다), XP·배지도 부르지 않는다 — 돌봄 신뢰도는
+ *  별도 축이다(PRD v2.1 §13). 사진은 media-ingest EF가 EXIF/GPS를 소거한 뒤 저장한다.
+ */
+function AnimalComposer({
+  animalId,
+  onPosted,
+}: {
+  animalId: string | null;
+  onPosted: () => void;
+}) {
+  const [body, setBody] = useState('');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [posting, setPosting] = useState(false);
+
+  const pickPhoto = async () => {
+    // 사진 권한은 선택 시점에 요청한다 (PRD §8.4)
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.9,
+    });
+    if (!result.canceled && result.assets[0]) setPhotoUri(result.assets[0].uri);
+  };
+
+  const submit = async () => {
+    if (!animalId) return;
+    if (!body.trim() && !photoUri) {
+      Alert.alert('내용이나 사진을 추가해 주세요');
+      return;
+    }
+    setPosting(true);
+    let media: { storage_path: string }[] = [];
+    if (photoUri) {
+      const uploaded = await careService.uploadPhoto(photoUri);
+      if (!uploaded.ok) {
+        setPosting(false);
+        Alert.alert('사진을 올리지 못했어요', uploaded.error.message);
+        return;
+      }
+      media = [{ storage_path: uploaded.value }];
+    }
+    const result = await careService.createAnimalPost(
+      { type: 'community_animal', id: animalId },
+      body.trim(),
+      { media },
+    );
+    setPosting(false);
+    if (!result.ok) {
+      // 기록한 적 없는 사람은 Contributor가 아니라 서버가 막는다 — 그 사정을 그대로 알린다
+      Alert.alert(
+        '게시하지 못했어요',
+        `${result.error.message}\n\n이 아이를 한 번이라도 기록하면 일상을 남길 수 있어요.`,
+      );
+      return;
+    }
+    setBody('');
+    setPhotoUri(null);
+    onPosted();
+  };
+
+  return (
+    <View style={styles.composer} testID="animal-composer">
+      <TextInput
+        style={styles.composerInput}
+        placeholder="오늘 이 아이는 어땠나요?"
+        value={body}
+        onChangeText={setBody}
+        multiline
+        testID="animal-composer-body"
+      />
+      {photoUri && <Image source={{ uri: photoUri }} style={styles.composerPhoto} />}
+      <View style={styles.composerRow}>
+        <Pressable onPress={() => void pickPhoto()} testID="animal-composer-photo">
+          <Text style={styles.composerPhotoText}>{photoUri ? '사진 변경' : '사진 추가'}</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => void submit()}
+          disabled={posting}
+          testID="animal-composer-submit"
+        >
+          <Text style={[styles.composerSubmit, posting && styles.composerSubmitOff]}>
+            {posting ? '올리는 중…' : '남기기'}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 interface AnimalPost {
   id: string;
   body: string | null;
@@ -385,6 +504,25 @@ interface AnimalPost {
 }
 
 const styles = StyleSheet.create({
+  composer: {
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    borderRadius: radius.card,
+    padding: 12,
+    marginBottom: 12,
+    gap: 8,
+  },
+  composerInput: {
+    minHeight: 44,
+    fontSize: 15,
+    fontFamily: fonts.regular,
+    color: colors.textPrimary,
+  },
+  composerPhoto: { width: '100%', height: 160, borderRadius: radius.card },
+  composerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  composerPhotoText: { fontSize: 14, fontFamily: fonts.medium, color: colors.textSecondary },
+  composerSubmit: { fontSize: 15, fontFamily: fonts.bold, color: colors.primary },
+  composerSubmitOff: { color: colors.textSecondary },
   container: { padding: 16, paddingBottom: 48, gap: 4 },
   name: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 8 },
   handle: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },

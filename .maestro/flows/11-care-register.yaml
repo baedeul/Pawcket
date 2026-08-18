@@ -65,3 +65,20 @@ appId: ${MAESTRO_APP_ID}
     timeout: 20000
 - assertVisible: '.*@samsek_seed.*'
 - assertNotVisible: '.*테스트냥.*'
+
+# 합류한 사람은 그 아이의 일상을 남길 수 있다 (PRD v2.1 §10.4의 "(선택) 일상").
+# 기록한 적 없는 사람은 서버가 막는다 — Contributor가 된 직후라 여기서는 통과한다.
+- extendedWaitUntil:
+    visible:
+      id: 'animal-composer'
+    timeout: 15000
+- tapOn:
+    id: 'animal-composer-body'
+- inputText: '오늘도 잘 지내요'
+- tapOn:
+    id: 'animal-composer-submit'
+# 본문 문자열로 확인하면 컴포저 입력값에 매칭돼 게시 실패를 통과시킨다(실행으로 확인).
+# 빈 상태 문구가 사라지는 것으로 본다 — 게시물이 실제로 생겼을 때만 참이다.
+- extendedWaitUntil:
+    notVisible: '아직 일상 기록이 없어요. 이 아이의 첫 순간을 남겨보세요.'
+    timeout: 20000

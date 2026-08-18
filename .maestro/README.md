@@ -270,6 +270,30 @@ supabase start -x storage-api,imgproxy
 에뮬레이션되기 때문으로 보인다. 흐름 01~06은 업로드를 쓰지 않아 영향이 없다.
 media-ingest·EXIF 통합 테스트를 로컬에서 돌리려면 colima를 aarch64로 다시 만들어야 한다.)
 
+## 계측 발화 확인 (analytics-capture.py)
+
+태소노미에 이벤트를 등록한 것과 그 이벤트가 실제로 나가는 것은 다른 이야기다.
+운영 PostHog 없이 후자를 확인하려고 로컬 수집기를 둔다 — 앱이 보내는 요청을 그대로
+받아 이벤트 이름과 속성을 찍는다.
+
+```bash
+python3 .maestro/analytics-capture.py &     # 127.0.0.1:9010, /tmp/pawcket-analytics.jsonl
+```
+
+`apps/mobile/.env.local`에 두 줄을 넣고 **Metro를 재시작**한다
+(`EXPO_PUBLIC_*`는 번들 시점에 인라인되므로 재시작 없이는 반영되지 않는다):
+
+```
+EXPO_PUBLIC_POSTHOG_KEY=phc_local_capture
+EXPO_PUBLIC_POSTHOG_HOST=http://localhost:9010
+```
+
+Metro는 반드시 `apps/mobile`에서 띄운다. 저장소 루트에서 띄우면
+`expo/AppEntry`가 `../../App`을 찾지 못해 앱이 빨간 화면으로 뜬다(실행으로 확인).
+
+흐름을 돌린 뒤 배치 flush를 15초쯤 기다렸다가 수집 파일을 본다. 확인이 끝나면
+`.env.local`을 되돌리고 수집기를 내린다.
+
 ## 테스트 데이터 초기화
 
 ### DB

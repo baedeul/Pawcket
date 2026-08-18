@@ -148,6 +148,9 @@ export function RegisterAnimalScreen({
           { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 48 },
         ]}
         testID="register-animal"
+        // 기본값(never)이면 키보드가 떠 있을 때 첫 탭이 키보드 해제에 먹혀
+        // 버튼이 눌리지 않는다 — 사용자는 두 번 눌러야 한다(실행으로 확인).
+        keyboardShouldPersistTaps="handled"
       >
         {step === 'form' && (
           <>

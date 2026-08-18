@@ -19,7 +19,6 @@ export type AnalyticsEvent =
   | 'post_saved'
   | 'post_shared'
   | 'care_schedule_created'
-  | 'care_reminder_set'
   | 'report_submitted'
   | 'account_delete_started'
   | 'account_delete_completed'
@@ -40,12 +39,14 @@ export type AnalyticsEvent =
   | 'badge_granted'
   | 'handle_check'
   // pawcket-care V1 (Design §5)
+  | 'animal_profile_viewed'
   | 'animal_registered'
   | 'animal_candidate_labeled'
   | 'sighting_confirmed'
   | 'care_logged'
   | 'care_warning_shown'
   | 'care_team_joined'
+  | 'care_reminder_set'
   | 'animal_post_created'
   | 'info_edit_proposed'
   | 'info_edit_resolved';
@@ -55,7 +56,11 @@ let client: PostHog | null = null;
 export function initAnalytics(): void {
   const key = process.env.EXPO_PUBLIC_POSTHOG_KEY;
   if (!key) return; // 로컬 개발에서는 미설정 허용
-  client = new PostHog(key, { host: 'https://us.i.posthog.com' });
+  // host를 열어 두는 이유는 계측 검증 때문이다. 태소노미가 "등록됐다"와 "실제로
+  // 나간다"는 다른 이야기인데, 후자를 확인하려면 이벤트를 받아 볼 곳이 있어야 한다
+  // (.maestro/analytics-capture.py — 로컬 수집기). 미설정이면 운영 호스트다.
+  const host = process.env.EXPO_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com';
+  client = new PostHog(key, { host });
   // 공통 속성 (Design §10) — pet_id는 setAnalyticsPetId가 활성 펫 전환마다 갱신한다.
   // env는 preview/production 분리 축 — 같은 PostHog 프로젝트를 쓰되 이 속성으로 필터한다.
   void client.register({
