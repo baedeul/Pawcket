@@ -27,6 +27,7 @@ import { PetPublicProfileModal } from '@/features/pets/components/PetPublicProfi
 import { petService } from '@/features/pets/services/pet-service';
 import type { PetPublicProfile } from '@/features/pets/services/pet-service';
 import { Screen } from '@/components/Screen';
+import { formatApproxDistance } from '@/domain/animal-distance';
 import { colors, fonts, radius } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
@@ -197,7 +198,8 @@ export function DiscoverScreen() {
                       {a.species === 'cat' ? '🐈' : '🐕'} {a.name}
                     </Text>
                     <Text style={styles.petMeta}>
-                      약 {a.approx_distance_m}m 근처{a.area_label ? ` · ${a.area_label}` : ''}
+                      {formatApproxDistance(a.approx_distance_m)}
+                      {a.area_label ? ` · ${a.area_label}` : ''}
                     </Text>
                     <Text style={styles.petMeta}>
                       👥 함께 기록하는 사람 {a.contributor_count}명 · 📖 기록 {a.sighting_count}개

@@ -66,6 +66,14 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
       return r.ok ? (r.value as AnimalPost[]) : [];
     },
   });
+  const reminderQuery = useQuery({
+    queryKey: ['care-reminder', animalId],
+    enabled: animalId != null && tab === 'care',
+    queryFn: async () => {
+      const r = await careService.getCareReminder(animalId!);
+      return r.ok ? r.value : null;
+    },
+  });
   const editsQuery = useQuery({
     queryKey: ['care-edits', animalId],
     enabled: animalId != null && tab === 'info',
@@ -103,6 +111,32 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
     queryClient.invalidateQueries({ queryKey: ['care-log', animalId] });
     queryClient.invalidateQueries({ queryKey: ['care-animal', animalId] });
     queryClient.invalidateQueries({ queryKey: ['care-nearby'] });
+  };
+
+  /** 돌봄 알림 — 이 아이에게 갈 시간을 자기 자신에게 건다 (0029) */
+  const editReminder = () => {
+    if (!animalId) return;
+    Alert.prompt?.(
+      '돌봄 알림',
+      '몇 시에 알려드릴까요? (예: 18:30 — 비우면 알림을 끕니다)',
+      async (value?: string) => {
+        const raw = value?.trim() ?? '';
+        const result = raw
+          ? await careService.setCareReminder({ type: 'community_animal', id: animalId }, `${raw}:00`)
+          : await careService.clearCareReminder(animalId);
+        if (!result.ok) {
+          // 기록 전이면 Contributor가 아니라 RLS가 막는다 — 그 사정을 그대로 알려준다
+          Alert.alert(
+            '알림을 설정하지 못했어요',
+            `${result.error.message}\n\n이 아이를 한 번이라도 기록하면 알림을 걸 수 있어요.`,
+          );
+          return;
+        }
+        queryClient.invalidateQueries({ queryKey: ['care-reminder', animalId] });
+      },
+      'plain-text',
+      reminderQuery.data ?? '',
+    );
   };
 
   const propose = (field: string, current: string | null) => {
@@ -251,6 +285,16 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
                 <Text style={styles.note}>
                   같은 기록이 최근에 있으면 알려드려요. 판단은 여러분의 몫이에요.
                 </Text>
+
+                <Pressable
+                  style={styles.infoRow}
+                  testID="care-reminder"
+                  onPress={editReminder}
+                >
+                  <Text style={styles.infoLabel}>돌봄 알림</Text>
+                  <Text style={styles.infoValue}>{reminderQuery.data ?? '없음'}</Text>
+                  <Text style={styles.infoEdit}>{reminderQuery.data ? '변경' : '설정'}</Text>
+                </Pressable>
               </View>
             )}
 

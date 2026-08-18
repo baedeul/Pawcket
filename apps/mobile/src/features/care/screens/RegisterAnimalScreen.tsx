@@ -22,6 +22,8 @@ import { careService } from '../care-singleton';
 import type { Coords, DuplicateCandidate } from '../services/care-service';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { formatCandidateDistance } from '@/domain/animal-distance';
+
 import { colors, fonts, radius } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
@@ -219,7 +221,7 @@ export function RegisterAnimalScreen({
                     {c.species === 'cat' ? '🐈' : '🐕'} {c.name}
                   </Text>
                   <Text style={styles.candidateMeta}>
-                    약 {c.approx_distance_m}m 거리 · 기록 {c.sighting_count}개
+                    {formatCandidateDistance(c.approx_distance_m)} · 기록 {c.sighting_count}개
                   </Text>
                   <Text style={styles.candidateMeta}>
                     마지막 목격:{' '}

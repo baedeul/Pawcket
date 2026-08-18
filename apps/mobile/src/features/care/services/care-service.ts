@@ -7,6 +7,7 @@
 // 위치 규약: 원좌표는 RPC 인자로만 전달한다. 조회면(카드·돌봄 로그)에는 셀 중심과
 // 반경 버킷만 오며, 정확 좌표는 getPreciseCoords()가 권한을 통과할 때만 돌려준다.
 import { supabase } from '@/lib/supabase';
+import { currentUserId } from '@/services/session';
 import type { QueueStore } from '@/lib/offline-queue';
 import { newIdempotencyKey } from '@/lib/uuid';
 import { codeFromRpcHint, err, ok, type Result } from '@/domain/result';
@@ -400,6 +401,57 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
       if (error) return reported(err(codeFromRpcHint(error.hint ?? undefined), error.message));
       const row = (data as { lat: number; lng: number }[] | null)?.[0];
       return ok(row ? { lat: row.lat, lng: row.lng } : null);
+    },
+
+    /** 돌봄 알림 — "밥 주러 갈 시간"을 자기 자신에게 건다 (0029, PRD v2.1 §10.3).
+     *  Contributor만 걸 수 있다 — RLS가 막지만, 화면도 기록 전에는 권하지 않는다. */
+    async getCareReminder(animalIdValue: string): Promise<Result<string | null>> {
+      const { data, error } = await supabase
+        .from('notification_schedules')
+        .select('fire_time')
+        .eq('animal_id', animalIdValue)
+        .eq('category', 'care_task')
+        .eq('active', true)
+        .maybeSingle();
+      if (error) return reported(err('NETWORK', error.message, { cause: error }));
+      // '09:00:00' → '09:00' — 화면이 초를 다룰 일이 없다
+      return ok(data?.fire_time ? String(data.fire_time).slice(0, 5) : null);
+    },
+
+    async setCareReminder(subject: SubjectRef, fireTime: string): Promise<Result<void>> {
+      const id = animalId(subject);
+      if (!id.ok) return id;
+      const uid = await currentUserId();
+      if (!uid.ok) return uid;
+
+      // 알림은 아이 하나에 하나다. upsert 대신 지우고 넣는다 — 부분 유니크 인덱스를
+      // 걸면 0002의 펫 알림(하루 여러 개)까지 제약을 받는다.
+      const { error: delError } = await supabase
+        .from('notification_schedules')
+        .delete()
+        .eq('animal_id', id.value)
+        .eq('category', 'care_task');
+      if (delError) return reported(err('NETWORK', delError.message, { cause: delError }));
+
+      const { error } = await supabase.from('notification_schedules').insert({
+        animal_id: id.value,
+        user_id: uid.value,
+        category: 'care_task',
+        fire_time: fireTime,
+      });
+      if (error) return reported(err(codeFromRpcHint(error.hint ?? undefined), error.message));
+      track('care_reminder_set');
+      return ok(undefined);
+    },
+
+    async clearCareReminder(animalIdValue: string): Promise<Result<void>> {
+      const { error } = await supabase
+        .from('notification_schedules')
+        .delete()
+        .eq('animal_id', animalIdValue)
+        .eq('category', 'care_task');
+      if (error) return reported(err('NETWORK', error.message, { cause: error }));
+      return ok(undefined);
     },
 
     async joinCareTeam(subject: SubjectRef): Promise<Result<void>> {

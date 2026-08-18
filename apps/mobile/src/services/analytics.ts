@@ -19,6 +19,7 @@ export type AnalyticsEvent =
   | 'post_saved'
   | 'post_shared'
   | 'care_schedule_created'
+  | 'care_reminder_set'
   | 'report_submitted'
   | 'account_delete_started'
   | 'account_delete_completed'

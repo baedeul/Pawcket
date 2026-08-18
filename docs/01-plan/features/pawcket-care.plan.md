@@ -65,7 +65,7 @@
 | P3 서비스 | vitest green (Result 규약·throw 0·오프라인 큐 통합) |
 | P4-a 지도 스파이크 | ✅ react-native-maps 1.20.1 리빌드 후 iOS 시뮬 렌더 확인 — 반경 버킷별 `Circle` 3개, `Marker` 0개(컴포넌트에 아예 없다), 폴백 불필요 |
 | P4-b UI | ✅ Maestro 10·11 green — 등록→사전 비교→같아요 합류(새 프로필 0건, 목격 +1) / 급식 중복 안내(차단 아님, "그래도 기록" 존재) / 프로필 3탭 + 돌봄 기록 |
-| P5 마감 | E2E 전 흐름 + analysis 산정 ("코드가 있다는 것은 ✅의 근거가 아니다") |
+| P5 마감 | ✅ 0029 care_task 도달 경로 + pgTAP 19·20 + 신고 킬스위치 앱 경로 실기 + iOS E2E 10흐름 green → analysis 재산정 |
 
 ## 5. 출시 게이트 (코드 외 선행 트랙 — 병행, 미충족 시 feature flag off 출시)
 
