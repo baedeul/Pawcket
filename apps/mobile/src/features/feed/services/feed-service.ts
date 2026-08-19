@@ -104,6 +104,18 @@ export const feedService = {
   },
 
   /** 특정 펫의 타임라인 (프로필 게시물 그리드) */
+  /** 게시물 하나 — universal link(`/p/{id}`)가 들어오는 유일한 통로 */
+  async getPost(postId: string): Promise<Result<Post | null>> {
+    const { data, error } = await supabase
+      .from('posts')
+      .select(POST_SELECT)
+      .eq('id', postId)
+      .eq('status', 'published')
+      .maybeSingle();
+    if (error) return reported(err('NETWORK', error.message, { cause: error }));
+    return ok((data as unknown as Post | null) ?? null);
+  },
+
   async listPetPosts(petId: string, before?: string): Promise<Result<Post[]>> {
     let query = supabase
       .from('posts')

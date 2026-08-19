@@ -18,6 +18,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { feedService, PAGE_SIZE, type Post } from '../services/feed-service';
 import { petService } from '@/features/pets/services/pet-service';
 import { CommentsModal } from '../components/CommentsModal';
+import { PostCard } from '../components/PostCard';
 import { ReportSheet } from '../components/ReportSheet';
 import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { Screen } from '@/components/Screen';
@@ -28,7 +29,6 @@ import { ChallengeCard } from '@/features/challenges/components/ChallengeCard';
 import { type ReportReason } from '@/domain/report-tiers';
 import { colors, fonts, radius } from '@/theme';
 
-const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
 
 type FeedSegment = 'foryou' | 'following';
 
@@ -360,86 +360,6 @@ function Composer({
   );
 }
 
-function PostCard({
-  post,
-  liked,
-  saved,
-  onLike,
-  onComments,
-  onReport,
-  onAuthorPress,
-  onChanged,
-}: {
-  post: Post;
-  liked: boolean;
-  saved: boolean;
-  onLike: () => void;
-  onComments: () => void;
-  onReport: () => void;
-  onAuthorPress: () => void;
-  onChanged: () => void;
-}) {
-  const media = post.post_media[0];
-  return (
-    <View style={styles.card}>
-      <Pressable
-        style={styles.authorRow}
-        onPress={onAuthorPress}
-        accessibilityRole="button"
-        accessibilityLabel={post.author_pet ? `${post.author_pet.name} 프로필 보기` : undefined}
-      >
-        <Text style={styles.authorName}>
-          {post.author_pet ? `${post.author_pet.name}` : '삭제된 프로필'}
-        </Text>
-        {post.author_pet && <Text style={styles.authorHandle}>@{post.author_pet.handle}</Text>}
-      </Pressable>
-      {post.challenge && (
-        <Text style={styles.challengeLabel}>🏆 {post.challenge.title} 인증</Text>
-      )}
-      {media && (
-        <Image
-          source={{ uri: MEDIA_BASE + media.storage_path }}
-          style={styles.image}
-          resizeMode="cover"
-        />
-      )}
-      {post.body != null && <Text style={styles.body}>{post.body}</Text>}
-      <View style={styles.actions}>
-        <Pressable style={styles.actionButton} onPress={onLike}>
-          <Text style={[styles.actionText, liked && styles.actionLiked]}>
-            {liked ? '♥' : '♡'} {post.like_count}
-          </Text>
-        </Pressable>
-        <Pressable style={styles.actionButton} onPress={onComments}>
-          <Text style={styles.actionText}>💬 {post.comment_count}</Text>
-        </Pressable>
-        <Pressable
-          style={styles.actionButton}
-          onPress={async () => {
-            await feedService.toggleSave(post.id);
-            onChanged();
-          }}
-        >
-          <Text style={[styles.actionText, saved && styles.actionSaved]}>
-            {saved ? '★ 저장됨' : '☆ 저장'}
-          </Text>
-        </Pressable>
-        <Pressable style={styles.actionButton} onPress={() => void feedService.sharePost(post)}>
-          <Text style={styles.actionText}>공유</Text>
-        </Pressable>
-        <Pressable
-          style={styles.actionButton}
-          onPress={onReport}
-          testID="post-report"
-          accessibilityRole="button"
-          accessibilityLabel="이 게시물 신고"
-        >
-          <Text style={styles.actionText}>신고</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
 
 async function submitReport(post: Post, reason: ReportReason, onChanged: () => void) {
   const result = await feedService.report('post', post.id, reason);

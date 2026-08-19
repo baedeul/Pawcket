@@ -107,6 +107,17 @@ export const petService = {
   },
 
   /** 타인 펫 공개 프로필 — pet_public_profiles 뷰 (돌봄 필드 비노출) */
+  /** 핸들로 공개 프로필 — universal link(`/@handle`)가 들어오는 유일한 통로 */
+  async getPublicProfileByHandle(handle: string): Promise<Result<PetPublicProfile | null>> {
+    const { data, error } = await supabase
+      .from('pet_public_profiles')
+      .select('*')
+      .eq('handle', handle.toLowerCase())
+      .maybeSingle();
+    if (error) return reported(err('NETWORK', error.message, { cause: error }));
+    return ok((data as PetPublicProfile | null) ?? null);
+  },
+
   async getPublicProfile(petId: string): Promise<Result<PetPublicProfile | null>> {
     const { data, error } = await supabase
       .from('pet_public_profiles')

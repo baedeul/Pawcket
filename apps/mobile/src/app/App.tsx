@@ -19,6 +19,7 @@ import { routineService } from '@/features/routines/services/routine-service-ins
 import { OnboardingScreen, type OnboardingExit } from '@/features/auth/screens/OnboardingScreen';
 import { ActivePetProvider } from '@/features/pets/active-pet-context';
 import { PendingInviteClaimer } from '@/features/follow/components/PendingInviteClaimer';
+import { SharedLinkViewer } from '@/features/feed/components/SharedLinkViewer';
 import { MainTabs } from './navigation';
 
 const queryClient = new QueryClient({
@@ -109,6 +110,9 @@ export default function App() {
             ) : (
               <MainTabs initialTab={initialTab} />
             )}
+            {/* 공유 링크(/p/{id}·/@handle)로 들어온 대상 — 탭 위에 모달로 얹는다.
+                온보딩 중에는 띄우지 않는다: 아직 볼 자격(세션)이 없다. */}
+            {!onboarding && <SharedLinkViewer />}
           </NavigationContainer>
         </ActivePetProvider>
       </QueryClientProvider>

@@ -38,5 +38,31 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ]);
   }
 
-  return { ...config, name: config.name ?? 'Pawcket', slug: config.slug ?? 'pawcket', plugins };
+  return {
+    ...config,
+    name: config.name ?? 'Pawcket',
+    slug: config.slug ?? 'pawcket',
+    plugins,
+    android: {
+      ...(config.android ?? {}),
+      // Android App Links — 이게 없으면 assetlinks.json이 정상이어도 링크가 앱을 열지 못한다.
+      // 서버는 이미 준비돼 있었고(도메인의 .well-known/assetlinks.json 200 + 실제 지문)
+      // 앱만 "이 도메인을 받겠다"고 선언하지 않고 있었다.
+      // ios의 associatedDomains(app.json)와 짝을 이룬다 — AASA가 여는 경로와 같게 유지할 것.
+      intentFilters: [
+        ...((config.android?.intentFilters as unknown[]) ?? []),
+        {
+          action: 'VIEW',
+          autoVerify: true,
+          data: [
+            { scheme: 'https', host: 'pawcketapp.com', pathPrefix: '/p/' },
+            { scheme: 'https', host: 'pawcketapp.com', pathPrefix: '/@' },
+            { scheme: 'https', host: 'www.pawcketapp.com', pathPrefix: '/p/' },
+            { scheme: 'https', host: 'www.pawcketapp.com', pathPrefix: '/@' },
+          ],
+          category: ['BROWSABLE', 'DEFAULT'],
+        },
+      ],
+    },
+  };
 };
