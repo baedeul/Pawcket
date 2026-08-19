@@ -6,7 +6,7 @@
 > **Design Doc**: [pawcket-care.design.md](../02-design/features/pawcket-care.design.md) (v1.0)
 > **Plan Doc**: [pawcket-care.plan.md](../01-plan/features/pawcket-care.plan.md)
 > **PRD**: v2.1 §7.4·§9.2·§10·§11·§12.1
-> **Date**: 2026-08-18 (v1.3.0 — Wiki 제안·승인 실기, 계측 9/9)
+> **Date**: 2026-08-19 (v1.4.0 — preview 빌드 실기 QA: 사진 업로드 결함 발견)
 > **Overall Match Rate**: **92.0%** (✅47 / ⚠️9 / ❌0, 56항목)
 > **산정 이력**: 83.9% → 86.6% → 88.4% → **92.0%** (90% 게이트 통과)
 
@@ -68,9 +68,12 @@ Maestro·실기 스크린샷·DB 실측) 중 하나 이상을 인용할 수 있�
 
 - **duplicate_candidates** — 테이블·순서 정규화·유니크·자동 병합 금지는 충족(pgTAP 18).
   다만 축적되는 라벨이 `different` 한 종류뿐이다(register 경로). 아래 B-3 참조.
-- **animal_media / media-ingest 무수정 재사용** — 서비스 코드 경로는 있으나(`uploadPhoto` →
-  `functions.invoke('media-ingest')`) **실행 근거 0**. 시뮬레이터 사진 업로드를 흐름에 넣지
-  않았다. EXIF 소거 자체는 별도 통합 테스트(media-ingest-exif)가 덮지만 길동물 경로는 아니다.
+- **animal_media / media-ingest 무수정 재사용** — **실기에서 깨져 있는 것이 드러났다**(v1.4.0).
+  preview 빌드로 사진 등록을 시도하니 `media-ingest`가 400을 6번 반환했다. DB 실측:
+  배포 환경의 `post_media`에 실제 업로드물은 **영상 2건뿐**이고 `kind='photo'` 행은 전부
+  시드(`storage_path` null) — **사진 업로드가 한 번도 성공한 적이 없다.**
+  로컬은 storage-api·edge-runtime이 없어(colima x86_64) 이 경로를 실행조차 못 했으므로
+  드러날 자리가 없었다. 원인·수정은 아래 "실기가 찾아낸 결함" 참조.
 
 ### 설계 문서 드리프트 (점수 영향 없음 — 문서를 구현에 맞춰야 함)
 
@@ -148,12 +151,9 @@ First Discoverer 지정, `duplicate_candidates`에 `different` 라벨 1건 축�
 ### ⚠️ 2
 
 - **등록 플로우의 사진 업로드 성공 경로** — 등록 완주 자체는 흐름 12로 실증했다(아래 ✅).
-  남은 것은 사진이 **실제로 저장되는** 경로 하나다. 이 머신에서는 실행 자체가 불가하다:
-  colima가 x86_64로 떠 있어 storage-api·imgproxy가 에뮬레이션돼 스택에서 빠져 있고,
-  edge-runtime도 없다(둘 다 503). 콜리마를 aarch64로 다시 만들면 DB 컨테이너까지
-  사라지므로 손대지 않았다 — **preview 빌드 실기 QA 범위**다.
-  검증 가능한 절반은 확인했다: PHPicker가 권한 프롬프트 없이 열리고, 선택한 사진이
-  폼에 붙고, 업로드가 실패하면 **프로필이 생기지 않는다**(반쪽 등록 없음).
+  사진 경로는 **실기에서 실패가 확인됐고 수정을 넣었으나, 수정이 통했는지는 아직 미검증**이다
+  (v1.4.0). 다음 실기 시도의 로그 한 줄이 확정 근거다 — 그래서 서버에 진단 로깅을 먼저 넣었다.
+  실패 시의 계약은 이미 확인됐다: 업로드가 실패하면 **프로필이 생기지 않는다**(반쪽 등록 없음).
 - **PostCard를 FeedScreen에서 추출·공유** (설계 §4-3) — 미수행. 일상 탭이 자체 렌더를 갖고 있다.
 
 ### 화면에서 부르지 않는 서비스 메서드 (위 ⚠️의 근거)
@@ -177,6 +177,31 @@ First Discoverer 지정, `duplicate_candidates`에 `different` 라벨 1건 축�
 **사진 업로드 실패가 SDK 원문으로 새어 나갔다.** 사용자에게 "Edge Function returned a
 non-2xx status code"가 그대로 떴다(실기 스크린샷). 원인은 `cause`로 넘겨 Sentry가 갖고,
 화면에는 사람이 읽을 문장을 준다.
+
+**사진 업로드가 배포 환경에서 한 번도 성공한 적이 없었다** (v1.4.0 — 실기 QA가 발견).
+`media-ingest` 400 × 6. 같은 시각 `video-ingest`는 201로 성공했다 — 전송 방식은 둘이
+완전히 같고(`fetch → arrayBuffer → functions.invoke`), **영상만 올리기 전에 클라이언트가
+재인코딩**한다는 차이뿐이었다.
+
+가장 유력한 원인은 **HEIC 통과**다. 두 고리를 코드로 확증했다:
+- expo-image-picker 17의 네이티브 기본값은 `.current`이고(ios/ImagePickerOptions.swift:44),
+  CHANGELOG가 "원본 컨테이너/코덱 유지(예: JPEG 대신 HEIC)"라고 명시한다. `quality: 1` +
+  `allowsEditing: false` + `.current`가 모이면 **fast-path**로 원본 파일을 복사만 한다 —
+  실패한 등록 화면이 정확히 이 세 조건이었다.
+- imagescript@1.3.0의 `Image.decode`는 **PNG·JPEG·리틀엔디언 TIFF**만 받는다.
+  진짜 HEIC 파일로 재현: `Unsupported image type` throw.
+  (초판 주석의 "JPEG/PNG/TIFF/GIF"는 두 군데가 과대 표기였다 — GIF는 `Image.decode`가
+  아니라 최상위 `decode()`에서만 처리되고, `isTIFF`는 리틀엔디언만 본다.)
+
+**아직 미확정인 고리**: 이번 6번의 400이 *실제로* 그 경로에서 났다는 것.
+`Compatible` 모드가 JPEG을 준다는 것도 Apple API 계약에 기댄 가정이다. 저장소에서
+관측할 수 없으므로, 확정은 다음 실기 시도의 로그 한 줄에 달려 있다.
+수정: 피커 옵션을 `lib/pick-photo.ts` 하나로 모으고(6곳이 다섯 갈래였다) `Compatible`
+명시, 서버는 실패 지점마다 컨테이너 브랜드를 로그로 남긴다.
+
+**프로필 그리드의 회색 사각형은 poster 문제가 아니라 필터 누락이었다.**
+`listPetPosts`에 `kind` 필터가 없어 숏폼이 사진 그리드로 들어오고, 그리드가
+`storage_path`(mp4)를 그대로 `<Image>`에 넣는다. `.neq('kind','short')` 한 줄로 고쳤다.
 
 **실패하면 빈 비교 화면에 갇혔다.** 후보를 전부 검토한 뒤 등록이 실패하면 남은 카드가
 없어 "취소"밖에 남지 않았다 — 입력도 검토 결과도 버려야 했다. 실패 알림에 "다시 시도"를
@@ -294,3 +319,4 @@ subjectRef 서비스 시그니처(`{type, id}`).
 | v1.1.0 | 2026-08-18 | `animal_profile_viewed` 발화 실증 + 일상 게시 진입점 → **86.6%** (✅41/⚠️15/❌0). 계측 수집기로 이벤트 8종 실수신 확인 |
 | v1.2.0 | 2026-08-18 | 등록 완주 흐름 12 + `animal_candidate_labeled` 배선 → **88.4%** (✅43/⚠️13/❌0). 사진 업로드 성공 경로는 호스트 제약으로 preview 빌드 이월 |
 | v1.3.0 | 2026-08-18 | Wiki 제안·승인 실기(흐름 13) + `InfoEditSheet` 신설 → **92.0%** (✅47/⚠️9/❌0). **90% 게이트 통과**, 계측 9/9 실수신 |
+| v1.4.0 | 2026-08-19 | preview 빌드 실기 QA — **사진 업로드가 배포 환경에서 한 번도 성공한 적 없음**을 발견. 점수 불변(해당 항목은 이미 ⚠️였다): 이월 사유가 "실행 불가"에서 "실패 확인·수정 미검증"으로 바뀌었을 뿐이다. 프로필 그리드 회색 사각형(숏폼 필터 누락)도 함께 수정 |

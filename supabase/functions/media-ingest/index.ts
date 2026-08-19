@@ -56,9 +56,13 @@ Deno.serve(async (req) => {
   }
 
   // 디코드 → 재인코딩: 원본 컨테이너의 EXIF/GPS/메이커노트가 결과물에 존재할 수 없다.
-  // imagescript가 읽는 것은 JPEG/PNG/TIFF/GIF다. HEIC은 못 읽는다 — 아이폰 기본
-  // 촬영 형식이라, 피커가 원본 표현을 그대로 주면 여기서 전부 걸린다.
-  // 클라이언트는 pickPhoto()가 Compatible 모드로 JPEG을 받아 오게 해 두었다.
+  // Image.decode가 실제로 받는 형식은 **PNG · JPEG · 리틀엔디언 TIFF** 셋뿐이다.
+  // (imagescript@1.3.0의 MAGIC_NUMBERS는 넷을 갖지만 GIF는 Image.decode가 아니라
+  //  최상위 decode()에서만 처리되고, isTIFF는 II*\0만 보므로 빅엔디언 TIFF도 튕긴다.
+  //  진짜 HEIC 파일로 재현 확인: 'Unsupported image type' throw.)
+  // HEIC/AVIF는 선두가 ftyp 박스 크기(00 00 00 xx)라 세 판별식에 걸릴 수학적 경로가 없다.
+  // 아이폰 기본 촬영 형식이 HEIC이고 피커가 원본 컨테이너를 그대로 주는 경로가 있어
+  // 여기서 전부 걸린다 — 클라이언트는 pickPhoto()가 Compatible 모드로 받아 오게 해 두었다.
   let image: Image;
   try {
     const decoded = await Image.decode(buf);

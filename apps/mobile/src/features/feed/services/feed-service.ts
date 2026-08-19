@@ -110,6 +110,10 @@ export const feedService = {
       .select(POST_SELECT)
       .eq('status', 'published')
       .eq('author_pet_id', petId)
+      // 숏폼은 제외한다. 그리드는 storage_path를 그대로 <Image>에 넣으므로 mp4가 오면
+      // 회색 사각형이 된다(실기 스크린샷에서 확인 — poster 문제가 아니라 필터 누락이다).
+      // 숏폼은 숏폼 탭이 따로 있다.
+      .neq('kind', 'short')
       .order('created_at', { ascending: false })
       .limit(PAGE_SIZE);
     if (before) query = query.lt('created_at', before);
