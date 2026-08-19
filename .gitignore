@@ -22,3 +22,6 @@ pawcket_landing_web/legal-dist/
 # Apple 서명 키 임시 파일 (supabase secrets set 입력용 — 등록 후 삭제)
 apple.env
 *.p8
+
+# expo 명령을 저장소 루트에서 돌리면 생기는 빈 껍데기 (진짜 설정은 apps/mobile/app.json)
+/app.json
