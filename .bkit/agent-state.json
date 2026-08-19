@@ -1,35 +1,14 @@
 {
   "version": "1.0",
-  "enabled": true,
+  "enabled": false,
   "teamName": "",
   "feature": "pawcket",
   "pdcaPhase": "act",
   "orchestrationPattern": "leader",
   "ctoAgent": "opus",
   "startedAt": "2026-08-19T01:22:57.948Z",
-  "lastUpdated": "2026-08-19T01:30:16.837Z",
-  "teammates": [
-    {
-      "name": "a5d16e6471d1ab251",
-      "role": "workflow-subagent",
-      "model": "sonnet",
-      "status": "completed",
-      "currentTask": null,
-      "taskId": null,
-      "startedAt": "2026-08-19T01:22:57.952Z",
-      "lastActivityAt": "2026-08-19T01:27:34.412Z"
-    },
-    {
-      "name": "a27119032ffbb2185",
-      "role": "workflow-subagent",
-      "model": "sonnet",
-      "status": "completed",
-      "currentTask": null,
-      "taskId": null,
-      "startedAt": "2026-08-19T01:22:59.233Z",
-      "lastActivityAt": "2026-08-19T01:26:39.370Z"
-    }
-  ],
+  "lastUpdated": "2026-08-19T01:34:21.219Z",
+  "teammates": [],
   "progress": {
     "totalTasks": 0,
     "completedTasks": 0,

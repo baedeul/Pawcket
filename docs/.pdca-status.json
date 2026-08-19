@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-19T01:32:15.491Z",
+  "lastUpdated": "2026-08-19T05:30:00.000Z",
   "activeFeatures": [
     "pawcket",
     "mobile",
@@ -404,9 +404,9 @@
       },
       "baseline": "docs/pawcket-PRD-v2.0.md",
       "scope": "gate-3 (PRD v2.1 §7.4·§9.2·§10·§12.1 — Community Animal Network V1)",
-      "matchRate": 92,
+      "matchRate": 93.8,
       "iterationCount": 3,
-      "lastAnalysis": "2026-08-18",
+      "lastAnalysis": "2026-08-19",
       "completedAt": "2026-08-18"
     },
     "care": {
