@@ -1,16 +1,18 @@
-// Presentation: 발견 탭 지도 — 셀 중심 핀 + 흐린 원 (PRD v2.1 §7.4·§12.1)
+// Presentation: 발견 탭 지도 — 흐린 원 + 원 안의 산점 핀 (PRD v2.2 §7.4·§12.1)
 //
-// ★설계 계약(2026-08-19 개정): 핀을 그리되, 핀의 좌표는 **스냅된 셀 중심**뿐이다.
-// 초판은 "Marker 금지"였지만 발견 탭이 지도 하나로 재편되면서 핀이 진입점이 됐다.
+// ★설계 계약(2026-08-19 개정 2차): 핀은 **원 안의 결정적 산점**에 찍는다.
+// 셀 중심에 그대로 찍으면 "여기가 그 지점"으로 읽히므로, 동물 id에서 해시로 파생한
+// 산점(pin-scatter — 반경의 30~85%)에 둔다. 같은 아이는 항상 같은 자리다.
 // 데이터 노출은 늘지 않는다 — 서버(community_animal_cards)가 셀 중심 외에는 주지
 // 않으므로 이 컴포넌트는 받은 것 이상을 그릴 수 없고, 계약은 여전히 데이터 모델로
 // 강제된다(pgTAP 20 노출면 감사). 원과 캡션("정확한 위치는 공개되지 않아요")을
-// 병기해 핀이 "정확한 지점"으로 읽히는 것을 막는다.
+// 병기한다. 원의 중심은 셀 중심 그대로다 — 원은 "이 근처" 범위 표현이다.
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 
 import type { NearbyAnimal } from '../services/care-service';
+import { scatterInCircle } from '@/domain/pin-scatter';
 import { colors, fonts } from '@/theme';
 
 interface Props {
@@ -75,8 +77,16 @@ export function AnimalMapSection({ animals, center, onAnimalPress }: Props) {
         {cells.map((a) => (
           <Marker
             key={`m-${a.id}`}
-            // 핀 좌표 = 셀 중심 (원의 중심과 동일). 정확 좌표는 클라이언트에 오지 않는다.
-            coordinate={{ latitude: a.cell_lat!, longitude: a.cell_lng! }}
+            // 핀 = 원 안의 결정적 산점. 셀 중심(원 중심)이 아니다 — 정확 지점으로
+            // 오독되는 것을 막는다. 정확 좌표는 애초에 클라이언트에 오지 않는다.
+            coordinate={(() => {
+              const p = scatterInCircle(
+                a.id,
+                { lat: a.cell_lat!, lng: a.cell_lng! },
+                radiusMeters(a.radius_bucket),
+              );
+              return { latitude: p.lat, longitude: p.lng };
+            })()}
             title={a.name}
             onPress={() => onAnimalPress?.(a.id)}
             testID={`animal-pin-${a.handle}`}

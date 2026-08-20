@@ -28,13 +28,9 @@ OTP_PORT="${E2E_OTP_PORT:-8474}"
 
 case "$PLATFORM" in
   ios)
-    # 08-challenge 보류(2026-08-19): 발견 탭이 지도 전용으로 재편되며 챌린지 참가
-    # 진입점이 앱에서 사라졌다(PetChallengeSection 이동 대기). 새 자리가 확정되면
-    # 흐름 08의 발견 탭 단계를 그 자리로 바꿔 복원한다. join_challenge 서버 계약은
-    # pgTAP 11이 계속 덮는다.
     FLOWS=(01-onboarding-signup 02-routine-complete-undo 03-consent-toggle
            04-account-delete-guard 05-family-invite
-           07-follow 09-shorts
+           07-follow 08-challenge 09-shorts
            10-care-discover 11-care-register 12-care-register-new
            13-care-wiki)
     DEV_SERVER="${E2E_DEV_SERVER:-http://localhost:8081}"

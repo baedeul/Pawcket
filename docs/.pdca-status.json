@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-20T03:06:44.296Z",
+  "lastUpdated": "2026-08-20T04:06:20.294Z",
   "activeFeatures": [
     "pawcket",
     "mobile",
@@ -64,9 +64,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:06.169Z",
-        "lastUpdated": "2026-08-19T06:16:36.245Z"
+        "lastUpdated": "2026-08-20T04:06:20.294Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/domain/__tests__/deep-link.test.ts"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/domain/__tests__/pin-scatter.test.ts"
     },
     "routines": {
       "phase": "do",
@@ -431,7 +431,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-20T03:06:44.296Z"
+    "lastActivity": "2026-08-20T04:06:20.294Z"
   },
   "history": [
     {
@@ -3215,6 +3215,18 @@
     {
       "timestamp": "2026-08-20T03:06:44.296Z",
       "feature": "discover",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-20T04:06:04.151Z",
+      "feature": "mobile",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-20T04:06:20.294Z",
+      "feature": "mobile",
       "phase": "do",
       "action": "updated"
     }

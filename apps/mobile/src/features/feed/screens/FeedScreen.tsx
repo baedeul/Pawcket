@@ -19,6 +19,7 @@ import { feedService, PAGE_SIZE, type Post } from '../services/feed-service';
 import { petService } from '@/features/pets/services/pet-service';
 import { CommentsModal } from '../components/CommentsModal';
 import { PostCard } from '../components/PostCard';
+import { PetChallengeSection } from '@/features/discover/components/PetChallengeSection';
 import { ReportSheet } from '../components/ReportSheet';
 import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { Screen } from '@/components/Screen';
@@ -30,7 +31,9 @@ import { type ReportReason } from '@/domain/report-tiers';
 import { colors, fonts, radius } from '@/theme';
 
 
-type FeedSegment = 'foryou' | 'following';
+// 'petchallenge'는 피드가 아니라 이주해 온 발견 탭 콘텐츠다(PRD v2.2 — 발견 탭이
+// 지도 전용이 되며 펫 검색·챌린지·Founding이 홈 세그먼트로 옮겨왔다).
+type FeedSegment = 'foryou' | 'following' | 'petchallenge';
 
 export function FeedScreen() {
   const queryClient = useQueryClient();
@@ -45,6 +48,7 @@ export function FeedScreen() {
   // 팔로잉은 시간순 keyset 커서 유지 (Design v2.0 §5.4)
   const feedQuery = useInfiniteQuery({
     queryKey: ['feed', segment, activePetId],
+    enabled: segment !== 'petchallenge',
     initialPageParam: undefined as string | number | undefined,
     queryFn: async ({ pageParam }) => {
       const result =
@@ -146,8 +150,46 @@ export function FeedScreen() {
     return activePetId;
   };
 
+  const segmentRow = (
+    <View style={styles.segmentRow}>
+      {(
+        [
+          ['foryou', 'For You'],
+          ['following', '팔로잉'],
+          ['petchallenge', '펫·챌린지'],
+        ] as const
+      ).map(([key, label]) => (
+        <Pressable
+          key={key}
+          onPress={() => setSegment(key)}
+          testID={`home-segment-${key}`}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: segment === key }}
+          style={[styles.segmentChip, segment === key && styles.segmentChipActive]}
+        >
+          <Text
+            style={[styles.segmentText, segment === key && styles.segmentTextActive]}
+          >
+            {label}
+          </Text>
+        </Pressable>
+      ))}
+      {activePetName && (
+        <Text style={styles.actingAs} testID="home-acting-as" numberOfLines={1}>
+          {activePetName}(으)로 활동 중
+        </Text>
+      )}
+    </View>
+  );
+
   return (
     <Screen>
+      {segment === 'petchallenge' ? (
+        <>
+          <View style={styles.petChallengeHeader}>{segmentRow}</View>
+          <PetChallengeSection />
+        </>
+      ) : (
       <FlatList
         style={styles.list}
         data={posts}
@@ -162,34 +204,7 @@ export function FeedScreen() {
         }}
         ListHeaderComponent={
           <>
-            <View style={styles.segmentRow}>
-              {(
-                [
-                  ['foryou', 'For You'],
-                  ['following', '팔로잉'],
-                ] as const
-              ).map(([key, label]) => (
-                <Pressable
-                  key={key}
-                  onPress={() => setSegment(key)}
-                  testID={`home-segment-${key}`}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: segment === key }}
-                  style={[styles.segmentChip, segment === key && styles.segmentChipActive]}
-                >
-                  <Text
-                    style={[styles.segmentText, segment === key && styles.segmentTextActive]}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
-              {activePetName && (
-                <Text style={styles.actingAs} testID="home-acting-as">
-                  {activePetName}(으)로 활동 중
-                </Text>
-              )}
-            </View>
+            {segmentRow}
             {(challengesQuery.data ?? []).length > 0 && (
               <ScrollView
                 horizontal
@@ -241,6 +256,7 @@ export function FeedScreen() {
           </View>
         }
       />
+      )}
       <CommentsModal
         postId={commentsPost}
         onClose={() => setCommentsPost(null)}
@@ -376,6 +392,8 @@ async function blockAuthor(actorUserId: string, onChanged: () => void) {
 }
 
 const styles = StyleSheet.create({
+  // petchallenge 분기에서 세그먼트 행이 FlatList 밖에 서므로 같은 여백을 직접 준다
+  petChallengeHeader: { paddingHorizontal: 16 },
   list: { backgroundColor: colors.bg },
   segmentRow: {
     flexDirection: 'row',
@@ -390,6 +408,8 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: fonts.regular,
     color: colors.textDisabled,
+   flexShrink: 1,
+    marginRight: 48, // 전역 펫 스위처 아바타 자리
   },
   segmentChip: {
     paddingHorizontal: 16,

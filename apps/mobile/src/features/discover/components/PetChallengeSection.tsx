@@ -1,12 +1,11 @@
 // Presentation: 펫 검색·챌린지·Founding Pets (구 발견 탭 내용)
 //
-// 2026-08-19 제품 결정으로 발견 탭이 "주변 길동물 지도" 하나가 되면서 여기로 빠져나왔다.
-// **삭제가 아니라 이주 대기다** — 검색·추천·챌린지·Founding은 다른 자리(추후 결정)로
-// 옮겨 다시 노출된다. 그래서 자체 쿼리·모달까지 가진 자립 컴포넌트로 보존한다:
-// 어느 화면에든 그대로 마운트하면 이전 발견 탭의 펫·챌린지 면이 통째로 살아난다.
+// 2026-08-19 발견 탭이 "주변 길동물 지도" 하나가 되면서 여기로 빠져나왔고,
+// 지금은 **홈 탭의 '펫·챌린지' 세그먼트**에 마운트돼 있다(FeedScreen).
+// 자체 쿼리·모달까지 가진 자립 컴포넌트라 자리를 또 옮겨도 마운트만 바꾸면 된다.
 //
-// testID(discover-search-input·discover-founding)는 유지한다 — 다시 배선될 때
-// E2E 매처를 새로 파지 않기 위해서다.
+// testID(discover-search-input·discover-founding)는 발견 탭 시절 그대로다 —
+// E2E(흐름 08)가 같은 매처로 계속 동작한다.
 import { useState } from 'react';
 import { Alert, FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';

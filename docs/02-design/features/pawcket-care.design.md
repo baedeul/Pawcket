@@ -176,9 +176,10 @@ services/ care-service.ts (subjectRef {type,id} 시그니처 · Result 규약 ·
 
 흐름:
 1. **발견 탭 (2026-08-19 개정)**: 세그먼트 없이 전체 화면 지도 하나. 탭 최초 진입(=lazy 마운트) →
-   사전 설명 → 법정 동의 → OS 권한 → 좌표. 길동물은 종별 핀(좌표=셀 중심, `Marker` 허용 개정 —
-   AnimalMapSection 계약 주석 참조)으로 뜨고 핀 탭 → 공동 프로필. 카드 리스트 없음.
-   펫·챌린지 면은 `PetChallengeSection`으로 보존(이동 대기)
+   사전 설명 → 법정 동의 → OS 권한 → 좌표. 길동물은 종별 핀으로 뜨고 핀 탭 → 공동 프로필.
+   핀 좌표는 **원 안의 결정적 산점**(`domain/pin-scatter` — 동물 id 해시 파생, 반경 30~85%,
+   vitest 5건으로 고정). 카드 리스트 없음. 펫·챌린지 면은 홈 탭 '펫·챌린지' 세그먼트로 이주
+   (`PetChallengeSection`, FeedScreen 마운트)
 2. **등록**: [새 동물 발견하기] → 사진(media-ingest) → 최소 정보(모름 허용) → `find_nearby_candidates` 비교 카드 → 같아요=confirm_sighting 합류 / 전부 달라요=(dog면 지자체 안내 필수 단계)→register
 3. **프로필**: 헤더 + 일상|돌봄|정보. 일상=posts 타임라인(PostCard를 FeedScreen에서 추출·공유, CommentsModal·ReportSheet 재사용, **XP·배지 호출 금지**). 돌봄=CareBoard+log_care(경고 시트 "최근 급식 기록이 있습니다. 그래도 기록하시겠어요?"). 정보=필드+pending 배지+제안/승인
 4. **"이 아이 맞아요"**: 카드→맞아요→목격+밥/물 토글+(선택)사진→confirm_sighting 1회 (오프라인 큐)
