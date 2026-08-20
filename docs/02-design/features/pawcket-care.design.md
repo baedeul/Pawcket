@@ -177,7 +177,8 @@ security definer·stable. **is_guardian()·pets 불변식(0004/0012)과 완전 �
   community_animal 주체 게시물의 body·kind·challenge_id·featured는 작성자 본인도 불변.
   RLS로 못 하는 이유: 삭제가 soft delete(UPDATE status)라 UPDATE를 닫으면 삭제가 죽고,
   RLS는 컬럼을 구분하지 못한다. status 전이·service_role은 그대로.
-- 화면: ProfileScreen "내가 돌보는 아이들"(display_name=별명??공용, 공용 이름 병기),
+- 화면: ProfileScreen 펫 전환 칩 줄에 길동물 칩 합류(별도 섹션 없음 — 2026-08-20 사용자 결정.
+  display_name=별명??공용, 공용 이름은 접근성 라벨 병기, 점선 테두리로 돌봄 관계 표시),
   AnimalProfileScreen 정보 탭 "내 별명" 행(즉시 반영, InfoEditSheet sub·submitLabel·onClear 분기).
 - 검증: pgTAP 21(12) · vitest 3 · Maestro 흐름 14.
 

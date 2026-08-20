@@ -320,7 +320,7 @@ function ProfileHeader({
   const isMemorial = activePet?.status === 'memorial';
   return (
     <View style={styles.header}>
-      {pets.length > 1 && (
+      {(pets.length > 1 || caredAnimals.length > 0) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.switcher}>
           {pets.map((p, index) => (
             <Pressable
@@ -339,6 +339,25 @@ function ProfileHeader({
                 ]}
               >
                 {p.name}
+              </Text>
+            </Pressable>
+          ))}
+          {/* 내가 돌보는 길동물 — 별도 섹션이 아니라 내 펫과 같은 칸에 선다.
+              표기명은 별명(있으면), 탭하면 공동 프로필이 열린다. 점선 테두리가
+              "내 소유는 아니지만 내가 돌보는 아이"라는 차이를 말한다. */}
+          {caredAnimals.map((a) => (
+            <Pressable
+              key={a.id}
+              onPress={() => onOpenCaredAnimal(a.id)}
+              testID={`cared-animal-${a.handle}`}
+              accessibilityRole="button"
+              accessibilityLabel={
+                a.alias ? `${a.alias} (공용 이름 ${a.name}) 프로필 보기` : `${a.name} 프로필 보기`
+              }
+              style={[styles.switcherChip, styles.caredChip]}
+            >
+              <Text style={styles.switcherText}>
+                {a.species === 'cat' ? '🐈' : '🐕'} {a.display_name}
               </Text>
             </Pressable>
           ))}
@@ -435,36 +454,6 @@ function ProfileHeader({
         title="보호자 설정"
         onPress={onOpenSettings}
       />
-      {caredAnimals.length > 0 && (
-        <View testID="profile-cared-animals">
-          <Text style={styles.sectionTitle}>내가 돌보는 아이들 🐾</Text>
-          {caredAnimals.map((a) => (
-            <Pressable
-              key={a.id}
-              style={styles.caredRow}
-              testID={`cared-animal-${a.handle}`}
-              onPress={() => onOpenCaredAnimal(a.id)}
-              accessibilityRole="button"
-              accessibilityLabel={
-                a.alias ? `${a.alias} (공용 이름 ${a.name}) 프로필 보기` : `${a.name} 프로필 보기`
-              }
-            >
-              <Text style={styles.caredEmoji}>{a.species === 'cat' ? '🐈' : '🐕'}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.caredName}>
-                  {a.display_name}
-                  {/* 별명이 있으면 공용 이름을 병기 — 두 축이 다른 것임을 화면이 말한다 */}
-                  {a.alias && <Text style={styles.caredPublicName}>  (공용: {a.name})</Text>}
-                </Text>
-                <Text style={styles.caredMeta}>
-                  {a.area_label ?? '위치 미상'} · 기록 {a.sighting_count}개
-                  {a.tier === 'trusted' ? ' · 신뢰 발견자' : ''}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
-        </View>
-      )}
       <Text style={styles.sectionTitle}>게시물</Text>
     </View>
   );
@@ -751,18 +740,8 @@ function PetRow({
 }
 
 const styles = StyleSheet.create({
-  caredRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.cardBorder,
-  },
-  caredEmoji: { fontSize: 22 },
-  caredName: { fontSize: 15, fontFamily: fonts.medium, color: colors.textPrimary },
-  caredPublicName: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
-  caredMeta: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
+  // 길동물 칩 — 펫 칩과 같은 모양, 점선 테두리만 다르다("돌봄" 관계 표시)
+  caredChip: { borderStyle: 'dashed', borderColor: colors.primary },
   container: { flex: 1, backgroundColor: colors.bg },
   header: { padding: 16, gap: 12 },
   switcher: { flexGrow: 0 },
