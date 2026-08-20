@@ -57,6 +57,10 @@ export function RegisterAnimalScreen({
   const [reviewed, setReviewed] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
+  // 아직 검토하지 않은 후보. 전부 검토하면 비교 화면은 등록 진행/재시도 화면이 된다 —
+  // 빈 목록을 그대로 두면 제목과 취소만 남은 막다른 화면이 된다(실기 스크린샷으로 확인).
+  const remaining = candidates.filter((c) => !reviewed.includes(c.animal_id));
+
   const reset = () => {
     setStep('form');
     setName('');
@@ -223,15 +227,34 @@ export function RegisterAnimalScreen({
           </>
         )}
 
-        {step === 'compare' && (
+        {step === 'compare' && remaining.length === 0 && (
+          <>
+            <Text style={styles.title}>모두 확인했어요</Text>
+            {busy ? (
+              <Text style={styles.sub}>새 프로필을 만드는 중…</Text>
+            ) : (
+              <>
+                <Text style={styles.sub}>
+                  등록이 아직 끝나지 않았어요. 입력한 내용과 확인 결과는 그대로예요.
+                </Text>
+                <Pressable
+                  style={styles.primary}
+                  testID="register-retry"
+                  onPress={() => void submit(reviewed)}
+                >
+                  <Text style={styles.primaryText}>다시 등록하기</Text>
+                </Pressable>
+              </>
+            )}
+          </>
+        )}
+        {step === 'compare' && remaining.length > 0 && (
           <>
             <Text style={styles.title}>혹시 이 동물인가요?</Text>
             <Text style={styles.sub}>
               이미 기록된 아이라면 새로 만들지 않고 그 아이의 기록에 이어가요.
             </Text>
-            {candidates
-              .filter((c) => !reviewed.includes(c.animal_id))
-              .map((c) => (
+            {remaining.map((c) => (
                 <View key={c.animal_id} style={styles.candidate} testID={`candidate-${c.handle}`}>
                   {c.media_path && (
                     <Image source={{ uri: MEDIA_BASE + c.media_path }} style={styles.candidatePhoto} />
