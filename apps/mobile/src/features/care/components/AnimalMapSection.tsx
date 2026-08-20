@@ -1,18 +1,25 @@
-// Presentation: 발견 탭 지도 — 흐린 원 + 원 안의 산점 핀 (PRD v2.2 §7.4·§12.1)
+// Presentation: 발견 탭 지도 — 흐린 원 + 원 안을 돌아다니는 핀 (PRD v2.2 §7.4·§12.1)
 //
-// ★설계 계약(2026-08-19 개정 2차): 핀은 **원 안의 결정적 산점**에 찍는다.
-// 셀 중심에 그대로 찍으면 "여기가 그 지점"으로 읽히므로, 동물 id에서 해시로 파생한
-// 산점(pin-scatter — 반경의 30~85%)에 둔다. 같은 아이는 항상 같은 자리다.
+// ★설계 계약(2026-08-20 개정 3차): 핀은 원 안의 결정적 경유점들 사이를 **천천히
+// 배회**한다 — 길동물이 그 근처를 돌아다니는 것처럼. 경유점은 전부 동물 id+걸음
+// 번호에서 해시로 파생한다(pin-scatter — 반경의 30~85%): 진짜 난수가 아니므로
+// 같은 아이는 언제나 같은 경로를 걷고, "볼 때마다 다른 위치"로 읽히지 않는다.
 // 데이터 노출은 늘지 않는다 — 서버(community_animal_cards)가 셀 중심 외에는 주지
-// 않으므로 이 컴포넌트는 받은 것 이상을 그릴 수 없고, 계약은 여전히 데이터 모델로
-// 강제된다(pgTAP 20 노출면 감사). 원과 캡션("정확한 위치는 공개되지 않아요")을
-// 병기한다. 원의 중심은 셀 중심 그대로다 — 원은 "이 근처" 범위 표현이다.
+// 않으므로 이 컴포넌트는 받은 것 이상을 그릴 수 없고, 경로의 어느 점도 실제
+// 위치가 아니다. 계약은 여전히 데이터 모델로 강제된다(pgTAP 20 노출면 감사).
+// 원과 캡션("정확한 위치는 공개되지 않아요")을 병기한다. 원의 중심은 셀 중심
+// 그대로다 — 원은 "이 근처" 범위 표현이다.
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import MapView, { Circle, Marker, PROVIDER_DEFAULT } from 'react-native-maps';
+import MapView, {
+  AnimatedRegion,
+  Circle,
+  MarkerAnimated,
+  PROVIDER_DEFAULT,
+} from 'react-native-maps';
 
 import type { NearbyAnimal } from '../services/care-service';
-import { scatterInCircle } from '@/domain/pin-scatter';
+import { scatterInCircle, seedFraction } from '@/domain/pin-scatter';
 import { colors, fonts } from '@/theme';
 
 interface Props {
@@ -30,6 +37,85 @@ function radiusMeters(bucket: string | null): number {
 }
 
 const FALLBACK = { lat: 37.5665, lng: 126.978 }; // 위치 권한 전 초기 화면 (서울시청)
+
+// 배회 리듬 — 한 걸음 걷고(WALK) 잠깐 서 있는다(PAUSE). 시작 위상은 아이마다
+// 어긋난다: 전부 동시에 출발하면 산책이 아니라 군무처럼 보인다.
+const WALK_MS = 7000;
+const PAUSE_MS = 2500;
+const PHASE_SPREAD_MS = 4000;
+
+// 원 안을 배회하는 핀. 경유점은 `${id}#걸음번호` 해시로 파생 — 결정적 경로다.
+// Animated 좌표는 리렌더와 무관하게 네이티브 마커를 움직이므로, 지도의
+// animateToRegion(팬·확대)과 경합하지 않는다.
+function WanderingMarker({
+  animal,
+  onPress,
+}: {
+  animal: NearbyAnimal;
+  onPress?: (animalId: string) => void;
+}) {
+  const center = { lat: animal.cell_lat!, lng: animal.cell_lng! };
+  const radius = radiusMeters(animal.radius_bucket);
+  const start = scatterInCircle(animal.id, center, radius);
+  const coord = useRef(
+    new AnimatedRegion({
+      latitude: start.lat,
+      longitude: start.lng,
+      latitudeDelta: 0,
+      longitudeDelta: 0,
+    }),
+  ).current;
+
+  useEffect(() => {
+    let cancelled = false;
+    let step = 1;
+    let timer: ReturnType<typeof setTimeout>;
+    const walk = () => {
+      if (cancelled) return;
+      const next = scatterInCircle(`${animal.id}#${step}`, center, radius);
+      step += 1;
+      coord
+        .timing({
+          latitude: next.lat,
+          longitude: next.lng,
+          latitudeDelta: 0,
+          longitudeDelta: 0,
+          duration: WALK_MS,
+          useNativeDriver: false, // AnimatedRegion은 네이티브 드라이버 미지원
+          // 타입이 RN TimingAnimationConfig를 상속해 요구할 뿐, 런타임은 축별
+          // 좌표(latitude 등)로 toValue를 덮어쓴다 — 값은 쓰이지 않는다.
+          toValue: 0,
+        })
+        .start(({ finished }) => {
+          if (finished && !cancelled) timer = setTimeout(walk, PAUSE_MS);
+        });
+    };
+    timer = setTimeout(walk, seedFraction(animal.id) * PHASE_SPREAD_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      coord.stopAnimation(() => {});
+    };
+    // 셀 좌표·반경은 animal.id에 종속 — id가 같으면 경로도 같다
+  }, [animal.id]);
+  return (
+    <MarkerAnimated
+      coordinate={coord}
+      title={animal.name}
+      onPress={() => onPress?.(animal.id)}
+      // 첫 탭이 선택(콜아웃)으로만 끝나는 경우가 있다 — 콜아웃 탭도 같은 곳으로
+      onCalloutPress={() => onPress?.(animal.id)}
+      testID={`animal-pin-${animal.handle}`}
+      accessibilityLabel={`${animal.name} 프로필 보기`}
+    >
+      {/* 테두리 색으로도 종을 구분한다 — 이 시뮬레이터 런타임처럼 이모지 폰트가
+          없는 환경에서도(실기기는 정상) 고양이/강아지가 갈리게. */}
+      <View style={[styles.pin, animal.species === 'dog' && styles.pinDog]}>
+        <Text style={styles.pinEmoji}>{animal.species === 'cat' ? '🐈' : '🐕'}</Text>
+      </View>
+    </MarkerAnimated>
+  );
+}
 
 export function AnimalMapSection({ animals, center, onAnimalPress }: Props) {
   const cells = animals.filter((a) => a.cell_lat != null && a.cell_lng != null);
@@ -85,31 +171,7 @@ export function AnimalMapSection({ animals, center, onAnimalPress }: Props) {
           />
         ))}
         {cells.map((a) => (
-          <Marker
-            key={`m-${a.id}`}
-            // 핀 = 원 안의 결정적 산점. 셀 중심(원 중심)이 아니다 — 정확 지점으로
-            // 오독되는 것을 막는다. 정확 좌표는 애초에 클라이언트에 오지 않는다.
-            coordinate={(() => {
-              const p = scatterInCircle(
-                a.id,
-                { lat: a.cell_lat!, lng: a.cell_lng! },
-                radiusMeters(a.radius_bucket),
-              );
-              return { latitude: p.lat, longitude: p.lng };
-            })()}
-            title={a.name}
-            onPress={() => onAnimalPress?.(a.id)}
-            // 첫 탭이 선택(콜아웃)으로만 끝나는 경우가 있다 — 콜아웃 탭도 같은 곳으로
-            onCalloutPress={() => onAnimalPress?.(a.id)}
-            testID={`animal-pin-${a.handle}`}
-            accessibilityLabel={`${a.name} 프로필 보기`}
-          >
-            {/* 테두리 색으로도 종을 구분한다 — 이 시뮬레이터 런타임처럼 이모지 폰트가
-                없는 환경에서도(실기기는 정상) 고양이/강아지가 갈리게. */}
-            <View style={[styles.pin, a.species === 'dog' && styles.pinDog]}>
-              <Text style={styles.pinEmoji}>{a.species === 'cat' ? '🐈' : '🐕'}</Text>
-            </View>
-          </Marker>
+          <WanderingMarker key={`m-${a.id}`} animal={a} onPress={onAnimalPress} />
         ))}
       </MapView>
       <View style={styles.caption} pointerEvents="none">

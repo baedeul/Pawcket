@@ -27,9 +27,6 @@ import { authService } from '@/features/auth/services/auth-service';
 import { feedService, type Post } from '@/features/feed/services/feed-service';
 import { pointService } from '@/features/points/services/point-service';
 import { xpService, type PetBadge } from '@/features/xp/services/xp-service';
-import { careService } from '@/features/care/care-singleton';
-import type { CaredAnimal } from '@/features/care/services/care-service';
-import { AnimalProfileScreen } from '@/features/care/screens/AnimalProfileScreen';
 import { ConsentSettingsScreen } from '@/features/settings/screens/ConsentSettingsScreen';
 import { Screen } from '@/components/Screen';
 import { Center } from '@/components/Center';
@@ -113,17 +110,6 @@ export function ProfileScreen() {
     },
   });
 
-  // 내가 돌보는 길동물 (V1.1) — 펫이 아니라 공동 프로필 위의 개인 렌즈다.
-  // 별명이 있으면 별명이 표기명(display_name)이 된다.
-  const caredQuery = useQuery({
-    queryKey: ['my-cared-animals'],
-    queryFn: async () => {
-      const result = await careService.listMyCaredAnimals();
-      return result.ok ? result.value : [];
-    },
-  });
-  const [caredAnimal, setCaredAnimal] = useState<string | null>(null);
-
   if (petsQuery.isLoading) return <Center text="불러오는 중…" />;
 
   return (
@@ -134,16 +120,12 @@ export function ProfileScreen() {
         numColumns={GRID_COLUMNS}
         ListHeaderComponent={
           <ProfileHeader
-            pets={pets}
             activePet={activePet}
             level={levelQuery.data ?? null}
             streak={streakQuery.data ?? 0}
             badges={badgesQuery.data ?? []}
-            onSwitchPet={setActivePetId}
             onOpenSettings={() => setShowSettings(true)}
             onEditProfile={() => setShowEdit(true)}
-            caredAnimals={caredQuery.data ?? []}
-            onOpenCaredAnimal={setCaredAnimal}
           />
         }
         renderItem={({ item }) => <GridCell post={item} />}
@@ -159,7 +141,6 @@ export function ProfileScreen() {
           )
         }
       />
-      <AnimalProfileScreen animalId={caredAnimal} onClose={() => setCaredAnimal(null)} />
       {/* 보호자 설정 — 사람 계정 기능 (게이트 1 자산 재사용, Design v2.0 §5.1) */}
       <Modal
         visible={showSettings}
@@ -294,76 +275,26 @@ function EditProfileSheet({
   );
 }
 
+// 펫 전환·길동물 진입은 전부 우상단 GlobalPetSwitcher("누구로 활동할까요?")가 담당한다
+// — 이 헤더에는 나열식 전환 UI를 두지 않는다 (2026-08-20 사용자 결정).
 function ProfileHeader({
-  pets,
   activePet,
   level,
   streak,
   badges,
-  onSwitchPet,
   onOpenSettings,
   onEditProfile,
-  caredAnimals,
-  onOpenCaredAnimal,
 }: {
-  caredAnimals: CaredAnimal[];
-  onOpenCaredAnimal: (id: string) => void;
-  pets: Pet[];
   activePet: Pet | null;
   level: { xp: number; level: number } | null;
   streak: number;
   badges: PetBadge[];
-  onSwitchPet: (petId: string) => void;
   onOpenSettings: () => void;
   onEditProfile: () => void;
 }) {
   const isMemorial = activePet?.status === 'memorial';
   return (
     <View style={styles.header}>
-      {(pets.length > 1 || caredAnimals.length > 0) && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.switcher}>
-          {pets.map((p, index) => (
-            <Pressable
-              key={p.id}
-              onPress={() => onSwitchPet(p.id)}
-              testID={`profile-switch-pet-${index}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: p.id === activePet?.id }}
-              accessibilityLabel={`${p.name} 프로필로 전환`}
-              style={[styles.switcherChip, p.id === activePet?.id && styles.switcherChipActive]}
-            >
-              <Text
-                style={[
-                  styles.switcherText,
-                  p.id === activePet?.id && styles.switcherTextActive,
-                ]}
-              >
-                {p.name}
-              </Text>
-            </Pressable>
-          ))}
-          {/* 내가 돌보는 길동물 — 별도 섹션이 아니라 내 펫과 같은 칸에 선다.
-              표기명은 별명(있으면), 탭하면 공동 프로필이 열린다. 점선 테두리가
-              "내 소유는 아니지만 내가 돌보는 아이"라는 차이를 말한다. */}
-          {caredAnimals.map((a) => (
-            <Pressable
-              key={a.id}
-              onPress={() => onOpenCaredAnimal(a.id)}
-              testID={`cared-animal-${a.handle}`}
-              accessibilityRole="button"
-              accessibilityLabel={
-                a.alias ? `${a.alias} (공용 이름 ${a.name}) 프로필 보기` : `${a.name} 프로필 보기`
-              }
-              style={[styles.switcherChip, styles.caredChip]}
-            >
-              <Text style={styles.switcherText}>
-                {a.species === 'cat' ? '🐈' : '🐕'} {a.display_name}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
-
       {activePet ? (
         <>
           <View style={styles.identityRow}>
@@ -740,23 +671,8 @@ function PetRow({
 }
 
 const styles = StyleSheet.create({
-  // 길동물 칩 — 펫 칩과 같은 모양, 점선 테두리만 다르다("돌봄" 관계 표시)
-  caredChip: { borderStyle: 'dashed', borderColor: colors.primary },
   container: { flex: 1, backgroundColor: colors.bg },
   header: { padding: 16, gap: 12 },
-  switcher: { flexGrow: 0 },
-  switcherChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    backgroundColor: colors.card,
-    marginRight: 8,
-  },
-  switcherChipActive: { borderColor: colors.primary, backgroundColor: colors.surfaceGreen },
-  switcherText: { fontSize: 13, fontFamily: fonts.medium, color: colors.textSecondary },
-  switcherTextActive: { color: colors.primaryDeep },
   identityRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 72, height: 72, borderRadius: 24 },
   avatarFallback: {

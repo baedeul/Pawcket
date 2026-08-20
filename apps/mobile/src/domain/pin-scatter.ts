@@ -35,6 +35,11 @@ export interface LatLng {
   lng: number;
 }
 
+/** seed에서 [0,1) 하나 — 핀 배회 모션의 시작 위상을 어긋나게 하는 용도 */
+export function seedFraction(seed: string): number {
+  return hash2(seed)[0];
+}
+
 /** 원(중심·반경) 안의 결정적 산점. 같은 seed는 항상 같은 점을 준다. */
 export function scatterInCircle(
   seed: string,
