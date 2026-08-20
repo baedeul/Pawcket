@@ -1,5 +1,10 @@
 # 흐름 8 — 챌린지 참가 + 태그 인증 게시 (FR-23, PRD v2.0 §7.1) — Act-2 신규
 #
+# ⚠️ 보류(2026-08-19): 발견 탭이 지도 전용으로 재편되며(PRD v2.2 §7.4) 챌린지 카드가
+#    앱 어디에도 노출되지 않는다 — 이 흐름의 첫 단계(발견 탭 챌린지 노출)가 성립하지
+#    않아 e2e.sh 목록에서 뺐다. PetChallengeSection이 새 자리에 마운트되면 아래
+#    tab-discover 구간만 그 자리로 바꿔 복원할 것. join_challenge 자체는 pgTAP 11이 덮는다.
+#
 # 시작 상태: 흐름 01의 세션 유지. walk-7days가 active여야 한다
 # (0020은 draft로 시드 — reset-test-data.sql이 로컬에서 active로 강제).
 # 검증: ① 발견 탭 챌린지 노출 ② join_challenge 멱등 참가(Alert) ③ 버튼 '참가 중 ✓'

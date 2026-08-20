@@ -20,8 +20,6 @@ appId: ${MAESTRO_APP_ID}
     timeout: 60000
 - tapOn:
     id: 'tab-discover'
-- tapOn:
-    id: 'discover-seg-animals'
 - runFlow:
     when:
       visible: '주변 길동물을 찾을까요?'

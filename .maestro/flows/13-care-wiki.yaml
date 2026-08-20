@@ -18,8 +18,6 @@ appId: ${MAESTRO_APP_ID}
     timeout: 60000
 - tapOn:
     id: 'tab-discover'
-- tapOn:
-    id: 'discover-seg-animals'
 - runFlow:
     when:
       visible: '주변 길동물을 찾을까요?'
@@ -27,10 +25,10 @@ appId: ${MAESTRO_APP_ID}
       - tapOn: '동의하고 계속'
 - extendedWaitUntil:
     visible:
-      id: 'animal-card-samsek_seed'
+      id: 'animal-pin-samsek_seed'
     timeout: 30000
 - tapOn:
-    id: 'animal-card-samsek_seed'
+    id: 'animal-pin-samsek_seed'
 - extendedWaitUntil:
     visible:
       id: 'animal-profile'

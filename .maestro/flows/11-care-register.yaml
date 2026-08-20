@@ -15,8 +15,6 @@ appId: ${MAESTRO_APP_ID}
     timeout: 60000
 - tapOn:
     id: 'tab-discover'
-- tapOn:
-    id: 'discover-seg-animals'
 
 # 최초 진입에는 법정 동의 시트가 OS 권한보다 먼저 뜬다 (PRD v2.1 §12.1 — 순서가 뒤바뀌면
 # 동의 없이 수집한 위치가 된다). 한 번 동의한 계정에서는 뜨지 않으므로 optional로 둔다.
