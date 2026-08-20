@@ -83,6 +83,14 @@ export interface InfoEdit {
   created_at: string;
 }
 
+/** 프로필 탭 "내가 돌보는 아이들" 항목 — 공용 카드 + 나만 보는 별명 */
+export interface CaredAnimal extends AnimalCard {
+  alias: string | null;
+  /** 화면 표기용 — 별명이 있으면 별명, 없으면 공용 이름 */
+  display_name: string;
+  tier: 'contributor' | 'trusted';
+}
+
 /** log_care 결과 — 기록됐거나, 최근 기록이 있어 확인을 요구하거나 */
 export type CareOutcome =
   | { logged: true; offline: boolean }
@@ -410,6 +418,100 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
       if (error) return reported(err(codeFromRpcHint(error.hint ?? undefined), error.message));
       const row = (data as { lat: number; lng: number }[] | null)?.[0];
       return ok(row ? { lat: row.lat, lng: row.lng } : null);
+    },
+
+    /** 프로필 탭 "내가 돌보는 아이들" — 내가 기록한 적 있는 길동물 + 내 별명 (V1.1)
+     *  contributors의 select 정책은 서클 행까지 보여주므로 내 행만 명시 필터한다.
+     *  별명은 RLS가 내 것만 주지만(0031), 의도를 코드에도 남긴다. */
+    async listMyCaredAnimals(): Promise<Result<CaredAnimal[]>> {
+      const uid = await currentUserId();
+      if (!uid.ok) return uid;
+
+      const mine = await supabase
+        .from('animal_contributors')
+        .select('animal_id, tier')
+        .eq('user_id', uid.value);
+      if (mine.error) return reported(err('NETWORK', mine.error.message, { cause: mine.error }));
+      const rows = (mine.data ?? []) as { animal_id: string; tier: 'contributor' | 'trusted' }[];
+      if (rows.length === 0) return ok([]);
+
+      const ids = rows.map((r) => r.animal_id);
+      const [cards, aliases] = await Promise.all([
+        supabase.from('community_animal_cards').select('*').in('id', ids),
+        supabase.from('animal_aliases').select('animal_id, alias').eq('user_id', uid.value),
+      ]);
+      if (cards.error) return reported(err('NETWORK', cards.error.message, { cause: cards.error }));
+      if (aliases.error) {
+        return reported(err('NETWORK', aliases.error.message, { cause: aliases.error }));
+      }
+
+      const aliasBy = new Map(
+        ((aliases.data ?? []) as { animal_id: string; alias: string }[]).map((a) => [
+          a.animal_id,
+          a.alias,
+        ]),
+      );
+      const tierBy = new Map(rows.map((r) => [r.animal_id, r.tier]));
+      return ok(
+        ((cards.data ?? []) as AnimalCard[]).map((c) => {
+          const alias = aliasBy.get(c.id) ?? null;
+          return {
+            ...c,
+            alias,
+            display_name: alias ?? c.name,
+            tier: tierBy.get(c.id) ?? 'contributor',
+          };
+        }),
+      );
+    },
+
+    /** 이 아이에게 지어둔 내 별명 — RLS가 내 행만 준다 */
+    async getAlias(animalIdValue: string): Promise<Result<string | null>> {
+      const { data, error } = await supabase
+        .from('animal_aliases')
+        .select('alias')
+        .eq('animal_id', animalIdValue)
+        .maybeSingle();
+      if (error) return reported(err('NETWORK', error.message, { cause: error }));
+      return ok((data as { alias: string } | null)?.alias ?? null);
+    },
+
+    /** 내 별명 설정 — 승인 불필요(개인 데이터). 공용 이름은 Wiki(propose_info_edit)로만. */
+    async setAlias(subject: SubjectRef, alias: string): Promise<Result<void>> {
+      const id = animalId(subject);
+      if (!id.ok) return id;
+      const trimmed = alias.trim();
+      // 서버 check(1~30자)와 같은 규칙 — 왕복 없이 바로 알려주기 위한 사전 검증일 뿐,
+      // 진짜 강제는 0031 제약이다.
+      if (trimmed.length === 0 || trimmed.length > 30) {
+        return err('INVALID_INPUT', '별명은 1~30자로 지어주세요.');
+      }
+      const uid = await currentUserId();
+      if (!uid.ok) return uid;
+      const { error } = await supabase
+        .from('animal_aliases')
+        .upsert(
+          { user_id: uid.value, animal_id: id.value, alias: trimmed },
+          { onConflict: 'user_id,animal_id' },
+        );
+      if (error) {
+        // RLS with check(is_caretaker) 위반 — 42501이 그대로 새면 영어 원문이 뜬다
+        if ((error as { code?: string }).code === '42501') {
+          return err('NOT_CONTRIBUTOR', '이 아이를 한 번이라도 기록하면 별명을 지을 수 있어요.');
+        }
+        return reported(err(codeFromRpcHint(error.hint ?? undefined), error.message));
+      }
+      track('animal_alias_set');
+      return ok(undefined);
+    },
+
+    async clearAlias(animalIdValue: string): Promise<Result<void>> {
+      const { error } = await supabase
+        .from('animal_aliases')
+        .delete()
+        .eq('animal_id', animalIdValue);
+      if (error) return reported(err('NETWORK', error.message, { cause: error }));
+      return ok(undefined);
     },
 
     /** 돌봄 알림 — "밥 주러 갈 시간"을 자기 자신에게 건다 (0029, PRD v2.1 §10.3).

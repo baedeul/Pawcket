@@ -47,6 +47,7 @@ export type AnalyticsEvent =
   | 'care_warning_shown'
   | 'care_team_joined'
   | 'care_reminder_set'
+  | 'animal_alias_set'
   | 'animal_post_created'
   | 'info_edit_proposed'
   | 'info_edit_resolved';

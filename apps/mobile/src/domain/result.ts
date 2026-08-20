@@ -34,6 +34,8 @@ export type AppErrorCode =
   | 'SELF_APPROVE_FORBIDDEN'
   /** 같은 필드에 이미 pending 제안이 있거나 이미 처리된 제안 (migration 0027) */
   | 'EDIT_CONFLICT'
+  /** 클라이언트 사전 검증 실패(길이·형식) — 서버 제약과 같은 규칙의 친절한 선반영 */
+  | 'INVALID_INPUT'
   | 'NETWORK'
   /** 사용자가 시스템 시트를 닫은 경우 — 오류가 아니므로 화면은 조용히 넘긴다 */
   | 'CANCELED'
@@ -84,6 +86,7 @@ const USER_FACING: ReadonlySet<AppErrorCode> = new Set([
   'ANIMAL_NOT_ACTIVE',
   'ANIMAL_SUSPENDED',
   'EDIT_CONFLICT',
+  'INVALID_INPUT',
 ]);
 
 const isUserFacing = (code: AppErrorCode): boolean => USER_FACING.has(code);

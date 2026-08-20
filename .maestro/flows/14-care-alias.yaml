@@ -1,0 +1,98 @@
+# 흐름 14 — 길동물 개인 별명 + 프로필 탭 "내가 돌보는 아이들" (V1.1, PRD v2.2)
+#
+# 이 흐름이 지키는 것: 별명은 **개인 축**이다.
+#   ① 별명을 지으면 즉시 반영되고(승인 없음 — Wiki 공용 이름과 대비)
+#   ② 공용 이름(삼색이)은 그대로다
+#   ③ 프로필 탭 "내가 돌보는 아이들"에 별명이 표기명으로 뜨고, 공용 이름이 병기된다
+# 피드 내용 잠금(작성자 본인도 수정 불가)은 UI가 없어 pgTAP 21이 덮는다.
+#
+# 사전 조건: 흐름 10이 먼저 돌아 e2e 계정이 삼색이의 contributor여야 한다
+# (별명 쓰기는 caretaker 게이트 — 0031 RLS with check).
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'tab-discover'
+    timeout: 60000
+- tapOn:
+    id: 'tab-discover'
+- runFlow:
+    when:
+      visible: '주변 길동물을 찾을까요?'
+    commands:
+      - tapOn: '동의하고 계속'
+- extendedWaitUntil:
+    visible:
+      id: 'animal-pin-samsek_seed'
+    timeout: 30000
+# 핀 첫 탭이 선택(콜아웃)으로 끝날 수 있다 — 프로필이 뜰 때까지 재시도
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'animal-pin-samsek_seed'
+      - extendedWaitUntil:
+          visible:
+            id: 'animal-profile'
+          timeout: 7000
+- tapOn:
+    id: 'animal-tab-info'
+
+# ① 별명 짓기 — 즉시 반영
+- extendedWaitUntil:
+    visible:
+      id: 'animal-info-alias'
+    timeout: 15000
+- tapOn:
+    id: 'animal-info-alias'
+- extendedWaitUntil:
+    visible: '나에게만 보이는 이름이에요. 바로 반영되고, 공용 이름은 바뀌지 않아요.'
+    timeout: 15000
+# 멱등성: 이전 실행이 남긴 별명이 있으면 같은 값 저장이 비활성(중복 제안 방지 규칙)이라
+# 흐름이 시트에 갇힌다 — 있으면 지우고 다시 연다.
+- runFlow:
+    when:
+      visible:
+        id: 'info-edit-clear'
+    commands:
+      - tapOn:
+          id: 'info-edit-clear'
+      - extendedWaitUntil:
+          notVisible: '나에게만 보이는 이름이에요. 바로 반영되고, 공용 이름은 바뀌지 않아요.'
+          timeout: 10000
+      # 모달 해제 애니메이션과 경합한다 — 시트가 뜰 때까지 재시도 (흐름 01의 검증된 패턴)
+      - retry:
+          maxRetries: 3
+          commands:
+            - tapOn:
+                id: 'animal-info-alias'
+            - extendedWaitUntil:
+                visible: '나에게만 보이는 이름이에요. 바로 반영되고, 공용 이름은 바뀌지 않아요.'
+                timeout: 5000
+- inputText: '치즈'
+- tapOn: '저장'
+- extendedWaitUntil:
+    visible: '.*치즈.*'
+    timeout: 15000
+
+# ② 공용 이름은 그대로 — 프로필 헤더는 여전히 삼색이다
+- assertVisible: '.*삼색이.*'
+- tapOn: '닫기'
+
+# ③ 프로필 탭 — 내가 돌보는 아이들에 별명이 표기명, 공용 이름 병기
+- tapOn:
+    id: 'tab-profile'
+- extendedWaitUntil:
+    visible:
+      id: 'profile-cared-animals'
+    timeout: 20000
+# 커스텀 accessibilityLabel이 자식 텍스트 병합을 덮어쓴다(iOS) — 라벨 전체로 확인
+- assertVisible: '치즈 (공용 이름 삼색이) 프로필 보기'
+- tapOn:
+    id: 'cared-animal-samsek_seed'
+- extendedWaitUntil:
+    visible:
+      id: 'animal-profile'
+    timeout: 20000

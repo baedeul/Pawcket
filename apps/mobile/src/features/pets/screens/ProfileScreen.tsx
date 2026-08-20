@@ -27,6 +27,9 @@ import { authService } from '@/features/auth/services/auth-service';
 import { feedService, type Post } from '@/features/feed/services/feed-service';
 import { pointService } from '@/features/points/services/point-service';
 import { xpService, type PetBadge } from '@/features/xp/services/xp-service';
+import { careService } from '@/features/care/care-singleton';
+import type { CaredAnimal } from '@/features/care/services/care-service';
+import { AnimalProfileScreen } from '@/features/care/screens/AnimalProfileScreen';
 import { ConsentSettingsScreen } from '@/features/settings/screens/ConsentSettingsScreen';
 import { Screen } from '@/components/Screen';
 import { Center } from '@/components/Center';
@@ -110,6 +113,17 @@ export function ProfileScreen() {
     },
   });
 
+  // 내가 돌보는 길동물 (V1.1) — 펫이 아니라 공동 프로필 위의 개인 렌즈다.
+  // 별명이 있으면 별명이 표기명(display_name)이 된다.
+  const caredQuery = useQuery({
+    queryKey: ['my-cared-animals'],
+    queryFn: async () => {
+      const result = await careService.listMyCaredAnimals();
+      return result.ok ? result.value : [];
+    },
+  });
+  const [caredAnimal, setCaredAnimal] = useState<string | null>(null);
+
   if (petsQuery.isLoading) return <Center text="불러오는 중…" />;
 
   return (
@@ -128,6 +142,8 @@ export function ProfileScreen() {
             onSwitchPet={setActivePetId}
             onOpenSettings={() => setShowSettings(true)}
             onEditProfile={() => setShowEdit(true)}
+            caredAnimals={caredQuery.data ?? []}
+            onOpenCaredAnimal={setCaredAnimal}
           />
         }
         renderItem={({ item }) => <GridCell post={item} />}
@@ -143,6 +159,7 @@ export function ProfileScreen() {
           )
         }
       />
+      <AnimalProfileScreen animalId={caredAnimal} onClose={() => setCaredAnimal(null)} />
       {/* 보호자 설정 — 사람 계정 기능 (게이트 1 자산 재사용, Design v2.0 §5.1) */}
       <Modal
         visible={showSettings}
@@ -286,7 +303,11 @@ function ProfileHeader({
   onSwitchPet,
   onOpenSettings,
   onEditProfile,
+  caredAnimals,
+  onOpenCaredAnimal,
 }: {
+  caredAnimals: CaredAnimal[];
+  onOpenCaredAnimal: (id: string) => void;
   pets: Pet[];
   activePet: Pet | null;
   level: { xp: number; level: number } | null;
@@ -414,6 +435,36 @@ function ProfileHeader({
         title="보호자 설정"
         onPress={onOpenSettings}
       />
+      {caredAnimals.length > 0 && (
+        <View testID="profile-cared-animals">
+          <Text style={styles.sectionTitle}>내가 돌보는 아이들 🐾</Text>
+          {caredAnimals.map((a) => (
+            <Pressable
+              key={a.id}
+              style={styles.caredRow}
+              testID={`cared-animal-${a.handle}`}
+              onPress={() => onOpenCaredAnimal(a.id)}
+              accessibilityRole="button"
+              accessibilityLabel={
+                a.alias ? `${a.alias} (공용 이름 ${a.name}) 프로필 보기` : `${a.name} 프로필 보기`
+              }
+            >
+              <Text style={styles.caredEmoji}>{a.species === 'cat' ? '🐈' : '🐕'}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.caredName}>
+                  {a.display_name}
+                  {/* 별명이 있으면 공용 이름을 병기 — 두 축이 다른 것임을 화면이 말한다 */}
+                  {a.alias && <Text style={styles.caredPublicName}>  (공용: {a.name})</Text>}
+                </Text>
+                <Text style={styles.caredMeta}>
+                  {a.area_label ?? '위치 미상'} · 기록 {a.sighting_count}개
+                  {a.tier === 'trusted' ? ' · 신뢰 발견자' : ''}
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <Text style={styles.sectionTitle}>게시물</Text>
     </View>
   );
@@ -700,6 +751,18 @@ function PetRow({
 }
 
 const styles = StyleSheet.create({
+  caredRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.cardBorder,
+  },
+  caredEmoji: { fontSize: 22 },
+  caredName: { fontSize: 15, fontFamily: fonts.medium, color: colors.textPrimary },
+  caredPublicName: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
+  caredMeta: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
   container: { flex: 1, backgroundColor: colors.bg },
   header: { padding: 16, gap: 12 },
   switcher: { flexGrow: 0 },

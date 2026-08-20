@@ -165,6 +165,22 @@ security definer·stable. **is_guardian()·pets 불변식(0004/0012)과 완전 �
 `due_notifications`가 길동물 분기를 갖고, 상태 전환 트리거가 suspended·종결 시 `active=false`로
 끈다. 화면은 프로필 돌봄 탭의 "돌봄 알림" 한 줄.
 
+## 3.2 개인 관리 면 — 별명·피드 잠금 (V1.1, 0031 — 2026-08-20 추가)
+
+제품 결정: 발견자는 프로필 탭에서 길동물을 내 펫처럼 관리한다. 발견자가 여럿이므로:
+
+- **`animal_aliases`** — 개인 별명. `(user_id, animal_id)` PK, 1~30자.
+  **나만 본다**(RLS 행 격리 — contributors에 컬럼을 얹으면 서클에 샌다).
+  쓰기는 caretaker만(`with check`), using에는 안 건다 — 자격을 잃어도 내 별명 행은 내 것.
+  공용 이름(Wiki 승인제)과 별개 축: 목록·표기명은 별명 우선, 공동 프로필 헤더는 공용 이름.
+- **피드 내용 잠금** — `posts_animal_feed_lock` BEFORE UPDATE 트리거.
+  community_animal 주체 게시물의 body·kind·challenge_id·featured는 작성자 본인도 불변.
+  RLS로 못 하는 이유: 삭제가 soft delete(UPDATE status)라 UPDATE를 닫으면 삭제가 죽고,
+  RLS는 컬럼을 구분하지 못한다. status 전이·service_role은 그대로.
+- 화면: ProfileScreen "내가 돌보는 아이들"(display_name=별명??공용, 공용 이름 병기),
+  AnimalProfileScreen 정보 탭 "내 별명" 행(즉시 반영, InfoEditSheet sub·submitLabel·onClear 분기).
+- 검증: pgTAP 21(12) · vitest 3 · Maestro 흐름 14.
+
 ## 4. 화면 (`apps/mobile/src/features/care/` 신설)
 
 ```

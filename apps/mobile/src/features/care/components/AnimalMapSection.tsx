@@ -7,7 +7,7 @@
 // 않으므로 이 컴포넌트는 받은 것 이상을 그릴 수 없고, 계약은 여전히 데이터 모델로
 // 강제된다(pgTAP 20 노출면 감사). 원과 캡션("정확한 위치는 공개되지 않아요")을
 // 병기한다. 원의 중심은 셀 중심 그대로다 — 원은 "이 근처" 범위 표현이다.
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 
@@ -33,6 +33,7 @@ const FALLBACK = { lat: 37.5665, lng: 126.978 }; // 위치 권한 전 초기 화
 
 export function AnimalMapSection({ animals, center, onAnimalPress }: Props) {
   const cells = animals.filter((a) => a.cell_lat != null && a.cell_lng != null);
+  const mapRef = useRef<MapView>(null);
 
   // 사용자 위치와 핀이 전부 들어오게 영역을 잡는다. 지도가 화면 전부가 됐으므로
   // "핀이 화면 밖에 있어서 아무것도 안 보이는" 첫인상이 가장 나쁜 실패다.
@@ -55,12 +56,21 @@ export function AnimalMapSection({ animals, center, onAnimalPress }: Props) {
     };
   }, [JSON.stringify(cells.map((a) => a.id)), center?.lat, center?.lng]);
 
+  // region을 controlled prop으로 주면 재렌더마다 지도가 그 값으로 스냅백한다 —
+  // 사용자가 팬한 지도가 쿼리 refetch 한 번에 제자리로 튀고, 핀 탭 제스처와도
+  // 경합한다(실행으로 확인: 탭이 COMPLETED인데 onPress 미발화). 데이터가 바뀔 때만
+  // 명령형으로 이동한다.
+  useEffect(() => {
+    mapRef.current?.animateToRegion(region, 350);
+  }, [region]);
+
   return (
     <View style={styles.wrap} testID="care-map">
       <MapView
+        ref={mapRef}
         provider={PROVIDER_DEFAULT}
         style={StyleSheet.absoluteFill}
-        region={region}
+        initialRegion={region}
         showsUserLocation={center != null}
         showsMyLocationButton={false}
         toolbarEnabled={false}
@@ -89,6 +99,8 @@ export function AnimalMapSection({ animals, center, onAnimalPress }: Props) {
             })()}
             title={a.name}
             onPress={() => onAnimalPress?.(a.id)}
+            // 첫 탭이 선택(콜아웃)으로만 끝나는 경우가 있다 — 콜아웃 탭도 같은 곳으로
+            onCalloutPress={() => onAnimalPress?.(a.id)}
             testID={`animal-pin-${a.handle}`}
             accessibilityLabel={`${a.name} 프로필 보기`}
           >

@@ -13,6 +13,9 @@ vi.mock('@/lib/supabase', () => ({
 }));
 vi.mock('@/lib/sentry', () => ({ captureAppError: vi.fn() }));
 vi.mock('@/services/analytics', () => ({ track: vi.fn() }));
+vi.mock('@/services/session', () => ({
+  currentUserId: vi.fn(async () => ({ ok: true, value: '00000000-0000-0000-0000-0000000000aa' })),
+}));
 
 const { createCareService } = await import('../care-service');
 const { flushPendingQueue, queueFlushHandler } = await import('@/services/queue-flush');
@@ -169,5 +172,80 @@ describe('큐 flush 디스패치 — 종류별 RPC 라우팅', () => {
     });
     expect(outcome).toBe('retry');
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('careService — 길동물 개인 별명 (V1.1)', () => {
+  let service: ReturnType<typeof createCareService>;
+
+  beforeEach(() => {
+    rpc.mockReset();
+    from.mockReset();
+    service = createCareService(async () => createMemoryQueueStore());
+  });
+
+  it('31자 별명은 서버에 가기 전에 거절한다 — 서버 제약(0031)과 같은 규칙', async () => {
+    const result = await service.setAlias(ANIMAL, '가'.repeat(31));
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('별명은 다듬어서 upsert한다 — 같은 아이에 다시 지으면 갈아끼운다', async () => {
+    const upsert = vi.fn(async () => ({ error: null }));
+    from.mockReturnValue({ upsert });
+    const result = await service.setAlias(ANIMAL, '  치즈  ');
+    expect(result.ok).toBe(true);
+    expect(from).toHaveBeenCalledWith('animal_aliases');
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ alias: '치즈', animal_id: ANIMAL.id }),
+      expect.objectContaining({ onConflict: 'user_id,animal_id' }),
+    );
+  });
+
+  it('내가 돌보는 아이들 — 별명이 있으면 별명이, 없으면 공용 이름이 표기명이 된다', async () => {
+    const A = '33333333-3333-3333-3333-333333333333';
+    const B = '44444444-4444-4444-4444-444444444444';
+    from.mockImplementation((table: string) => {
+      if (table === 'animal_contributors') {
+        return {
+          select: () => ({
+            eq: async () => ({
+              data: [
+                { animal_id: A, tier: 'contributor' },
+                { animal_id: B, tier: 'trusted' },
+              ],
+              error: null,
+            }),
+          }),
+        };
+      }
+      if (table === 'community_animal_cards') {
+        return {
+          select: () => ({
+            in: async () => ({
+              data: [
+                { id: A, name: '삼색이' },
+                { id: B, name: '누렁이' },
+              ],
+              error: null,
+            }),
+          }),
+        };
+      }
+      // animal_aliases — RLS가 내 것만 준다 (A에만 별명이 있는 상황)
+      return {
+        select: () => ({
+          eq: async () => ({ data: [{ animal_id: A, alias: '치즈' }], error: null }),
+        }),
+      };
+    });
+
+    const result = await service.listMyCaredAnimals();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const byId = new Map(result.value.map((c) => [c.id, c]));
+    expect(byId.get(A)).toMatchObject({ alias: '치즈', display_name: '치즈' });
+    expect(byId.get(B)).toMatchObject({ alias: null, display_name: '누렁이', tier: 'trusted' });
   });
 });

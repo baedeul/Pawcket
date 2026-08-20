@@ -16,9 +16,15 @@ interface Props {
   currentValue: string | null;
   onCancel: () => void;
   onSubmit: (value: string) => void;
+  /** 설명 문구 — 기본은 Wiki 제안(승인 필요). 별명처럼 즉시 반영되는 자리는 바꿔 쓴다. */
+  sub?: string;
+  /** 있으면 "지우기" 버튼이 뜬다 — 별명 해제처럼 값 자체를 없애는 자리용 */
+  onClear?: () => void;
+  /** 확인 버튼 문구 — 기본 "제안하기"(Wiki). 즉시 반영 자리는 "저장"으로. */
+  submitLabel?: string;
 }
 
-export function InfoEditSheet({ visible, fieldLabel, currentValue, onCancel, onSubmit }: Props) {
+export function InfoEditSheet({ visible, fieldLabel, currentValue, onCancel, onSubmit, sub, onClear, submitLabel }: Props) {
   const [value, setValue] = useState('');
 
   // 시트를 다시 열 때 이전 입력이 남아 있으면 다른 필드의 값을 제안하게 된다
@@ -35,7 +41,7 @@ export function InfoEditSheet({ visible, fieldLabel, currentValue, onCancel, onS
         <View style={styles.sheet} testID="info-edit-sheet">
           <Text style={styles.title}>{fieldLabel} 수정 제안</Text>
           <Text style={styles.sub}>
-            바로 바뀌지 않아요. 다른 발견자가 확인하면 반영돼요.
+            {sub ?? '바로 바뀌지 않아요. 다른 발견자가 확인하면 반영돼요.'}
           </Text>
           <TextInput
             style={styles.input}
@@ -49,6 +55,15 @@ export function InfoEditSheet({ visible, fieldLabel, currentValue, onCancel, onS
             autoFocus
           />
           <View style={styles.row}>
+            {onClear && currentValue != null && (
+              <Pressable
+                onPress={onClear}
+                testID="info-edit-clear"
+                style={styles.clearSlot}
+              >
+                <Text style={styles.clear}>지우기</Text>
+              </Pressable>
+            )}
             <Pressable onPress={onCancel} testID="info-edit-cancel">
               <Text style={styles.cancel}>취소</Text>
             </Pressable>
@@ -58,7 +73,7 @@ export function InfoEditSheet({ visible, fieldLabel, currentValue, onCancel, onS
               disabled={!value.trim() || value.trim() === (currentValue ?? '')}
               testID="info-edit-submit"
             >
-              <Text style={[styles.submit, !value.trim() && styles.submitOff]}>제안하기</Text>
+              <Text style={[styles.submit, !value.trim() && styles.submitOff]}>{submitLabel ?? '제안하기'}</Text>
             </Pressable>
           </View>
         </View>
@@ -94,6 +109,8 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', justifyContent: 'flex-end', gap: 20, marginTop: 4 },
   cancel: { fontSize: 15, fontFamily: fonts.medium, color: colors.textSecondary },
+  clearSlot: { marginRight: 'auto' },
+  clear: { fontSize: 15, fontFamily: fonts.medium, color: colors.textSecondary },
   submit: { fontSize: 15, fontFamily: fonts.bold, color: colors.primary },
   submitOff: { color: colors.textSecondary },
 });

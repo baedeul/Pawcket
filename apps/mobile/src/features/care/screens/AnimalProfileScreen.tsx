@@ -81,6 +81,17 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
       return r.ok ? (r.value as AnimalPost[]) : [];
     },
   });
+  // 내 별명 (V1.1) — 나에게만 보인다. 공용 이름(Wiki)과 다른 축.
+  const aliasQuery = useQuery({
+    queryKey: ['animal-alias', animalId],
+    enabled: animalId != null && tab === 'info',
+    queryFn: async () => {
+      const r = await careService.getAlias(animalId!);
+      return r.ok ? r.value : null;
+    },
+  });
+  const [editingAlias, setEditingAlias] = useState(false);
+
   const reminderQuery = useQuery({
     queryKey: ['care-reminder', animalId],
     enabled: animalId != null && tab === 'care',
@@ -332,6 +343,16 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
 
             {tab === 'info' && (
               <View testID="animal-info">
+                {/* 내 별명 — 즉시 반영, 승인 불필요. 공용 필드들과 시각적으로 구분되게 맨 위. */}
+                <Pressable
+                  style={styles.infoRow}
+                  testID="animal-info-alias"
+                  onPress={() => setEditingAlias(true)}
+                >
+                  <Text style={styles.infoLabel}>내 별명</Text>
+                  <Text style={styles.infoValue}>{aliasQuery.data ?? '없음'}</Text>
+                  <Text style={styles.infoEdit}>나만 보여요</Text>
+                </Pressable>
                 {(
                   [
                     ['name', animal.name],
@@ -402,6 +423,37 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
           <Text style={styles.closeText}>닫기</Text>
         </Pressable>
       </ScrollView>
+
+      <InfoEditSheet
+        visible={editingAlias}
+        fieldLabel="내 별명"
+        sub="나에게만 보이는 이름이에요. 바로 반영되고, 공용 이름은 바뀌지 않아요."
+        submitLabel="저장"
+        currentValue={aliasQuery.data ?? null}
+        onCancel={() => setEditingAlias(false)}
+        onClear={() => {
+          setEditingAlias(false);
+          if (!animalId) return;
+          void careService.clearAlias(animalId).then(() => {
+            queryClient.invalidateQueries({ queryKey: ['animal-alias', animalId] });
+            queryClient.invalidateQueries({ queryKey: ['my-cared-animals'] });
+          });
+        }}
+        onSubmit={(value) => {
+          setEditingAlias(false);
+          if (!animalId) return;
+          void careService
+            .setAlias({ type: 'community_animal', id: animalId }, value)
+            .then((r) => {
+              if (!r.ok) {
+                Alert.alert('별명을 짓지 못했어요', r.error.message);
+                return;
+              }
+              queryClient.invalidateQueries({ queryKey: ['animal-alias', animalId] });
+              queryClient.invalidateQueries({ queryKey: ['my-cared-animals'] });
+            });
+        }}
+      />
 
       <InfoEditSheet
         visible={editing != null}
