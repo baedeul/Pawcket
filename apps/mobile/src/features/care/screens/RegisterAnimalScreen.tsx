@@ -96,7 +96,10 @@ export function RegisterAnimalScreen({
     }
     setCandidates(result.value);
     if (result.value.length === 0) {
-      void submit([]);
+      // 후보가 없어도 강아지는 지자체 신고 안내가 필수다 — 서버가 ack 없이 거부한다
+      // (register_community_animal: 'dog report acknowledgement required', 실기 재현).
+      if (species === 'dog') setStep('dog_notice');
+      else void submit([]);
       return;
     }
     setStep('compare');
