@@ -175,7 +175,15 @@ export const feedService = {
         return err('MEDIA_REJECTED', '사진을 읽지 못했어요.', { cause });
       }
       const { data, error } = await supabase.functions.invoke('media-ingest', { body: file });
-      if (error) return err('MEDIA_REJECTED', error.message);
+      // SDK 원문("Edge Function returned a non-2xx status code")이 사용자에게 그대로
+      // 뜨던 자리다(시뮬레이터 실기로 확인) — care-service uploadPhoto와 같은 처리.
+      if (error) {
+        return reported(
+          err('MEDIA_REJECTED', '사진을 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.', {
+            cause: error,
+          }),
+        );
+      }
       media = (data as { data: UploadedMedia | null }).data;
     }
 
