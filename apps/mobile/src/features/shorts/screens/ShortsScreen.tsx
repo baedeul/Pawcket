@@ -18,6 +18,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { shortsService, type ShortPost } from '../services/shorts-service';
 import { feedService } from '@/features/feed/services/feed-service';
 import { CommentsModal } from '@/features/feed/components/CommentsModal';
+import { EditPostModal } from '@/features/feed/components/EditPostModal';
 import { ReportSheet } from '@/features/feed/components/ReportSheet';
 import { useActivePet } from '@/features/pets/active-pet-context';
 import { useAuthUserId } from '@/services/use-auth-user-id';
@@ -36,6 +37,7 @@ export function ShortsScreen() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [commentsPost, setCommentsPost] = useState<string | null>(null);
   const [reportPost, setReportPost] = useState<ShortPost | null>(null);
+  const [editPost, setEditPost] = useState<ShortPost | null>(null);
   const [uploading, setUploading] = useState(false);
 
   const shortsQuery = useQuery({
@@ -59,6 +61,8 @@ export function ShortsScreen() {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['shorts'] });
     queryClient.invalidateQueries({ queryKey: ['my-likes-shorts'] });
+    // 숏폼도 프로필 그리드에 쌓인다 (2026-08-21) — 업로드·수정·삭제가 같은 행을 본다
+    queryClient.invalidateQueries({ queryKey: ['pet-posts'] });
   };
 
   // short_viewed는 "떠날 때" 발행한다 — watched_ms(체류시간)가 §10 페이로드다.
@@ -146,20 +150,29 @@ export function ShortsScreen() {
                   onComments={() => setCommentsPost(item.id)}
                   onReport={() => setReportPost(item)}
                   isOwn={authUid != null && item.actor_user_id === authUid}
-                  onDelete={() => {
-                    Alert.alert('숏폼을 삭제할까요?', '피드에서 사라져요.', [
+                  onMenu={() => {
+                    Alert.alert('내 영상', undefined, [
                       { text: '취소', style: 'cancel' },
+                      { text: '수정', onPress: () => setEditPost(item) },
                       {
                         text: '삭제',
                         style: 'destructive',
                         onPress: () =>
-                          void feedService.deletePost(item.id).then((r) => {
-                            if (!r.ok) {
-                              Alert.alert('삭제하지 못했어요', r.error.message);
-                              return;
-                            }
-                            refresh();
-                          }),
+                          Alert.alert('숏폼을 삭제할까요?', '피드에서 사라져요.', [
+                            { text: '취소', style: 'cancel' },
+                            {
+                              text: '삭제',
+                              style: 'destructive',
+                              onPress: () =>
+                                void feedService.deletePost(item.id).then((r) => {
+                                  if (!r.ok) {
+                                    Alert.alert('삭제하지 못했어요', r.error.message);
+                                    return;
+                                  }
+                                  refresh();
+                                }),
+                            },
+                          ]),
                       },
                     ]);
                   }}
@@ -176,6 +189,14 @@ export function ShortsScreen() {
           />
         </View>
       </View>
+      <EditPostModal
+        post={editPost}
+        onClose={() => setEditPost(null)}
+        onSaved={() => {
+          setEditPost(null);
+          refresh();
+        }}
+      />
       <CommentsModal
         postId={commentsPost}
         onClose={() => setCommentsPost(null)}
@@ -215,7 +236,7 @@ function ShortItem({
   onComments,
   onReport,
   isOwn,
-  onDelete,
+  onMenu,
 }: {
   post: ShortPost;
   height: number;
@@ -224,9 +245,9 @@ function ShortItem({
   onLike: () => void;
   onComments: () => void;
   onReport: () => void;
-  /** 내 숏폼이면 레일 맨 아래(우측 하단)에 소유자 메뉴(삭제)가 뜬다 */
+  /** 내 숏폼이면 레일 맨 아래(우측 하단)에 소유자 메뉴(수정·삭제)가 뜬다 */
   isOwn: boolean;
-  onDelete: () => void;
+  onMenu: () => void;
 }) {
   const video = post.post_media.find((m) => m.media_type === 'video');
   const uri = video ? MEDIA_BASE + video.storage_path : null;
@@ -312,9 +333,9 @@ function ShortItem({
         </Pressable>
         {isOwn && (
           <Pressable
-            onPress={onDelete}
+            onPress={onMenu}
             style={styles.railButton}
-            testID="short-delete"
+            testID="short-menu"
             accessibilityRole="button"
             accessibilityLabel="내 영상 관리"
           >

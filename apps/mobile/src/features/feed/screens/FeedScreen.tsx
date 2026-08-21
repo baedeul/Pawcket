@@ -8,8 +8,11 @@ import { useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { feedService, PAGE_SIZE, type Post } from '../services/feed-service';
 import { CommentsModal } from '../components/CommentsModal';
+import { EditPostModal } from '../components/EditPostModal';
 import { PostCard } from '../components/PostCard';
 import { PetChallengeSection } from '@/features/discover/components/PetChallengeSection';
 import { ReportSheet } from '../components/ReportSheet';
@@ -38,6 +41,8 @@ export function FeedScreen() {
   const [reportPost, setReportPost] = useState<Post | null>(null);
   const [profilePet, setProfilePet] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [editPost, setEditPost] = useState<Post | null>(null);
+  const insets = useSafeAreaInsets();
 
   const feedQuery = useInfiniteQuery({
     queryKey: ['feed', activePetId],
@@ -205,6 +210,7 @@ export function FeedScreen() {
             onChanged={refresh}
             isOwn={authUid != null && item.actor_user_id === authUid}
             onDelete={() => void deletePost(item.id, queryClient)}
+            onEdit={() => setEditPost(item)}
           />
         )}
         ListEmptyComponent={
@@ -222,10 +228,12 @@ export function FeedScreen() {
         animationType="slide"
         onRequestClose={() => setSearchOpen(false)}
       >
-        <Screen>
+        {/* Modal 안에서는 SafeAreaView가 인셋을 못 받는 경우가 있어(실기: 검색창이
+            노치에 걸림) 등록 화면과 같은 수동 인셋 패턴을 쓴다. */}
+        <View style={[styles.searchModal, { paddingTop: insets.top + 12 }]}>
           {searchOpen && <PetChallengeSection />}
           <Pressable
-            style={styles.searchClose}
+            style={[styles.searchClose, { paddingBottom: insets.bottom + 14 }]}
             testID="home-search-close"
             accessibilityRole="button"
             accessibilityLabel="검색 닫기"
@@ -233,8 +241,17 @@ export function FeedScreen() {
           >
             <Text style={styles.searchCloseText}>닫기</Text>
           </Pressable>
-        </Screen>
+        </View>
       </Modal>
+      <EditPostModal
+        post={editPost}
+        onClose={() => setEditPost(null)}
+        onSaved={() => {
+          setEditPost(null);
+          refresh();
+          queryClient.invalidateQueries({ queryKey: ['pet-posts'] });
+        }}
+      />
       <CommentsModal
         postId={commentsPost}
         onClose={() => setCommentsPost(null)}
@@ -311,6 +328,7 @@ const styles = StyleSheet.create({
   },
   challengeCarousel: { marginTop: 12 },
   challengeCarouselContent: { paddingHorizontal: 16 },
+  searchModal: { flex: 1, backgroundColor: colors.bg },
   searchClose: { alignSelf: 'center', paddingVertical: 14 },
   searchCloseText: { fontSize: 15, fontFamily: fonts.bold, color: colors.primary },
   empty: { padding: 48, alignItems: 'center', backgroundColor: colors.bg },

@@ -24,7 +24,8 @@ import { inviteService } from '@/features/follow/services/invite-service';
 import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { isValidHandle } from '@/domain/pet-handle';
 import { authService } from '@/features/auth/services/auth-service';
-import { feedService, type Post } from '@/features/feed/services/feed-service';
+import { feedService } from '@/features/feed/services/feed-service';
+import { PostGridCell } from '@/features/feed/components/PostGridCell';
 import { pointService } from '@/features/points/services/point-service';
 import { xpService, type PetBadge } from '@/features/xp/services/xp-service';
 import { ConsentSettingsScreen } from '@/features/settings/screens/ConsentSettingsScreen';
@@ -128,7 +129,7 @@ export function ProfileScreen() {
             onEditProfile={() => setShowEdit(true)}
           />
         }
-        renderItem={({ item }) => <GridCell post={item} />}
+        renderItem={({ item }) => <PostGridCell post={item} columns={GRID_COLUMNS} />}
         ListEmptyComponent={
           activePet ? (
             <Text style={styles.emptyPosts}>
@@ -386,23 +387,6 @@ function ProfileHeader({
         onPress={onOpenSettings}
       />
       <Text style={styles.sectionTitle}>게시물</Text>
-    </View>
-  );
-}
-
-function GridCell({ post }: { post: Post }) {
-  const media = post.post_media[0];
-  return (
-    <View style={styles.gridCell}>
-      {media ? (
-        <Image source={{ uri: MEDIA_BASE + media.storage_path }} style={styles.gridImage} />
-      ) : (
-        <View style={styles.gridTextCell}>
-          <Text style={styles.gridText} numberOfLines={4}>
-            {post.body}
-          </Text>
-        </View>
-      )}
     </View>
   );
 }
@@ -699,16 +683,6 @@ const styles = StyleSheet.create({
   countValue: { fontSize: 17, fontFamily: fonts.bold, color: colors.textPrimary },
   countLabel: { fontSize: 11, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
   sectionTitle: { fontSize: 15, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 4 },
-  gridCell: { flex: 1 / GRID_COLUMNS, aspectRatio: 1, padding: 1 },
-  gridImage: { width: '100%', height: '100%', backgroundColor: colors.checkIdle },
-  gridTextCell: {
-    flex: 1,
-    padding: 6,
-    backgroundColor: colors.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.cardBorder,
-  },
-  gridText: { fontSize: 11, fontFamily: fonts.regular, color: colors.textSecondary },
   emptyPosts: {
     padding: 24,
     textAlign: 'center',

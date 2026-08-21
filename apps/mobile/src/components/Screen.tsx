@@ -28,5 +28,7 @@ export function Screen({ children, style, withBottom = false, testID }: Props) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  // paddingTop — 안전영역 경계에 콘텐츠가 딱 붙으면 실기기에서 노치·다이내믹
+  // 아일랜드에 걸려 보인다(실기 QA 2026-08-21). 전 화면 공통의 숨 쉴 여백.
+  root: { flex: 1, backgroundColor: colors.bg, paddingTop: 6 },
 });

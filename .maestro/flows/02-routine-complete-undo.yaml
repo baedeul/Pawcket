@@ -37,11 +37,17 @@ appId: ${MAESTRO_APP_ID}
 # ── 완료
 - tapOn:
     id: 'routine-card-0'
-# Act-2: 게임화 실행 근거 — XP 토스트는 서버 적립(is_new)과 동일 조건, 2.5초 노출.
-# 탭 직후 바로 확인한다 (Design v2.0 §5.4).
+# 완료마다 인증 팝업이 뜬다 (2026-08-21 개정 — 인증하기/건너뛰기). XP 안내를 팝업이
+# 겸하므로(별도 토스트 없음) 게임화 실행 근거 assert도 팝업 안에서 한다.
+- extendedWaitUntil:
+    visible:
+      id: 'proof-modal'
+    timeout: 15000
 - assertVisible:
     id: 'today-xp-toast'
     text: '+10 XP'
+- tapOn:
+    id: 'proof-skip'
 - assertVisible:
     id: 'today-progress'
     text: '1 / 5 완료'

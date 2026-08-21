@@ -1,0 +1,55 @@
+// Presentation: 프로필 게시물 그리드 셀 — 내 프로필과 공개 프로필 모달이 함께 쓴다
+//
+// 두 화면에 같은 셀이 복제돼 있던 것을 합쳤다(2026-08-21 — 숏폼을 그리드에 포함하며
+// 영상 처리를 한 곳에서 하기 위해). mp4를 <Image>에 넣으면 회색 사각형이 되므로
+// (실기로 확인) 영상은 재생 표식 셀로 그린다.
+import { Image, StyleSheet, Text, View } from 'react-native';
+
+import type { Post } from '../services/feed-service';
+import { colors, fonts } from '@/theme';
+
+const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
+
+export function PostGridCell({ post, columns }: { post: Post; columns: number }) {
+  const media = post.post_media[0];
+  return (
+    <View style={[styles.gridCell, { flex: 1 / columns }]}>
+      {media?.media_type === 'video' ? (
+        <View style={styles.gridVideoCell}>
+          <Text style={styles.gridVideoPlay}>▶</Text>
+          <Text style={styles.gridVideoLabel}>숏폼</Text>
+        </View>
+      ) : media ? (
+        <Image source={{ uri: MEDIA_BASE + media.storage_path }} style={styles.gridImage} />
+      ) : (
+        <View style={styles.gridTextCell}>
+          <Text style={styles.gridText} numberOfLines={4}>
+            {post.body}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  gridCell: { aspectRatio: 1, padding: 1 },
+  gridImage: { width: '100%', height: '100%', backgroundColor: colors.checkIdle },
+  gridVideoCell: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: colors.darkCard,
+  },
+  gridVideoPlay: { color: '#ffffff', fontSize: 22 },
+  gridVideoLabel: { color: colors.darkTextSub, fontSize: 11, fontFamily: fonts.regular },
+  gridTextCell: {
+    flex: 1,
+    padding: 6,
+    backgroundColor: colors.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.cardBorder,
+  },
+  gridText: { fontSize: 11, fontFamily: fonts.regular, color: colors.textSecondary },
+});

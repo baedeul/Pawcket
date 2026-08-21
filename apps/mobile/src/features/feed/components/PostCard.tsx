@@ -26,6 +26,7 @@ export function PostCard({
   onChanged,
   isOwn = false,
   onDelete,
+  onEdit,
 }: {
   post: Post;
   liked: boolean;
@@ -35,9 +36,10 @@ export function PostCard({
   onReport: () => void;
   onAuthorPress: () => void;
   onChanged: () => void;
-  /** 내 게시물이면 우측 하단에 소유자 메뉴(삭제)가 뜬다 */
+  /** 내 게시물이면 우측 하단에 소유자 메뉴(수정·삭제)가 뜬다 */
   isOwn?: boolean;
   onDelete?: () => void;
+  onEdit?: () => void;
 }) {
   const media = post.post_media[0];
   return (
@@ -96,8 +98,8 @@ export function PostCard({
         >
           <Text style={styles.actionText}>신고</Text>
         </Pressable>
-        {/* 소유자 메뉴 — 제일 오른쪽 하단. 삭제는 soft delete라 복구 여지가 있지만
-            사용자에겐 사라지는 행동이므로 확인을 거친다. */}
+        {/* 소유자 메뉴 — 제일 오른쪽 하단. 수정은 내용만 바꾸고, 삭제는 soft delete라
+            복구 여지가 있지만 사용자에겐 사라지는 행동이므로 확인을 거친다. */}
         {isOwn && onDelete && (
           <Pressable
             style={[styles.actionButton, styles.menuButton]}
@@ -107,9 +109,10 @@ export function PostCard({
             onPress={() =>
               Alert.alert('내 게시물', undefined, [
                 { text: '취소', style: 'cancel' },
+                ...(onEdit ? [{ text: '수정', onPress: onEdit }] : []),
                 {
                   text: '삭제',
-                  style: 'destructive',
+                  style: 'destructive' as const,
                   onPress: () =>
                     Alert.alert('게시물을 삭제할까요?', '피드에서 사라져요.', [
                       { text: '취소', style: 'cancel' },

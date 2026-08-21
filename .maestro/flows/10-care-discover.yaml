@@ -41,17 +41,8 @@ appId: ${MAESTRO_APP_ID}
       id: 'animal-pin-samsek_seed'
     timeout: 30000
 
-# 프로필 3탭 — 핀을 눌러 연다
-# 핀 첫 탭이 선택(콜아웃)으로 끝날 수 있다 — 프로필이 뜰 때까지 재시도
-- retry:
-    maxRetries: 3
-    commands:
-      - tapOn:
-          id: 'animal-pin-samsek_seed'
-      - extendedWaitUntil:
-          visible:
-            id: 'animal-profile'
-          timeout: 7000
+# 프로필 3탭 — 핀을 눌러 연다 (배회 핀에 안전한 열기 — 서브플로우가 handle까지 확인)
+- runFlow: ../subflows/open-samsek-profile.yaml
 - assertVisible: '.*@samsek_seed.*'
 - assertVisible: '일상'
 - assertVisible: '돌봄'

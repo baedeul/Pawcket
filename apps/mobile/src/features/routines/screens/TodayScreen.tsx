@@ -2,7 +2,7 @@
 // v2.0 재포장: 루틴 엔진(낙관적 UI·오프라인 큐·가족 동시성)은 무수정, 표기를 "미션"으로.
 // 스트릭·XP는 서버 단일 소스(get_streak·pet_xp_ledger — 0016), 완료 후 배지 판정 호출.
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { routineService } from '../services/routine-service-instance';
@@ -55,9 +55,9 @@ export function TodayScreen() {
   const { activePetId, setActivePetId } = useActivePet();
   const [optimistic, setOptimistic] = useState<Set<string>>(new Set());
   // XP 토스트 — 서버 적립(is_new=true)과 동일 조건으로만 표시 (Design v2.0 §5.4)
-  const [xpToast, setXpToast] = useState(false);
-  // 미션 완료 직후 인증샷 유도 배너 (비차단 — 흐름을 막지 않는다). 값 = 미션 이름.
-  const [proofNudge, setProofNudge] = useState<string | null>(null);
+  // 미션 완료 팝업 (2026-08-21 사용자 결정: 완료마다 인증하기/건너뛰기를 묻는다).
+  // 값 = 방금 완료한 미션 이름. XP 안내도 이 팝업이 겸한다(별도 토스트 없음).
+  const [proofRoutine, setProofRoutine] = useState<string | null>(null);
   const [proofPosting, setProofPosting] = useState(false);
 
   // 알림 권한: 필요성 설명 후 요청 (PRD 8.4). 노출 여부는 user_settings에 영구 저장 —
@@ -225,11 +225,11 @@ export function TodayScreen() {
     } else if (!result.value.isNew && result.value.completedBy !== 'me') {
       Alert.alert('이미 완료됐어요', `${nameOf(result.value.completedBy)}님이 먼저 완료했어요.`);
     } else if (result.value.isNew) {
-      // 신규 완료 → 서버가 XP를 적립했다. 토스트 + 스트릭 갱신 + 배지 판정 (멱등, 실패 무해)
-      setXpToast(true);
-      setTimeout(() => setXpToast(false), 2500);
-      // 인증샷 유도 — 사진이 쌓이면 자동 릴스(게이트 2)의 재료가 된다 (kind=routine_proof)
-      setProofNudge(item.label ?? item.type);
+      // 신규 완료 → 서버가 XP를 적립했다. 완료 팝업(XP 안내 + 인증샷 유도) +
+      // 스트릭 갱신 + 배지 판정 (멱등, 실패 무해).
+      // 오프라인 큐 완료에는 팝업을 띄우지 않는다 — 사진 업로드가 어차피 안 되고,
+      // 연달아 체크하는 흐름(기내 모드 3연타)을 팝업이 가로막는다.
+      if (!result.value.offline) setProofRoutine(item.label ?? item.type);
       queryClient.invalidateQueries({ queryKey: ['streak', pet.id] });
       void xpService.claimBadges(pet.id).then((badges) => {
         if (badges.ok && badges.value.length > 0) {
@@ -247,7 +247,7 @@ export function TodayScreen() {
     const uri = await pickPhoto();
     if (!uri) return;
     setProofPosting(true);
-    const mission = proofNudge;
+    const mission = proofRoutine;
     const result = await feedService.createPost({
       body: `오늘의 미션 완료! 📸${mission ? ` (${mission})` : ''}`,
       petId: pet.id,
@@ -260,7 +260,7 @@ export function TodayScreen() {
       return;
     }
     track('routine_proof_posted', { routine_label: mission });
-    setProofNudge(null);
+    setProofRoutine(null);
     queryClient.invalidateQueries({ queryKey: ['feed'] });
     queryClient.invalidateQueries({ queryKey: ['pet-posts', pet.id] });
   };
@@ -293,13 +293,45 @@ export function TodayScreen() {
 
   return (
     <Screen>
-      {xpToast && (
-        <View style={styles.xpToast} pointerEvents="none">
-          <Text style={styles.xpToastText} testID="today-xp-toast">
-            +10 XP
-          </Text>
+      {/* 미션 완료 팝업 — 완료마다 인증하기/건너뛰기를 묻는다. XP 안내를 겸하므로
+          (testID today-xp-toast — 게임화 실행 근거 assert가 여기 실린다) 별도 토스트가 없다. */}
+      <Modal
+        visible={proofRoutine != null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setProofRoutine(null)}
+      >
+        <View style={styles.proofBackdrop}>
+          <View style={styles.proofCard} testID="proof-modal">
+            <Text style={styles.proofTitle}>미션 완료! 🎉</Text>
+            <Text style={styles.proofXp} testID="today-xp-toast">
+              +10 XP
+            </Text>
+            <Text style={styles.proofSub}>
+              인증샷을 남기면 피드에 쌓여요. 사진이 모이면 우리 아이 릴스가 돼요!
+            </Text>
+            <Pressable
+              style={styles.proofConfirm}
+              onPress={() => void postProof()}
+              disabled={proofPosting}
+              testID="proof-confirm"
+              accessibilityRole="button"
+            >
+              <Text style={styles.proofConfirmText}>
+                {proofPosting ? '게시 중…' : '미션 완료 인증하기'}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={styles.proofSkip}
+              onPress={() => setProofRoutine(null)}
+              testID="proof-skip"
+              accessibilityRole="button"
+            >
+              <Text style={styles.proofSkipText}>건너뛰기</Text>
+            </Pressable>
+          </View>
         </View>
-      )}
+      </Modal>
       <FlatList
         data={routines}
         keyExtractor={(r) => r.id}
@@ -309,34 +341,6 @@ export function TodayScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <>
-            {/* 인증샷 유도 — 완료 직후에만 뜨는 비차단 배너. 닫으면 사라지고,
-                게시하면 피드에 routine_proof로 쌓인다(자동 릴스 재료). */}
-            {proofNudge && (
-              <View style={styles.proofNudge} testID="today-proof-nudge">
-                <Text style={styles.proofNudgeText}>
-                  미션 완료! 인증샷을 남겨볼까요? 📸
-                </Text>
-                <View style={styles.proofNudgeActions}>
-                  <Pressable
-                    onPress={() => void postProof()}
-                    disabled={proofPosting}
-                    testID="today-proof-photo"
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.proofNudgeAction}>
-                      {proofPosting ? '게시 중…' : '사진 남기기'}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setProofNudge(null)}
-                    testID="today-proof-dismiss"
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.proofNudgeDismiss}>닫기</Text>
-                  </Pressable>
-                </View>
-              </View>
-            )}
             {(pendingQuery.data ?? 0) > 0 && (
               <View style={styles.offlineBadge}>
                 {/* E2E 선택자 (.maestro/flows/06) — 큐 적재·flush를 이 배지로 판정한다 */}
@@ -467,37 +471,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   streakText: { color: colors.streakText, fontSize: 13, fontFamily: fonts.bold },
-  proofNudge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    marginBottom: 12,
-    borderRadius: radius.card,
-    backgroundColor: colors.surfaceGreen,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  proofNudgeText: {
+  proofBackdrop: {
     flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center',
+    padding: 32,
+  },
+  proofCard: {
+    backgroundColor: colors.card,
+    borderRadius: radius.cardLg,
+    padding: 24,
+    alignItems: 'center',
+    gap: 8,
+  },
+  proofTitle: { fontSize: 19, fontFamily: fonts.bold, color: colors.textPrimary },
+  proofXp: { fontSize: 15, fontFamily: fonts.bold, color: colors.primary },
+  proofSub: {
     fontSize: 13,
-    fontFamily: fonts.medium,
-    color: colors.primaryDeep,
+    fontFamily: fonts.regular,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 19,
   },
-  proofNudgeActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  proofNudgeAction: { fontSize: 13, fontFamily: fonts.bold, color: colors.primary },
-  proofNudgeDismiss: { fontSize: 13, fontFamily: fonts.medium, color: colors.textSecondary },
-  xpToast: {
-    position: 'absolute',
-    top: 12,
-    alignSelf: 'center',
-    zIndex: 10,
-    backgroundColor: colors.primaryDeep,
+  proofConfirm: {
+    alignSelf: 'stretch',
+    marginTop: 8,
+    paddingVertical: 13,
     borderRadius: radius.pill,
-    paddingVertical: 8,
-    paddingHorizontal: 18,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
   },
-  xpToastText: { color: '#ffffff', fontSize: 14, fontFamily: fonts.bold },
+  proofConfirmText: { color: '#ffffff', fontSize: 15, fontFamily: fonts.bold },
+  proofSkip: { paddingVertical: 10 },
+  proofSkipText: { fontSize: 14, fontFamily: fonts.medium, color: colors.textSecondary },
   greetingTitle: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary },
   greetingSub: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 4 },
   petSummary: {

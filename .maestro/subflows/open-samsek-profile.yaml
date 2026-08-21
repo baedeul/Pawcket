@@ -1,0 +1,31 @@
+# 삼색이(@samsek_seed) 공동 프로필을 연다 — 배회 핀에 안전한 버전.
+#
+# 핀은 원 안을 천천히 배회한다(v2.2 모션). 같은 셀의 핀들이 교차하는 순간에 탭하면
+# **옆 핀의 프로필**이 열릴 수 있다 — 실제로 흐름 14가 삼색이를 탭했는데 흰둥이가
+# 열려 엉뚱한 아이에게 별명을 지었다(2026-08-22 스위트 적색의 원인). 그래서
+# "프로필이 열렸는가"가 아니라 "**맞는 아이가** 열렸는가"까지 확인하고, 아니면
+# 닫고 다시 탭한다. 첫 탭이 선택(콜아웃)으로만 끝나는 기존 레이스도 같은 재시도가 덮는다.
+appId: ${MAESTRO_APP_ID}
+---
+- retry:
+    maxRetries: 5
+    commands:
+      # 이전 시도가 엉뚱한 프로필을 열어 뒀으면 먼저 닫는다
+      - runFlow:
+          when:
+            visible:
+              id: 'animal-profile'
+          commands:
+            - tapOn: '닫기'
+            - extendedWaitUntil:
+                notVisible:
+                  id: 'animal-profile'
+                timeout: 5000
+      - tapOn:
+          id: 'animal-pin-samsek_seed'
+      - extendedWaitUntil:
+          visible:
+            id: 'animal-profile'
+          timeout: 7000
+      # 맞는 아이인지 — handle은 유일하다
+      - assertVisible: '.*@samsek_seed.*'

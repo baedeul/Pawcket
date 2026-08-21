@@ -19,7 +19,13 @@ export interface Post {
   comment_count: number;
   created_at: string;
   challenge_id: string | null;
-  post_media: { storage_path: string; width: number | null; height: number | null }[];
+  post_media: {
+    storage_path: string;
+    width: number | null;
+    height: number | null;
+    /** 'video'면 그리드가 <Image> 대신 재생 표식을 그린다 (0019) */
+    media_type: 'image' | 'video';
+  }[];
   /** 작성 펫 공개 프로필 (뷰 조인 — 펫 삭제 시 null) */
   author_pet: { handle: string; name: string; avatar_path: string | null } | null;
   /** 챌린지 인증 태그 (0017) */
@@ -46,7 +52,7 @@ interface UploadedMedia {
 // author_pet 조인은 뷰 경유 임베딩 — PostgREST가 pets FK(author_pet_id)를 통해 해석한다.
 // FK 힌트를 명시해 이후 posts에 pets FK가 추가돼도(챌린지 등) 모호성이 생기지 않게 한다.
 const POST_SELECT =
-  '*, post_media(storage_path, width, height), author_pet:pet_public_profiles!posts_author_pet_id_fkey(handle, name, avatar_path), challenge:challenges(title, slug)';
+  '*, post_media(storage_path, width, height, media_type), author_pet:pet_public_profiles!posts_author_pet_id_fkey(handle, name, avatar_path), challenge:challenges(title, slug)';
 
 export const feedService = {
   /**
@@ -124,10 +130,9 @@ export const feedService = {
       .select(POST_SELECT)
       .eq('status', 'published')
       .eq('author_pet_id', petId)
-      // 숏폼은 제외한다. 그리드는 storage_path를 그대로 <Image>에 넣으므로 mp4가 오면
-      // 회색 사각형이 된다(실기 스크린샷에서 확인 — poster 문제가 아니라 필터 누락이다).
-      // 숏폼은 숏폼 탭이 따로 있다.
-      .neq('kind', 'short')
+      // 숏폼도 포함한다(2026-08-21 사용자 결정: 프로필엔 게시글·숏폼 전부 쌓인다).
+      // 단 mp4를 <Image>에 넣으면 회색 사각형이 되므로(실기로 확인) 그리드는
+      // media_type을 보고 영상 표식을 그린다 — 그래서 POST_SELECT에 media_type이 있다.
       .order('created_at', { ascending: false })
       .limit(PAGE_SIZE);
     if (before) query = query.lt('created_at', before);
@@ -204,6 +209,23 @@ export const feedService = {
       track('challenge_post_created', { challenge_id: input.challengeId });
     }
     return ok(post.id);
+  },
+
+  /**
+   * 내 게시물 내용 수정 — 펫 게시물만 이 경로를 지난다 (길동물 공동 피드는 0031
+   * 트리거가 서버에서 거부·UI 진입점도 없음). actor 조건으로 남의 글은 0행 no-op.
+   */
+  async updatePostBody(postId: string, body: string | null): Promise<Result<null>> {
+    const uid = await currentUserId();
+    if (!uid.ok) return uid;
+    const { error } = await supabase
+      .from('posts')
+      .update({ body })
+      .eq('id', postId)
+      .eq('actor_user_id', uid.value);
+    if (error) return reported(err('NETWORK', error.message, { cause: error }));
+    track('post_edited', { post_id: postId });
+    return ok(null);
   },
 
   /**

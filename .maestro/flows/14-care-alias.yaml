@@ -27,16 +27,8 @@ appId: ${MAESTRO_APP_ID}
     visible:
       id: 'animal-pin-samsek_seed'
     timeout: 30000
-# 핀 첫 탭이 선택(콜아웃)으로 끝날 수 있다 — 프로필이 뜰 때까지 재시도
-- retry:
-    maxRetries: 3
-    commands:
-      - tapOn:
-          id: 'animal-pin-samsek_seed'
-      - extendedWaitUntil:
-          visible:
-            id: 'animal-profile'
-          timeout: 7000
+# 배회 핀에 안전한 열기 — 옆 핀과 교차한 순간의 오탭(흰둥이가 열림)까지 자가 복구
+- runFlow: ../subflows/open-samsek-profile.yaml
 - tapOn:
     id: 'animal-tab-info'
 
