@@ -203,6 +203,24 @@ export const feedService = {
   },
 
   /**
+   * 내 게시물 삭제 — soft delete (status='deleted', 0015 정책의 유일한 삭제 경로.
+   * DELETE 정책이 없어 하드 삭제는 불가능하다). actor_user_id 조건을 함께 걸어
+   * 남의 게시물이면 RLS 에러 대신 0행 no-op이 된다.
+   */
+  async deletePost(postId: string): Promise<Result<null>> {
+    const uid = await currentUserId();
+    if (!uid.ok) return uid;
+    const { error } = await supabase
+      .from('posts')
+      .update({ status: 'deleted' })
+      .eq('id', postId)
+      .eq('actor_user_id', uid.value);
+    if (error) return reported(err('NETWORK', error.message, { cause: error }));
+    track('post_deleted', { post_id: postId });
+    return ok(null);
+  },
+
+  /**
    * 좋아요 토글 — 활성 펫 명의로 표시, 존재 판정은 계정 축(계정당 1회 유니크와 일치).
    * 다른 펫으로 눌렀던 좋아요도 같은 계정이면 여기서 해제된다.
    */

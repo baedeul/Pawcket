@@ -20,8 +20,10 @@ import { feedService } from '@/features/feed/services/feed-service';
 import { CommentsModal } from '@/features/feed/components/CommentsModal';
 import { ReportSheet } from '@/features/feed/components/ReportSheet';
 import { useActivePet } from '@/features/pets/active-pet-context';
+import { useAuthUserId } from '@/services/use-auth-user-id';
 import { track } from '@/services/analytics';
 import { Screen } from '@/components/Screen';
+import { MenuIcon } from '@/components/icons';
 import { colors, fonts, radius } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
@@ -29,6 +31,7 @@ const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/pu
 export function ShortsScreen() {
   const queryClient = useQueryClient();
   const { activePetId } = useActivePet();
+  const authUid = useAuthUserId(); // 소유자 메뉴(삭제) 판정용
   const [listHeight, setListHeight] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [commentsPost, setCommentsPost] = useState<string | null>(null);
@@ -142,6 +145,24 @@ export function ShortsScreen() {
                   }}
                   onComments={() => setCommentsPost(item.id)}
                   onReport={() => setReportPost(item)}
+                  isOwn={authUid != null && item.actor_user_id === authUid}
+                  onDelete={() => {
+                    Alert.alert('숏폼을 삭제할까요?', '피드에서 사라져요.', [
+                      { text: '취소', style: 'cancel' },
+                      {
+                        text: '삭제',
+                        style: 'destructive',
+                        onPress: () =>
+                          void feedService.deletePost(item.id).then((r) => {
+                            if (!r.ok) {
+                              Alert.alert('삭제하지 못했어요', r.error.message);
+                              return;
+                            }
+                            refresh();
+                          }),
+                      },
+                    ]);
+                  }}
                 />
               )}
             />
@@ -193,6 +214,8 @@ function ShortItem({
   onLike,
   onComments,
   onReport,
+  isOwn,
+  onDelete,
 }: {
   post: ShortPost;
   height: number;
@@ -201,6 +224,9 @@ function ShortItem({
   onLike: () => void;
   onComments: () => void;
   onReport: () => void;
+  /** 내 숏폼이면 레일 맨 아래(우측 하단)에 소유자 메뉴(삭제)가 뜬다 */
+  isOwn: boolean;
+  onDelete: () => void;
 }) {
   const video = post.post_media.find((m) => m.media_type === 'video');
   const uri = video ? MEDIA_BASE + video.storage_path : null;
@@ -284,6 +310,17 @@ function ShortItem({
         >
           <Text style={styles.railText}>신고</Text>
         </Pressable>
+        {isOwn && (
+          <Pressable
+            onPress={onDelete}
+            style={styles.railButton}
+            testID="short-delete"
+            accessibilityRole="button"
+            accessibilityLabel="내 영상 관리"
+          >
+            <MenuIcon width={22} height={22} color="#ffffff" />
+          </Pressable>
+        )}
       </View>
     </View>
   );

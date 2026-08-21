@@ -6,10 +6,11 @@
 //
 // 이 컴포넌트는 조회를 하지 않는다 — 좋아요·저장 상태와 콜백을 전부 밖에서 받는다.
 // 화면마다 다른 목록 쿼리를 갖고 있고, 그 캐시 무효화도 화면이 알아야 하기 때문이다.
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { feedService } from '../services/feed-service';
 import type { Post } from '../services/feed-service';
+import { MenuIcon } from '@/components/icons';
 import { colors, fonts } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
@@ -23,6 +24,8 @@ export function PostCard({
   onReport,
   onAuthorPress,
   onChanged,
+  isOwn = false,
+  onDelete,
 }: {
   post: Post;
   liked: boolean;
@@ -32,6 +35,9 @@ export function PostCard({
   onReport: () => void;
   onAuthorPress: () => void;
   onChanged: () => void;
+  /** 내 게시물이면 우측 하단에 소유자 메뉴(삭제)가 뜬다 */
+  isOwn?: boolean;
+  onDelete?: () => void;
 }) {
   const media = post.post_media[0];
   return (
@@ -90,6 +96,32 @@ export function PostCard({
         >
           <Text style={styles.actionText}>신고</Text>
         </Pressable>
+        {/* 소유자 메뉴 — 제일 오른쪽 하단. 삭제는 soft delete라 복구 여지가 있지만
+            사용자에겐 사라지는 행동이므로 확인을 거친다. */}
+        {isOwn && onDelete && (
+          <Pressable
+            style={[styles.actionButton, styles.menuButton]}
+            testID="post-menu"
+            accessibilityRole="button"
+            accessibilityLabel="내 게시물 관리"
+            onPress={() =>
+              Alert.alert('내 게시물', undefined, [
+                { text: '취소', style: 'cancel' },
+                {
+                  text: '삭제',
+                  style: 'destructive',
+                  onPress: () =>
+                    Alert.alert('게시물을 삭제할까요?', '피드에서 사라져요.', [
+                      { text: '취소', style: 'cancel' },
+                      { text: '삭제', style: 'destructive', onPress: onDelete },
+                    ]),
+                },
+              ])
+            }
+          >
+            <MenuIcon width={18} height={18} color={colors.textSecondary} />
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -113,8 +145,9 @@ const styles = StyleSheet.create({
   },
   image: { width: '100%', aspectRatio: 1, borderRadius: 12, backgroundColor: colors.checkIdle },
   body: { fontSize: 15, fontFamily: fonts.regular, marginTop: 8, color: colors.textPrimary },
-  actions: { flexDirection: 'row', gap: 16, marginTop: 8 },
+  actions: { flexDirection: 'row', gap: 16, marginTop: 8, alignItems: 'center' },
   actionButton: { paddingVertical: 4 },
+  menuButton: { marginLeft: 'auto' },
   actionText: { fontSize: 14, fontFamily: fonts.medium, color: colors.textSecondary },
   actionLiked: { color: colors.coral },
   actionSaved: { color: colors.primary },

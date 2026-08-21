@@ -18,6 +18,7 @@ export type AnalyticsEvent =
   | 'post_commented'
   | 'post_saved'
   | 'post_shared'
+  | 'post_deleted'
   | 'care_schedule_created'
   | 'report_submitted'
   | 'account_delete_started'

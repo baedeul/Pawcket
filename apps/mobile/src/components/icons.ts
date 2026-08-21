@@ -13,3 +13,7 @@ export { default as ShareIcon } from '../../assets/icons/share.svg';
 // 제작 아이콘 (클래퍼보드+스파클 — PRD 6.1)
 export { default as CreateIcon } from '../../assets/icons/create.svg';
 export { default as ClapperIcon } from '../../assets/icons/clapper.svg';
+// 게시물 소유자 메뉴 (MenuAlt03) — 삭제 진입점
+export { default as MenuIcon } from '../../assets/icons/menu-alt-3.svg';
+// 펫·챌린지 검색 진입 (홈 헤더 돋보기)
+export { default as SearchIcon } from '../../assets/icons/search.svg';

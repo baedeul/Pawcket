@@ -23,6 +23,7 @@ import { PetChallengeSection } from '@/features/discover/components/PetChallenge
 import { ReportSheet } from '../components/ReportSheet';
 import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { Screen } from '@/components/Screen';
+import { useAuthUserId } from '@/services/use-auth-user-id';
 import { useActivePet } from '@/features/pets/active-pet-context';
 import { PetPublicProfileModal } from '@/features/pets/components/PetPublicProfileModal';
 import { challengeService, type Challenge } from '@/features/challenges/services/challenge-service';
@@ -43,6 +44,7 @@ export function FeedScreen() {
   const [commentsPost, setCommentsPost] = useState<string | null>(null);
   const [reportPost, setReportPost] = useState<Post | null>(null);
   const [profilePet, setProfilePet] = useState<string | null>(null);
+  const authUid = useAuthUserId(); // 소유자 메뉴(삭제) 판정용
 
   // 무한 스크롤 — For You는 오프셋(0023: 점수 정렬엔 created_at 커서가 성립 안 함),
   // 팔로잉은 시간순 keyset 커서 유지 (Design v2.0 §5.4)
@@ -244,6 +246,8 @@ export function FeedScreen() {
             onReport={() => setReportPost(item)}
             onAuthorPress={() => item.author_pet_id && setProfilePet(item.author_pet_id)}
             onChanged={refresh}
+            isOwn={authUid != null && item.actor_user_id === authUid}
+            onDelete={() => void deletePost(item.id, queryClient)}
           />
         )}
         ListEmptyComponent={
@@ -284,6 +288,18 @@ export function FeedScreen() {
 async function toggleLike(postId: string, petId: string, onChanged: () => void) {
   await feedService.toggleLike(postId, petId);
   onChanged();
+}
+
+/** 게시물 soft delete 후 모든 목록 캐시를 비운다 — 피드·프로필 그리드·숏폼이 같은 행을 본다 */
+async function deletePost(postId: string, queryClient: ReturnType<typeof useQueryClient>) {
+  const result = await feedService.deletePost(postId);
+  if (!result.ok) {
+    Alert.alert('삭제하지 못했어요', result.error.message);
+    return;
+  }
+  queryClient.invalidateQueries({ queryKey: ['feed'] });
+  queryClient.invalidateQueries({ queryKey: ['pet-posts'] });
+  queryClient.invalidateQueries({ queryKey: ['shorts'] });
 }
 
 function Composer({
