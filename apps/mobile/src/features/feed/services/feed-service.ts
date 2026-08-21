@@ -157,6 +157,8 @@ export const feedService = {
     photo: { uri: string } | null;
     /** 챌린지 인증 태그 — 참가 펫만 허용 (0017 INSERT 정책) */
     challengeId?: string | null;
+    /** 미션 인증샷은 'routine_proof' — 이후 자동 릴스 생성의 선별 기준 (0019 kind check) */
+    kind?: 'photo' | 'routine_proof';
   }): Promise<Result<string>> {
     let media: UploadedMedia | null = null;
 
@@ -180,7 +182,7 @@ export const feedService = {
         actor_user_id: uid.value,
         author_pet_id: input.petId,
         body: input.body,
-        kind: 'photo',
+        kind: input.kind ?? 'photo',
         challenge_id: input.challengeId ?? null,
       })
       .select('id')
@@ -194,7 +196,7 @@ export const feedService = {
       if (mediaError) return reported(err('UNKNOWN', mediaError.message, { report: true }));
     }
     track('post_created', {
-      kind: 'photo',
+      kind: input.kind ?? 'photo',
       has_media: media != null,
       is_challenge_proof: input.challengeId != null,
     });

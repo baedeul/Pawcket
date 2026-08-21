@@ -9,6 +9,9 @@ import { routineService } from '../services/routine-service-instance';
 import type { Routine } from '../services/routine-service';
 import { RoutineCard } from '../components/RoutineCard';
 import { Composer } from '@/features/feed/components/Composer';
+import { feedService } from '@/features/feed/services/feed-service';
+import { pickPhoto } from '@/lib/pick-photo';
+import { track } from '@/services/analytics';
 import { Center } from '@/components/Center';
 import { Screen } from '@/components/Screen';
 import { petService, type Pet } from '@/features/pets/services/pet-service';
@@ -53,6 +56,9 @@ export function TodayScreen() {
   const [optimistic, setOptimistic] = useState<Set<string>>(new Set());
   // XP 토스트 — 서버 적립(is_new=true)과 동일 조건으로만 표시 (Design v2.0 §5.4)
   const [xpToast, setXpToast] = useState(false);
+  // 미션 완료 직후 인증샷 유도 배너 (비차단 — 흐름을 막지 않는다). 값 = 미션 이름.
+  const [proofNudge, setProofNudge] = useState<string | null>(null);
+  const [proofPosting, setProofPosting] = useState(false);
 
   // 알림 권한: 필요성 설명 후 요청 (PRD 8.4). 노출 여부는 user_settings에 영구 저장 —
   // 거절한 사용자에게 재노출하지 않는다 (Act-3, 설계 §5.1 프롬프트 1회 원칙)
@@ -222,6 +228,8 @@ export function TodayScreen() {
       // 신규 완료 → 서버가 XP를 적립했다. 토스트 + 스트릭 갱신 + 배지 판정 (멱등, 실패 무해)
       setXpToast(true);
       setTimeout(() => setXpToast(false), 2500);
+      // 인증샷 유도 — 사진이 쌓이면 자동 릴스(게이트 2)의 재료가 된다 (kind=routine_proof)
+      setProofNudge(item.label ?? item.type);
       queryClient.invalidateQueries({ queryKey: ['streak', pet.id] });
       void xpService.claimBadges(pet.id).then((badges) => {
         if (badges.ok && badges.value.length > 0) {
@@ -231,6 +239,30 @@ export function TodayScreen() {
     }
     queryClient.invalidateQueries({ queryKey: ['routine-logs', pet.id] });
     queryClient.invalidateQueries({ queryKey: ['queue-pending'] });
+  };
+
+  // 인증샷 게시 — kind='routine_proof'로 표시해 이후 자동 릴스(게이트 2)가 선별한다
+  const postProof = async () => {
+    if (proofPosting) return;
+    const uri = await pickPhoto();
+    if (!uri) return;
+    setProofPosting(true);
+    const mission = proofNudge;
+    const result = await feedService.createPost({
+      body: `오늘의 미션 완료! 📸${mission ? ` (${mission})` : ''}`,
+      petId: pet.id,
+      photo: { uri },
+      kind: 'routine_proof',
+    });
+    setProofPosting(false);
+    if (!result.ok) {
+      Alert.alert('게시하지 못했어요', result.error.message);
+      return;
+    }
+    track('routine_proof_posted', { routine_label: mission });
+    setProofNudge(null);
+    queryClient.invalidateQueries({ queryKey: ['feed'] });
+    queryClient.invalidateQueries({ queryKey: ['pet-posts', pet.id] });
   };
 
   // 완료 취소 — 본인 기록·24h 창은 서버가 강제, UI는 확인만 (Act-4 결정: 게이트 1 포함)
@@ -277,6 +309,34 @@ export function TodayScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <>
+            {/* 인증샷 유도 — 완료 직후에만 뜨는 비차단 배너. 닫으면 사라지고,
+                게시하면 피드에 routine_proof로 쌓인다(자동 릴스 재료). */}
+            {proofNudge && (
+              <View style={styles.proofNudge} testID="today-proof-nudge">
+                <Text style={styles.proofNudgeText}>
+                  미션 완료! 인증샷을 남겨볼까요? 📸
+                </Text>
+                <View style={styles.proofNudgeActions}>
+                  <Pressable
+                    onPress={() => void postProof()}
+                    disabled={proofPosting}
+                    testID="today-proof-photo"
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.proofNudgeAction}>
+                      {proofPosting ? '게시 중…' : '사진 남기기'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setProofNudge(null)}
+                    testID="today-proof-dismiss"
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.proofNudgeDismiss}>닫기</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
             {(pendingQuery.data ?? 0) > 0 && (
               <View style={styles.offlineBadge}>
                 {/* E2E 선택자 (.maestro/flows/06) — 큐 적재·flush를 이 배지로 판정한다 */}
@@ -407,6 +467,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   streakText: { color: colors.streakText, fontSize: 13, fontFamily: fonts.bold },
+  proofNudge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    marginBottom: 12,
+    borderRadius: radius.card,
+    backgroundColor: colors.surfaceGreen,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  proofNudgeText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: fonts.medium,
+    color: colors.primaryDeep,
+  },
+  proofNudgeActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  proofNudgeAction: { fontSize: 13, fontFamily: fonts.bold, color: colors.primary },
+  proofNudgeDismiss: { fontSize: 13, fontFamily: fonts.medium, color: colors.textSecondary },
   xpToast: {
     position: 'absolute',
     top: 12,
