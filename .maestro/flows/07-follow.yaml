@@ -14,7 +14,8 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: 'tab-home'
 
-# ── For You 기본 세그먼트에 공식 시드 게시물이 보여야 한다 (🔴#3 콜드스타트의 실행 검증)
+# ── 단일 피드 콜드스타트 — 팔로잉 0이어도 featured 시드(0021)가 팔로잉 구간을
+# 채운다 (🔴#3 콜드스타트의 실행 검증)
 # iOS는 작성자 행(Pressable)의 accessibilityLabel이 자식 텍스트를 병합한다 —
 # Maestro 텍스트 매칭은 전체 일치라 라벨 문자열로 잡는다 (실행으로 확인).
 - extendedWaitUntil:
@@ -41,8 +42,8 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: 'public-profile-close'
 
-# ── 종료 상태: 홈 유지 + 주체 표시(다두 오조작 방지 §5.2) + 전역 펫 스위처(Act-4, C-22)
-- assertVisible:
-    id: 'home-acting-as'
+# ── 종료 상태: 홈 유지 + 전역 펫 스위처가 주체 표시를 겸한다(다두 오조작 방지 §5.2 —
+# 세그먼트 행의 "…(으)로 활동 중" 라벨은 단일 피드 개정에서 제거, FAB 라벨이 대체)
+- assertVisible: '활성 펫 전환 — 지금은 ${E2E_PET_NAME}'
 - assertVisible:
     id: 'global-pet-switcher'

@@ -1,47 +1,57 @@
-# 흐름 8 — 챌린지 참가 + 태그 인증 게시 (FR-23, PRD v2.0 §7.1) — Act-2 신규
+# 흐름 8 — 챌린지 참가 + 태그 인증 게시 + 소유자 삭제 (FR-23, PRD v2.0 §7.1)
 #
-# 복원(2026-08-19): 펫·챌린지가 홈 탭의 세그먼트로 이주했다(PRD v2.2 §7.1·§7.4).
-# 진입은 발견 탭이 아니라 홈 탭 → '펫·챌린지' 세그먼트다. 콘텐츠·매처는 그대로다.
+# 개정(2026-08-21): 홈 세그먼트가 사라졌다 — 피드는 단일(팔로잉 우선→추천)이고,
+# 참가는 홈 챌린지 캐러셀에서, 펫·챌린지 탐색은 돋보기(home-search) 모달에서,
+# 게시는 오늘 탭으로 이주한 작성창에서 한다. 마지막에 방금 만든 게시물을 소유자
+# 메뉴로 삭제한다 — 삭제 스모크 겸, 반복 실행이 글을 쌓지 않는 멱등 정리다.
 #
 # 시작 상태: 흐름 01의 세션 유지. walk-7days가 active여야 한다
 # (0020은 draft로 시드 — reset-test-data.sql이 로컬에서 active로 강제).
-# 검증: ① 발견 탭 챌린지 노출 ② join_challenge 멱등 참가(Alert) ③ 버튼 '참가 중 ✓'
-#       ④ Composer 챌린지 태그 게시 ⑤ 피드 카드에 인증 라벨
+# 검증: ① 캐러셀 join_challenge 멱등 참가(Alert) ② 버튼 '참가 중 ✓'
+#       ③ 돋보기 모달에 Founding 노출 ④ 오늘 탭 Composer 챌린지 태그 게시
+#       ⑤ 피드 최상단 인증 라벨(내 글이 팔로잉 구간에 포함) ⑥ 소유자 삭제
 appId: ${MAESTRO_APP_ID}
 ---
 - launchApp
 - runFlow: ../subflows/dev-client-ready.yaml
 - extendedWaitUntil:
     visible:
-      id: 'home-segment-petchallenge'
+      id: 'tab-home'
     timeout: 60000
 - tapOn:
-    id: 'home-segment-petchallenge'
+    id: 'tab-home'
 
+# ── 캐러셀에서 참가 (세그먼트 시절의 PetChallengeSection 진입을 대체)
 - extendedWaitUntil:
-    visible: '#7일산책챌린지'
+    visible:
+      id: 'challenge-join-walk-7days'
     timeout: 30000
-# Founding Pets 섹션 (Act-4, C-15) — reset-test-data가 공식 펫에 배지를 시드한다
-- assertVisible:
-    id: 'discover-founding'
 - tapOn:
     id: 'challenge-join-walk-7days'
-
 # 참가 완료 Alert — 확인 버튼 문구는 시뮬레이터 언어를 따른다 (흐름 05와 동일)
 - extendedWaitUntil:
     visible: '참가 완료!'
     timeout: 15000
 - tapOn: 'OK|확인'
-# 참가 버튼(Pressable)의 accessibilityLabel이 자식 텍스트를 병합한다 — 라벨 전체 일치로 확인
-# (participations 쿼리 무효화 → 재조회 반영까지 대기)
+# 참가 버튼(Pressable)의 accessibilityLabel이 자식 텍스트를 병합한다 — 라벨 전체 일치
 - extendedWaitUntil:
     visible: '#7일산책챌린지 참가 중'
     timeout: 15000
 
-# ── 피드로 돌아가 챌린지 태그 인증 게시 (posts.challenge_id — 참가 펫만 허용, 0017 정책)
-# 이미 홈 탭이므로 세그먼트만 For You로 되돌린다
+# ── 돋보기 모달 스모크 — 세그먼트가 검증하던 Founding 노출을 이어받는다
 - tapOn:
-    id: 'home-segment-foryou'
+    id: 'home-search'
+- extendedWaitUntil:
+    visible:
+      id: 'discover-founding'
+    timeout: 15000
+- tapOn:
+    id: 'home-search-close'
+
+# ── 오늘 탭 작성창에서 챌린지 태그 인증 게시 (posts.challenge_id — 참가 펫만, 0017 정책)
+- tapOn:
+    id: 'tab-today'
+- runFlow: ../subflows/dismiss-push-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: 'composer-challenge-walk-7days'
@@ -59,17 +69,32 @@ appId: ${MAESTRO_APP_ID}
       - assertVisible:
           id: 'composer-body-input'
           text: '산책 인증 완료!'
-# 키보드는 비인터랙티브 텍스트 탭으로 닫는다 (제목 탭 패턴의 홈 버전)
-- tapOn:
-    id: 'home-acting-as'
+# 키보드는 비인터랙티브 텍스트 탭으로 닫는다 (제목 탭 패턴)
+- tapOn: '오늘의 미션'
 - tapOn: '게시'
 
-# 새 게시물이 피드에 인증 라벨과 함께 나타난다.
-# 순위 주의: 공식 시드 6건이 official 부스트(+0.8)로 새 글(최신성만)보다 위라
-# 화면 밖에 있다 — 스크롤로 찾는다 (For You 점수식의 실측 결과).
+# ── 홈 피드 최상단 근처에 인증 라벨과 함께 나타난다 — 내 글은 팔로잉 구간에
+# 포함되므로(단일 피드 설계) 시간순 최신인 방금 글이 featured 시드보다 위다.
+- tapOn:
+    id: 'tab-home'
 - scrollUntilVisible:
     element:
       text: '🏆 #7일산책챌린지 인증'
     direction: DOWN
     timeout: 40000
 - assertVisible: '산책 인증 완료!'
+
+# ── 소유자 삭제 — 이 시점의 내 게시물은 방금 글 하나뿐이라 post-menu도 하나다
+- tapOn:
+    id: 'post-menu'
+- extendedWaitUntil:
+    visible: '내 게시물'
+    timeout: 10000
+- tapOn: '삭제'
+- extendedWaitUntil:
+    visible: '게시물을 삭제할까요?'
+    timeout: 10000
+- tapOn: '삭제'
+- extendedWaitUntil:
+    notVisible: '산책 인증 완료!'
+    timeout: 15000

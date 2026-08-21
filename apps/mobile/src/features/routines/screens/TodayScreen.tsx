@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { routineService } from '../services/routine-service-instance';
 import type { Routine } from '../services/routine-service';
 import { RoutineCard } from '../components/RoutineCard';
+import { Composer } from '@/features/feed/components/Composer';
 import { Center } from '@/components/Center';
 import { Screen } from '@/components/Screen';
 import { petService, type Pet } from '@/features/pets/services/pet-service';
@@ -271,6 +272,9 @@ export function TodayScreen() {
         data={routines}
         keyExtractor={(r) => r.id}
         contentContainerStyle={styles.content}
+        // 작성창(TextInput)이 헤더에 있다 — 기본값이면 키보드가 떠 있을 때 첫 탭이
+        // 키보드 해제에 먹혀 게시 버튼을 두 번 눌러야 한다 (등록 화면과 같은 함정)
+        keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <>
             {(pendingQuery.data ?? 0) > 0 && (
@@ -317,6 +321,9 @@ export function TodayScreen() {
                 </View>
               </View>
             </Pressable>
+
+            {/* 작성창 — 홈에서 이주 (2026-08-21 사용자 결정: 기록하는 곳에 작성이 선다) */}
+            <Composer />
 
             <View style={styles.sectionRow}>
               <Text style={styles.sectionTitle}>오늘의 미션</Text>
@@ -391,7 +398,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   offlineText: { color: colors.streakText, fontSize: 12, fontFamily: fonts.medium },
-  greetingRow: { marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // marginRight — 우상단 전역 펫 스위처 아바타(40px) 자리. 스트릭 배지가 겹치지 않게.
+  greetingRow: { marginBottom: 16, marginRight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
   streakBadge: {
     backgroundColor: colors.streakBg,
     borderRadius: radius.pill,

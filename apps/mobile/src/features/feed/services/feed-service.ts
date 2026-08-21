@@ -80,7 +80,9 @@ export const feedService = {
         .from('follows')
         .select('followee_pet_id')
         .eq('follower_pet_id', activePetId);
-      followeeIds = (follows ?? []).map((f) => f.followee_pet_id);
+      // 내 글도 이 구간에 포함한다 — 단일 피드(팔로잉 먼저)에서 방금 올린 내 글이
+      // 추천 구간까지 스크롤해야 보이면 "게시가 사라졌다"로 읽힌다.
+      followeeIds = [activePetId, ...(follows ?? []).map((f) => f.followee_pet_id)];
     }
 
     let query = supabase

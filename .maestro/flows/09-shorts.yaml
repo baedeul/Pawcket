@@ -73,3 +73,7 @@ appId: ${MAESTRO_APP_ID}
     id: 'report-reason-abuse_ongoing'
 - tapOn:
     id: 'report-cancel'
+
+# ── ⑤ 소유자 메뉴는 남의 숏폼(시드)에 뜨지 않는다 — 삭제 권한 면의 부정 확인
+- assertNotVisible:
+    id: 'short-delete'

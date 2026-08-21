@@ -1,89 +1,75 @@
-// Presentation: 홈 탭 — For You(기본)/팔로잉 세그먼트 + 챌린지 캐러셀 (PRD v2.0 §7.1)
-// 작성·좋아요·댓글의 주체는 활성 펫. 무한 스크롤은 created_at keyset 커서 (Act-1 연결).
+// Presentation: 홈 탭 — 단일 피드 (PRD v2.0 §7.1, 2026-08-21 개정)
+//
+// For You/팔로잉 세그먼트를 걷어냈다: 피드는 하나고, **팔로잉(시간순)이 먼저** 나온
+// 뒤 스크롤을 이어가면 추천(For You 점수순)이 따라온다 — 탭을 고르게 하는 대신
+// 우선순위로 해결한다(사용자 결정). 펫 검색·챌린지 탐색은 돋보기 아이콘 → 전체 화면
+// 모달로 간소화. 작성창(Composer)은 오늘 탭으로 이주했다 — 홈은 보는 곳이다.
 import { useState } from 'react';
-import {
-  Alert,
-  Button,
-  FlatList,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { feedService, PAGE_SIZE, type Post } from '../services/feed-service';
-import { petService } from '@/features/pets/services/pet-service';
 import { CommentsModal } from '../components/CommentsModal';
 import { PostCard } from '../components/PostCard';
 import { PetChallengeSection } from '@/features/discover/components/PetChallengeSection';
 import { ReportSheet } from '../components/ReportSheet';
-import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { Screen } from '@/components/Screen';
+import { SearchIcon } from '@/components/icons';
 import { useAuthUserId } from '@/services/use-auth-user-id';
 import { useActivePet } from '@/features/pets/active-pet-context';
 import { PetPublicProfileModal } from '@/features/pets/components/PetPublicProfileModal';
-import { challengeService, type Challenge } from '@/features/challenges/services/challenge-service';
+import { challengeService } from '@/features/challenges/services/challenge-service';
 import { ChallengeCard } from '@/features/challenges/components/ChallengeCard';
 import { type ReportReason } from '@/domain/report-tiers';
 import { colors, fonts, radius } from '@/theme';
 
-
-// 'petchallenge'는 피드가 아니라 이주해 온 발견 탭 콘텐츠다(PRD v2.2 — 발견 탭이
-// 지도 전용이 되며 펫 검색·챌린지·Founding이 홈 세그먼트로 옮겨왔다).
-type FeedSegment = 'foryou' | 'following' | 'petchallenge';
+// 팔로잉이 바닥나면 같은 스크롤에서 추천으로 이어진다 — 페이지 파라미터가 어느
+// 구간(phase)을 읽는 중인지 든다. 팔로잉은 created_at keyset, 추천은 오프셋(0023:
+// 점수 정렬엔 created_at 커서가 성립하지 않는다).
+type FeedPageParam =
+  | { phase: 'following'; before?: string }
+  | { phase: 'foryou'; offset: number };
 
 export function FeedScreen() {
   const queryClient = useQueryClient();
   const { activePetId } = useActivePet();
-  // For You 기본 — 팔로잉 0이어도 빈 화면을 만들지 않는다 (PRD v2.0 §7.1)
-  const [segment, setSegment] = useState<FeedSegment>('foryou');
+  const authUid = useAuthUserId(); // 소유자 메뉴(삭제) 판정용
   const [commentsPost, setCommentsPost] = useState<string | null>(null);
   const [reportPost, setReportPost] = useState<Post | null>(null);
   const [profilePet, setProfilePet] = useState<string | null>(null);
-  const authUid = useAuthUserId(); // 소유자 메뉴(삭제) 판정용
+  const [searchOpen, setSearchOpen] = useState(false);
 
-  // 무한 스크롤 — For You는 오프셋(0023: 점수 정렬엔 created_at 커서가 성립 안 함),
-  // 팔로잉은 시간순 keyset 커서 유지 (Design v2.0 §5.4)
   const feedQuery = useInfiniteQuery({
-    queryKey: ['feed', segment, activePetId],
-    enabled: segment !== 'petchallenge',
-    initialPageParam: undefined as string | number | undefined,
+    queryKey: ['feed', activePetId],
+    initialPageParam: { phase: 'following' } as FeedPageParam,
     queryFn: async ({ pageParam }) => {
       const result =
-        segment === 'foryou'
-          ? await feedService.listForYou(activePetId, (pageParam as number) ?? 0)
-          : await feedService.listFollowing(activePetId, pageParam as string | undefined);
+        pageParam.phase === 'following'
+          ? await feedService.listFollowing(activePetId, pageParam.before)
+          : await feedService.listForYou(activePetId, pageParam.offset);
       if (!result.ok) throw new Error(result.error.message);
       return result.value;
     },
-    getNextPageParam: (lastPage, allPages) => {
+    getNextPageParam: (lastPage, _all, lastParam): FeedPageParam | undefined => {
+      if (lastParam.phase === 'following') {
+        if (lastPage.length === PAGE_SIZE) {
+          return { phase: 'following', before: lastPage[lastPage.length - 1]!.created_at };
+        }
+        return { phase: 'foryou', offset: 0 }; // 팔로잉 소진 → 추천 구간으로 전환
+      }
       if (lastPage.length < PAGE_SIZE) return undefined;
-      return segment === 'foryou'
-        ? allPages.reduce((n, p) => n + p.length, 0)
-        : lastPage[lastPage.length - 1]!.created_at;
+      // 오프셋은 추천 구간 페이지만 합산한다 — 팔로잉 페이지를 섞으면 건너뛴다
+      return { phase: 'foryou', offset: lastParam.offset + lastPage.length };
     },
   });
-  // 오프셋 페이징은 페이지 사이 새 글 유입 시 한 건이 중복될 수 있다 — id로 dedupe
+  // 팔로잉 구간의 글이 추천 점수 상위에도 다시 나온다(featured·팔로우 부스트) — id로 dedupe.
+  // 오프셋 페이징의 페이지 사이 새 글 중복도 같은 그물에 걸린다.
   const posts = (() => {
     const seen = new Set<string>();
     return (feedQuery.data?.pages.flat() ?? []).filter((p) =>
       seen.has(p.id) ? false : (seen.add(p.id), true),
     );
   })();
-
-  // 활성 펫 이름 — "○○(으)로 활동 중" 주체 표시 (Design v2.0 §5.2, 다두 오조작 방지)
-  const petsQuery = useQuery({
-    queryKey: ['pets'],
-    queryFn: async () => {
-      const result = await petService.listMyPets();
-      return result.ok ? result.value : [];
-    },
-  });
-  const activePetName = petsQuery.data?.find((p) => p.id === activePetId)?.name ?? null;
 
   const likesQuery = useQuery({
     queryKey: ['my-likes', posts.map((p) => p.id).join(',')],
@@ -130,15 +116,19 @@ export function FeedScreen() {
     }
     queryClient.invalidateQueries({ queryKey: ['challenge-participations'] });
     queryClient.invalidateQueries({ queryKey: ['challenges-active'] });
-    Alert.alert('참가 완료!', '아래 작성창에서 챌린지 태그로 인증해 보세요.');
+    Alert.alert('참가 완료!', '오늘 탭 작성창에서 챌린지 태그로 인증해 보세요.');
   };
-
-  const joinedChallenges = (challengesQuery.data ?? []).filter((c) =>
-    participationsQuery.data?.has(c.id),
-  );
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['feed'] });
+    queryClient.invalidateQueries({ queryKey: ['my-likes'] });
+    queryClient.invalidateQueries({ queryKey: ['my-saves'] });
+  };
+
+  // 당겨서 새로고침은 reset — invalidate는 쌓인 pageParam을 전부 순서대로 재요청해
+  // 오래 스크롤한 세션일수록 새로고침이 느려진다. 처음 한 페이지로 되돌린다.
+  const pullRefresh = () => {
+    void queryClient.resetQueries({ queryKey: ['feed'] });
     queryClient.invalidateQueries({ queryKey: ['my-likes'] });
     queryClient.invalidateQueries({ queryKey: ['my-saves'] });
   };
@@ -152,52 +142,14 @@ export function FeedScreen() {
     return activePetId;
   };
 
-  const segmentRow = (
-    <View style={styles.segmentRow}>
-      {(
-        [
-          ['foryou', 'For You'],
-          ['following', '팔로잉'],
-          ['petchallenge', '펫·챌린지'],
-        ] as const
-      ).map(([key, label]) => (
-        <Pressable
-          key={key}
-          onPress={() => setSegment(key)}
-          testID={`home-segment-${key}`}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: segment === key }}
-          style={[styles.segmentChip, segment === key && styles.segmentChipActive]}
-        >
-          <Text
-            style={[styles.segmentText, segment === key && styles.segmentTextActive]}
-          >
-            {label}
-          </Text>
-        </Pressable>
-      ))}
-      {activePetName && (
-        <Text style={styles.actingAs} testID="home-acting-as" numberOfLines={1}>
-          {activePetName}(으)로 활동 중
-        </Text>
-      )}
-    </View>
-  );
-
   return (
     <Screen>
-      {segment === 'petchallenge' ? (
-        <>
-          <View style={styles.petChallengeHeader}>{segmentRow}</View>
-          <PetChallengeSection />
-        </>
-      ) : (
       <FlatList
         style={styles.list}
         data={posts}
         keyExtractor={(p) => p.id}
         refreshing={feedQuery.isRefetching}
-        onRefresh={refresh}
+        onRefresh={pullRefresh}
         onEndReachedThreshold={0.4}
         onEndReached={() => {
           if (feedQuery.hasNextPage && !feedQuery.isFetchingNextPage) {
@@ -206,7 +158,18 @@ export function FeedScreen() {
         }}
         ListHeaderComponent={
           <>
-            {segmentRow}
+            {/* 돋보기 = 펫 검색·챌린지 탐색 진입점. 우상단은 전역 펫 스위처 자리라 왼쪽에 둔다. */}
+            <View style={styles.headerRow}>
+              <Pressable
+                testID="home-search"
+                accessibilityRole="button"
+                accessibilityLabel="펫·챌린지 검색"
+                style={styles.searchButton}
+                onPress={() => setSearchOpen(true)}
+              >
+                <SearchIcon width={20} height={20} color={colors.textSecondary} />
+              </Pressable>
+            </View>
             {(challengesQuery.data ?? []).length > 0 && (
               <ScrollView
                 horizontal
@@ -225,12 +188,6 @@ export function FeedScreen() {
                 ))}
               </ScrollView>
             )}
-            <Composer
-              petId={activePetId}
-              joinedChallenges={joinedChallenges}
-              onRequirePet={requirePet}
-              onPosted={refresh}
-            />
           </>
         }
         renderItem={({ item }) => (
@@ -253,14 +210,31 @@ export function FeedScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.emptyText}>
-              {segment === 'following'
-                ? '아직 팔로우한 친구가 없어요.\nFor You에서 새 친구를 찾아보세요!'
-                : '아직 볼 게시물이 없어요.\n오늘의 순간을 첫 게시물로 올려보세요!'}
+              아직 볼 게시물이 없어요.{'\n'}오늘 탭에서 첫 순간을 올려보세요!
             </Text>
           </View>
         }
       />
-      )}
+      {/* 펫·챌린지 탐색 — 모달이 열릴 때만 마운트한다: ChallengeCard testID가 홈
+          캐러셀과 겹치므로 상시 마운트하면 E2E·접근성에서 두 개가 잡힌다. */}
+      <Modal
+        visible={searchOpen}
+        animationType="slide"
+        onRequestClose={() => setSearchOpen(false)}
+      >
+        <Screen>
+          {searchOpen && <PetChallengeSection />}
+          <Pressable
+            style={styles.searchClose}
+            testID="home-search-close"
+            accessibilityRole="button"
+            accessibilityLabel="검색 닫기"
+            onPress={() => setSearchOpen(false)}
+          >
+            <Text style={styles.searchCloseText}>닫기</Text>
+          </Pressable>
+        </Screen>
+      </Modal>
       <CommentsModal
         postId={commentsPost}
         onClose={() => setCommentsPost(null)}
@@ -302,97 +276,6 @@ async function deletePost(postId: string, queryClient: ReturnType<typeof useQuer
   queryClient.invalidateQueries({ queryKey: ['shorts'] });
 }
 
-function Composer({
-  petId,
-  joinedChallenges,
-  onRequirePet,
-  onPosted,
-}: {
-  petId: string | null;
-  joinedChallenges: Challenge[];
-  onRequirePet: () => string | null;
-  onPosted: () => void;
-}) {
-  const [body, setBody] = useState('');
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [challengeId, setChallengeId] = useState<string | null>(null);
-  const [posting, setPosting] = useState(false);
-
-  const pickPhoto = async () => {
-    // 사진 권한은 미디어 선택 시점에 요청 (PRD 8.4)
-    const uri = await pickFromLibrary();
-    if (uri) setPhotoUri(uri);
-  };
-
-  const submit = async () => {
-    const activePet = onRequirePet();
-    if (!activePet) return;
-    if (!body.trim() && !photoUri) {
-      Alert.alert('내용이나 사진을 추가해 주세요');
-      return;
-    }
-    setPosting(true);
-    const result = await feedService.createPost({
-      body: body.trim() || null,
-      petId: activePet,
-      photo: photoUri ? { uri: photoUri } : null,
-      challengeId,
-    });
-    setPosting(false);
-    if (result.ok) {
-      setBody('');
-      setPhotoUri(null);
-      setChallengeId(null);
-      onPosted();
-    } else {
-      Alert.alert('게시 실패', result.error.message);
-    }
-  };
-
-  return (
-    <View style={styles.composer}>
-      <TextInput
-        style={styles.composerInput}
-        placeholder={petId ? '오늘의 순간을 공유해 보세요' : '반려동물 등록 후 게시할 수 있어요'}
-        value={body}
-        onChangeText={setBody}
-        multiline
-        testID="composer-body-input"
-        accessibilityLabel="게시물 내용"
-      />
-      {photoUri && <Image source={{ uri: photoUri }} style={styles.composerPreview} />}
-      {joinedChallenges.length > 0 && (
-        <View style={styles.challengeTagRow}>
-          {joinedChallenges.map((c) => (
-            <Pressable
-              key={c.id}
-              onPress={() => setChallengeId((prev) => (prev === c.id ? null : c.id))}
-              testID={`composer-challenge-${c.slug}`}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: challengeId === c.id }}
-              style={[styles.challengeTag, challengeId === c.id && styles.challengeTagActive]}
-            >
-              <Text
-                style={[
-                  styles.challengeTagText,
-                  challengeId === c.id && styles.challengeTagTextActive,
-                ]}
-              >
-                🏆 {c.title}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      <View style={styles.composerActions}>
-        <Button title={photoUri ? '사진 변경' : '사진 추가'} onPress={pickPhoto} />
-        <Button title={posting ? '게시 중…' : '게시'} disabled={posting} onPress={submit} />
-      </View>
-    </View>
-  );
-}
-
-
 async function submitReport(post: Post, reason: ReportReason, onChanged: () => void) {
   const result = await feedService.report('post', post.id, reason);
   Alert.alert(
@@ -408,89 +291,28 @@ async function blockAuthor(actorUserId: string, onChanged: () => void) {
 }
 
 const styles = StyleSheet.create({
-  // petchallenge 분기에서 세그먼트 행이 FlatList 밖에 서므로 같은 여백을 직접 준다
-  petChallengeHeader: { paddingHorizontal: 16 },
   list: { backgroundColor: colors.bg },
-  segmentRow: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
     paddingHorizontal: 16,
     paddingTop: 12,
+    marginRight: 56, // 우상단 전역 펫 스위처 아바타 자리 — 어떤 헤더 요소도 겹치지 않게
   },
-  actingAs: {
-    flex: 1,
-    textAlign: 'right',
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    color: colors.textDisabled,
-   flexShrink: 1,
-    marginRight: 48, // 전역 펫 스위처 아바타 자리
-  },
-  segmentChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+  searchButton: {
+    width: 36,
+    height: 36,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.cardBorder,
     backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  segmentChipActive: { borderColor: colors.primary, backgroundColor: colors.surfaceGreen },
-  segmentText: { fontSize: 13, fontFamily: fonts.medium, color: colors.textSecondary },
-  segmentTextActive: { color: colors.primaryDeep },
   challengeCarousel: { marginTop: 12 },
   challengeCarouselContent: { paddingHorizontal: 16 },
-  challengeTagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  challengeTag: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    backgroundColor: colors.bg,
-  },
-  challengeTagActive: { borderColor: colors.primary, backgroundColor: colors.surfaceGreen },
-  challengeTagText: { fontSize: 12, fontFamily: fonts.medium, color: colors.textSecondary },
-  challengeTagTextActive: { color: colors.primaryDeep },
-  challengeLabel: {
-    fontSize: 12,
-    fontFamily: fonts.medium,
-    color: colors.primaryDeep,
-    marginBottom: 6,
-  },
-  composer: {
-    margin: 16,
-    padding: 12,
-    backgroundColor: colors.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    gap: 8,
-  },
-  composerInput: {
-    minHeight: 44,
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    color: colors.textPrimary,
-  },
-  composerPreview: { width: '100%', aspectRatio: 1, borderRadius: 12 },
-  composerActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-  card: {
-    padding: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.cardBorder,
-    backgroundColor: colors.bg,
-  },
-  authorRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginBottom: 8 },
-  authorName: { fontSize: 14, fontFamily: fonts.bold, color: colors.textPrimary },
-  authorHandle: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
-  image: { width: '100%', aspectRatio: 1, borderRadius: 12, backgroundColor: colors.checkIdle },
-  body: { fontSize: 15, fontFamily: fonts.regular, marginTop: 8, color: colors.textPrimary },
-  actions: { flexDirection: 'row', gap: 16, marginTop: 8 },
-  actionButton: { paddingVertical: 4 },
-  actionText: { fontSize: 14, fontFamily: fonts.medium, color: colors.textSecondary },
-  actionLiked: { color: colors.coral },
-  actionSaved: { color: colors.primary },
+  searchClose: { alignSelf: 'center', paddingVertical: 14 },
+  searchCloseText: { fontSize: 15, fontFamily: fonts.bold, color: colors.primary },
   empty: { padding: 48, alignItems: 'center', backgroundColor: colors.bg },
   emptyText: {
     color: colors.textSecondary,

@@ -347,7 +347,8 @@ const styles = StyleSheet.create({
   uploadButton: {
     position: 'absolute',
     top: 8,
-    right: 12,
+    right: 64, // 우상단 전역 펫 스위처 아바타(right:16, 40px)와 겹치지 않게 — 실기 스크린샷 결함
+
     backgroundColor: colors.card,
     borderRadius: radius.pill,
     paddingHorizontal: 4,
