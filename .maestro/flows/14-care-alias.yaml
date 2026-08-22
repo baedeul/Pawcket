@@ -71,7 +71,9 @@ appId: ${MAESTRO_APP_ID}
 
 # ② 공용 이름은 그대로 — 프로필 헤더는 여전히 삼색이다
 - assertVisible: '.*삼색이.*'
-- tapOn: '닫기'
+# 하단 '닫기' → 좌상단 뒤로 화살표 (2026-08-22)
+- tapOn:
+    id: 'animal-profile-close'
 
 # ③ 우상단 "누구로 활동할까요?" 시트 — 길동물도 펫처럼 **전환**된다 (2026-08-22 개정).
 #    행을 탭하면 시트가 닫히고 프로필 탭이 그 아이를 펫과 같은 레이아웃으로 보여준다.
@@ -88,6 +90,13 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible: '치즈 (공용 이름 삼색이)(으)로 전환'
 - tapOn:
     id: 'cared-animal-samsek_seed'
+# 시트(Modal)가 닫히는 애니메이션 중에 다음 Modal을 열면 iOS가 화면엔 그리지만 접근성
+# 트리에 올리지 않는다(maestro hierarchy로 확인 — 빈 트리). 닫힘이 끝난 뒤 진행한다.
+- extendedWaitUntil:
+    notVisible: '누구로 활동할까요?'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
 # 프로필 탭이 길동물 프로필로 전환된다 — 별명이 표기명
 - extendedWaitUntil:
     visible:

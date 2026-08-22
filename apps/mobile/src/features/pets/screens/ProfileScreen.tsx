@@ -33,6 +33,9 @@ import { pointService } from '@/features/points/services/point-service';
 import { xpService, type PetBadge } from '@/features/xp/services/xp-service';
 import { ConsentSettingsScreen } from '@/features/settings/screens/ConsentSettingsScreen';
 import { Screen } from '@/components/Screen';
+import { SwipeBack } from '@/components/SwipeBack';
+import { CommentsModal } from '@/features/feed/components/CommentsModal';
+import type { Post } from '@/features/feed/services/feed-service';
 import { BottomSheet, PillButton } from '@/components/ui';
 import { IcBell, IcChevronRight, IcGear, IcPaw, IcPencil, IcUsers } from '@/components/icons';
 import { followService } from '@/features/follow/services/follow-service';
@@ -64,6 +67,7 @@ export function ProfileScreen() {
   const [showManage, setShowManage] = useState(false);
   const [showConsents, setShowConsents] = useState(false);
   const [tab, setTab] = useState<'posts' | 'friends'>('posts');
+  const [viewPost, setViewPost] = useState<Post | null>(null); // 그리드 탭 → 큰 화면
 
   const petsQuery = useQuery({
     queryKey: ['pets'],
@@ -159,13 +163,25 @@ export function ProfileScreen() {
 
   const guardianSettingsModal = (
     <Modal visible={showSettings} animationType="slide" onRequestClose={() => setShowSettings(false)}>
-      <GuardianSettingsSheet onClose={() => setShowSettings(false)} />
+      <SwipeBack onBack={() => setShowSettings(false)}>
+        <GuardianSettingsSheet onClose={() => setShowSettings(false)} />
+      </SwipeBack>
     </Modal>
   );
   const consentsModal = (
     <Modal visible={showConsents} animationType="slide" onRequestClose={() => setShowConsents(false)}>
-      <ConsentSettingsScreen onClose={() => setShowConsents(false)} />
+      <SwipeBack onBack={() => setShowConsents(false)}>
+        <ConsentSettingsScreen onClose={() => setShowConsents(false)} />
+      </SwipeBack>
     </Modal>
+  );
+  const postViewer = (
+    <CommentsModal
+      postId={viewPost?.id ?? null}
+      post={viewPost}
+      onClose={() => setViewPost(null)}
+      onChanged={() => queryClient.invalidateQueries({ queryKey: ['pet-posts'] })}
+    />
   );
 
   if (activeAnimal) {
@@ -185,7 +201,9 @@ export function ProfileScreen() {
               onOpenConsents={() => setShowConsents(true)}
             />
           }
-          renderItem={({ item }) => <PostGridCell post={item} columns={GRID_COLUMNS} />}
+          renderItem={({ item }) => (
+            <PostGridCell post={item} columns={GRID_COLUMNS} onPress={() => setShowCommunal(true)} />
+          )}
           ListEmptyComponent={
             <EmptyPosts text={`${activeAnimal.display_name}의 첫 순간을\n공동 프로필에서 기록해보세요`} />
           }
@@ -227,7 +245,9 @@ export function ProfileScreen() {
             onOpenConsents={() => setShowConsents(true)}
           />
         }
-        renderItem={({ item }) => <PostGridCell post={item} columns={GRID_COLUMNS} />}
+        renderItem={({ item }) => (
+          <PostGridCell post={item} columns={GRID_COLUMNS} onPress={() => setViewPost(item)} testID={`profile-post-${item.id}`} />
+        )}
         ListEmptyComponent={
           tab === 'friends' ? (
             <FriendsList friends={friendsQuery.data ?? []} loading={friendsQuery.isLoading} />
@@ -254,9 +274,11 @@ export function ProfileScreen() {
       />
       {guardianSettingsModal}
       {consentsModal}
+      {postViewer}
       {/* 프로필 편집 — handle·품종·소개·아바타 (Act-1: updateProfile 배선) */}
       {activePet && (
         <Modal visible={showEdit} animationType="slide" onRequestClose={() => setShowEdit(false)}>
+          <SwipeBack onBack={() => setShowEdit(false)}>
           <EditProfileSheet
             pet={activePet}
             onClose={() => setShowEdit(false)}
@@ -265,6 +287,7 @@ export function ProfileScreen() {
               queryClient.invalidateQueries({ queryKey: ['pets'] });
             }}
           />
+          </SwipeBack>
         </Modal>
       )}
     </Screen>

@@ -10,7 +10,7 @@
 // 펫이다 — 길동물은 내 소유가 아니라 activePetId에 담을 수 없고(모든 소비자가
 // pets.id로 서버에 넘긴다), 공동 기록은 공동 프로필의 작성창으로 한다.
 import { useState } from 'react';
-import { FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 
@@ -70,7 +70,11 @@ export function GlobalPetSwitcher() {
         )}
       </Pressable>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      {/* 시트를 Modal이 아니라 절대 배치 오버레이로 그린다 — Modal을 닫은 직후 다른 Modal
+          (공동 프로필 등)을 열면 iOS가 화면엔 그리지만 접근성 트리가 비는 UIKit 문제가 있었다
+          (E2E 흐름 14 + 수동 재현). 이 컴포넌트는 탭 네비게이터 위 루트에 있어 오버레이로 충분하다. */}
+      {open && (
+        <View style={styles.overlay} testID="pet-switcher-overlay">
         {/* accessible=false — 백드롭 Pressable이 시트 내용을 하나의 접근성 요소로 병합해
             개별 텍스트·행이 보조기술(과 Maestro)에서 사라지는 것을 막는다 */}
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessible={false}>
@@ -138,7 +142,8 @@ export function GlobalPetSwitcher() {
             />
           </View>
         </Pressable>
-      </Modal>
+        </View>
+      )}
     </>
   );
 }
@@ -166,6 +171,7 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderColor: colors.primary,
   },
+  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 30, elevation: 30 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: {
     marginHorizontal: 16,

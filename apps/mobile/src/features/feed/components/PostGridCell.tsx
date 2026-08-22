@@ -3,7 +3,7 @@
 // 두 화면에 같은 셀이 복제돼 있던 것을 합쳤다(2026-08-21 — 숏폼을 그리드에 포함하며
 // 영상 처리를 한 곳에서 하기 위해). mp4를 <Image>에 넣으면 회색 사각형이 되므로
 // (실기로 확인) 영상은 재생 표식 셀로 그린다.
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts } from '@/theme';
 
@@ -15,10 +15,28 @@ export interface GridPost {
   post_media: { storage_path: string; media_type: 'image' | 'video' }[];
 }
 
-export function PostGridCell({ post, columns }: { post: GridPost; columns: number }) {
+export function PostGridCell({
+  post,
+  columns,
+  onPress,
+  testID,
+}: {
+  post: GridPost;
+  columns: number;
+  /** 탭 → 큰 화면(게시물 상세) */
+  onPress?: () => void;
+  testID?: string;
+}) {
   const media = post.post_media[0];
   return (
-    <View style={[styles.gridCell, { flex: 1 / columns }]}>
+    <Pressable
+      style={[styles.gridCell, { flex: 1 / columns }]}
+      onPress={onPress}
+      disabled={!onPress}
+      testID={testID}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={onPress ? '게시물 크게 보기' : undefined}
+    >
       {media?.media_type === 'video' ? (
         <View style={styles.gridVideoCell}>
           <Text style={styles.gridVideoPlay}>▶</Text>
@@ -33,7 +51,7 @@ export function PostGridCell({ post, columns }: { post: GridPost; columns: numbe
           </Text>
         </View>
       )}
-    </View>
+    </Pressable>
   );
 }
 

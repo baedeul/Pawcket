@@ -16,7 +16,8 @@ appId: ${MAESTRO_APP_ID}
             visible:
               id: 'animal-profile'
           commands:
-            - tapOn: '닫기'
+            - tapOn:
+                id: 'animal-profile-close'
             - extendedWaitUntil:
                 notVisible:
                   id: 'animal-profile'

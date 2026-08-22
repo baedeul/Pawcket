@@ -25,6 +25,7 @@ import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { formatCandidateDistance } from '@/domain/animal-distance';
 import { track } from '@/services/analytics';
 
+import { SwipeBack } from '@/components/SwipeBack';
 import { colors, fonts, radius } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
@@ -177,6 +178,7 @@ export function RegisterAnimalScreen({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SwipeBack onBack={onClose}>
       <ScrollView
         contentContainerStyle={[
           styles.container,
@@ -339,6 +341,7 @@ export function RegisterAnimalScreen({
           <Text style={styles.cancelText}>취소</Text>
         </Pressable>
       </ScrollView>
+      </SwipeBack>
     </Modal>
   );
 }

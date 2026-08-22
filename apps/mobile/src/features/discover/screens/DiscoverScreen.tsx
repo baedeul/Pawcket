@@ -40,11 +40,14 @@ export function DiscoverScreen() {
     queryFn: async () => {
       const result = await careService.listNearby(myCoords ?? { lat: 37.5665, lng: 126.978 });
       if (result.ok) return { items: result.value, needsConsent: false };
-      return {
-        items: [] as NearbyAnimal[],
-        needsConsent: result.error.code === 'CONSENT_REQUIRED',
-      };
+      if (result.error.code === 'CONSENT_REQUIRED') {
+        return { items: [] as NearbyAnimal[], needsConsent: true };
+      }
+      // 일시 오류를 빈 목록으로 삼키면 지도가 조용히 비어 보인다(E2E 흐름 14로 확인) —
+      // 던져서 react-query 재시도를 타고, 끝내 실패하면 아래 "다시 시도" 오버레이가 뜬다.
+      throw new Error(result.error.message);
     },
+    retry: 3,
   });
 
   const openRegister = () => {
@@ -71,6 +74,12 @@ export function DiscoverScreen() {
           center={myCoords}
           onAnimalPress={setProfileAnimal}
         />
+        {nearbyQuery.isError && !nearbyQuery.isFetching && (
+          <View style={styles.consentOverlay} testID="care-nearby-error">
+            <Text style={styles.consentText}>주변 아이들을 불러오지 못했어요.</Text>
+            <PillButton title="다시 시도" small onPress={() => void nearbyQuery.refetch()} />
+          </View>
+        )}
         {nearbyQuery.data?.needsConsent && (
           <View style={styles.consentOverlay} testID="care-nearby-empty">
             <Text style={styles.consentText}>주변 아이들을 보려면 위치 사용에 동의해 주세요.</Text>

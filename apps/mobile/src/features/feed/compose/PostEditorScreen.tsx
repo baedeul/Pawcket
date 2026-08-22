@@ -23,6 +23,7 @@ import { challengeService } from '@/features/challenges/services/challenge-servi
 import { useActivePet } from '@/features/pets/active-pet-context';
 import { pickPhoto } from '@/lib/pick-photo';
 import { Screen } from '@/components/Screen';
+import { SwipeBack } from '@/components/SwipeBack';
 import { PillButton, ScreenHeader } from '@/components/ui';
 import {
   IcCamera,
@@ -124,6 +125,7 @@ export function PostEditorScreen({ initial, onClose, onPosted }: Props) {
 
   return (
     <Modal visible={initial != null} animationType="slide" onRequestClose={onClose}>
+      <SwipeBack onBack={onClose}>
       <Screen withBottom testID="post-editor">
         <ScreenHeader
           title={kind === 'routine_proof' ? '미션 인증하기' : '게시물 만들기'}
@@ -227,6 +229,7 @@ export function PostEditorScreen({ initial, onClose, onPosted }: Props) {
           </View>
         </ScrollView>
       </Screen>
+      </SwipeBack>
       <ChallengeSelectSheet
         visible={selecting}
         challenges={challenges}

@@ -13,6 +13,10 @@ import { PostGridCell } from '@/features/feed/components/PostGridCell';
 import { ReportSheet } from '@/features/feed/components/ReportSheet';
 import { Center } from '@/components/Center';
 import { Screen } from '@/components/Screen';
+import { SwipeBack } from '@/components/SwipeBack';
+import { ScreenHeader } from '@/components/ui';
+import { CommentsModal } from '@/features/feed/components/CommentsModal';
+import type { Post } from '@/features/feed/services/feed-service';
 import { colors, fonts } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
@@ -27,6 +31,7 @@ export function PetPublicProfileModal({ petId, onClose }: Props) {
   const queryClient = useQueryClient();
   const { activePetId } = useActivePet();
   const [reporting, setReporting] = useState(false);
+  const [viewPost, setViewPost] = useState<Post | null>(null);
 
   const profileQuery = useQuery({
     queryKey: ['pet-public-profile', petId],
@@ -86,7 +91,10 @@ export function PetPublicProfileModal({ petId, onClose }: Props) {
 
   return (
     <Modal visible={petId != null} animationType="slide" onRequestClose={onClose}>
+      <SwipeBack onBack={onClose}>
       <Screen withBottom style={styles.container}>
+        {/* 닫기 버튼 대신 좌상단 뒤로 화살표 (2026-08-22 요청) — testID는 E2E 호환 유지 */}
+        <ScreenHeader title={profile?.name ?? '프로필'} onBack={onClose} backTestID="public-profile-close" />
         {profileQuery.isLoading || !profile ? (
           <Center text={profileQuery.isLoading ? '불러오는 중…' : '프로필을 찾을 수 없어요'} />
         ) : (
@@ -143,13 +151,14 @@ export function PetPublicProfileModal({ petId, onClose }: Props) {
                 )}
               </View>
             }
-            renderItem={({ item }) => <PostGridCell post={item} columns={GRID_COLUMNS} />}
+            renderItem={({ item }) => (
+              <PostGridCell post={item} columns={GRID_COLUMNS} onPress={() => setViewPost(item)} />
+            )}
             ListEmptyComponent={
               <Text style={styles.emptyPosts}>아직 게시물이 없어요.</Text>
             }
           />
         )}
-        <Button testID="public-profile-close" title="닫기" onPress={onClose} />
         {/* 펫 프로필 신고 — 사칭·프로필 자체의 금지 콘텐츠 (PRD v2.0 §17.1, 0015 target 'pet') */}
         <ReportSheet
           visible={reporting}
@@ -165,7 +174,14 @@ export function PetPublicProfileModal({ petId, onClose }: Props) {
             });
           }}
         />
+        <CommentsModal
+          postId={viewPost?.id ?? null}
+          post={viewPost}
+          onClose={() => setViewPost(null)}
+          onChanged={() => void postsQuery.refetch()}
+        />
       </Screen>
+      </SwipeBack>
     </Modal>
   );
 }

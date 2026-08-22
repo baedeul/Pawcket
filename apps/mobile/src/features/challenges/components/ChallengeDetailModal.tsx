@@ -4,6 +4,7 @@ import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 
 import type { Challenge } from '../services/challenge-service';
 import { Screen } from '@/components/Screen';
+import { SwipeBack } from '@/components/SwipeBack';
 import { PillButton, ScreenHeader } from '@/components/ui';
 import { IcCamera, IcCheck, IcPaw, IcPencil } from '@/components/icons';
 import { colors, fonts, radius, shadow } from '@/theme';
@@ -33,6 +34,7 @@ export function ChallengeDetailModal({ challenge, joined, onJoin, onClose, onChe
   };
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
+      <SwipeBack onBack={onClose}>
       <Screen withBottom testID="challenge-detail">
         <ScreenHeader title={challenge.title} onBack={onClose} backTestID="challenge-detail-back" />
         <ScrollView contentContainerStyle={styles.content}>
@@ -88,6 +90,7 @@ export function ChallengeDetailModal({ challenge, joined, onJoin, onClose, onChe
           </Pressable>
         </ScrollView>
       </Screen>
+      </SwipeBack>
     </Modal>
   );
 }

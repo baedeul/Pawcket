@@ -76,4 +76,7 @@ appId: ${MAESTRO_APP_ID}
     visible:
       id: 'animal-profile'
     timeout: 30000
-- assertVisible: '.*흰둥이.*'
+# 등록 직후 프로필 조회(getAnimal)가 한 박자 늦을 수 있다 — 즉시 단언 대신 대기
+- extendedWaitUntil:
+    visible: '.*흰둥이.*'
+    timeout: 20000

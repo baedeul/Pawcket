@@ -26,6 +26,8 @@ import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { track } from '@/services/analytics';
 import { currentUserId } from '@/services/session';
 import { Center } from '@/components/Center';
+import { SwipeBack } from '@/components/SwipeBack';
+import { IcArrowLeft } from '@/components/icons';
 import { colors, fonts, radius } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
@@ -207,16 +209,28 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
 
   return (
     <Modal visible={animalId != null} animationType="slide" onRequestClose={onClose}>
+      <SwipeBack onBack={onClose}>
       <ScrollView
         contentContainerStyle={[
           styles.container,
-          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 48 },
+          { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 48 },
         ]}
         testID="animal-profile"
         // 기본값(never)이면 키보드가 떠 있을 때 첫 탭이 키보드 해제에 먹혀
         // 버튼이 눌리지 않는다 — 사용자는 두 번 눌러야 한다(실행으로 확인).
         keyboardShouldPersistTaps="handled"
       >
+        {/* 좌상단 뒤로 화살표 — 하단 닫기 버튼 대체 (2026-08-22 요청). testID는 E2E 호환 유지 */}
+        <Pressable
+          testID="animal-profile-close"
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="뒤로"
+          hitSlop={10}
+          style={styles.backButton}
+        >
+          <IcArrowLeft width={26} height={26} color={colors.textPrimary} />
+        </Pressable>
         {!animal ? (
           <Center text={animalQuery.isLoading ? '불러오는 중…' : '프로필을 찾을 수 없어요.'} />
         ) : (
@@ -419,10 +433,8 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
             </Pressable>
           </>
         )}
-        <Pressable testID="animal-profile-close" style={styles.close} onPress={onClose}>
-          <Text style={styles.closeText}>닫기</Text>
-        </Pressable>
       </ScrollView>
+      </SwipeBack>
 
       <InfoEditSheet
         visible={editingAlias}
@@ -660,6 +672,5 @@ const styles = StyleSheet.create({
   reject: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary },
   reportRow: { marginTop: 20, paddingVertical: 10 },
   reportText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary },
-  close: { marginTop: 12, paddingVertical: 12, alignItems: 'center' },
-  closeText: { fontFamily: fonts.medium, fontSize: 15, color: colors.primary },
+  backButton: { alignSelf: 'flex-start', paddingVertical: 6, paddingRight: 12, marginBottom: 2 },
 });

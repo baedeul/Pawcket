@@ -28,6 +28,8 @@ import { petService } from '@/features/pets/services/pet-service';
 import { challengeService } from '@/features/challenges/services/challenge-service';
 import { ChallengeCard } from '@/features/challenges/components/ChallengeCard';
 import { ChallengeDetailModal } from '@/features/challenges/components/ChallengeDetailModal';
+import { ChallengeListScreen } from '@/features/challenges/components/ChallengeListScreen';
+import { SwipeBack } from '@/components/SwipeBack';
 import type { Challenge } from '@/features/challenges/services/challenge-service';
 import { ShortUploadSheet } from '@/features/shorts/components/ShortUploadSheet';
 import { pickPhoto } from '@/lib/pick-photo';
@@ -45,6 +47,7 @@ export function FeedScreen() {
   const insets = useSafeAreaInsets();
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [detailChallenge, setDetailChallenge] = useState<Challenge | null>(null);
+  const [allChallenges, setAllChallenges] = useState(false);
   const [reportPost, setReportPost] = useState<Post | null>(null);
   const [sharePost, setSharePost] = useState<Post | null>(null);
   const [profilePet, setProfilePet] = useState<string | null>(null);
@@ -204,6 +207,20 @@ export function FeedScreen() {
               {activePetName ? `안녕, ${activePetName}!` : '안녕하세요!'}
             </Text>
             {(challengesQuery.data ?? []).length > 0 && (
+              <View style={styles.sectionRow}>
+                <Text style={styles.sectionLabel}>진행 중인 챌린지</Text>
+                <Pressable
+                  onPress={() => setAllChallenges(true)}
+                  testID="home-challenges-all"
+                  accessibilityRole="button"
+                  accessibilityLabel="챌린지 모두 보기"
+                  hitSlop={8}
+                >
+                  <Text style={styles.seeAll}>모두 보기 ›</Text>
+                </Pressable>
+              </View>
+            )}
+            {(challengesQuery.data ?? []).length > 0 && (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -305,10 +322,20 @@ export function FeedScreen() {
       />
 
       <Modal visible={searchOpen} animationType="slide" onRequestClose={() => setSearchOpen(false)}>
-        <View style={[styles.searchModal, { paddingTop: insets.top + 12 }]}>
-          {searchOpen && <PetChallengeSection onClose={() => setSearchOpen(false)} />}
-        </View>
+        <SwipeBack onBack={() => setSearchOpen(false)}>
+          <View style={[styles.searchModal, { paddingTop: insets.top + 12 }]}>
+            {searchOpen && <PetChallengeSection onClose={() => setSearchOpen(false)} />}
+          </View>
+        </SwipeBack>
       </Modal>
+      <ChallengeListScreen
+        visible={allChallenges}
+        challenges={challengesQuery.data ?? []}
+        joinedIds={participationsQuery.data ?? new Set<string>()}
+        onJoin={(c) => void joinChallenge(c.id)}
+        onOpen={(c) => setDetailChallenge(c)}
+        onClose={() => setAllChallenges(false)}
+      />
       <EditPostModal
         post={editPost}
         onClose={() => setEditPost(null)}
@@ -412,6 +439,9 @@ const styles = StyleSheet.create({
     marginTop: 6,
     marginBottom: 14,
   },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 10 },
+  sectionLabel: { fontSize: 16, fontFamily: fonts.bold, color: colors.textPrimary },
+  seeAll: { fontSize: 13, fontFamily: fonts.medium, color: colors.primary },
   challengeCarousel: { marginBottom: 16 },
   challengeCarouselContent: { paddingHorizontal: 16 },
   fab: {

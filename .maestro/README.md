@@ -160,6 +160,13 @@ OTP 로그인이 "인증 실패"로 어긋나고 02~08이 연쇄 실패했다. �
 `simctl terminate`를 한다. 스위트 전에 앱을 수동으로 내릴 필요는 없지만, 스위트 **중**에 앱을
 조작하면 안 된다(Metro 리로드도 마찬가지 — 소스 저장이 흐름을 끊는다).
 
+### Modal을 닫은 직후 다른 Modal을 열면 접근성 트리가 빈다 (2026-08-22)
+
+화면엔 그려지는데 `maestro hierarchy`는 상태바만 돌려준다 — UIKit이 닫히는 VC와 다음 present를
+얽는 문제로, 대기로는 안 풀린다. 앱 쪽에서 피한다: 작은 팝오버(전역 펫 스위처)는 Modal이 아니라
+루트 절대 배치 오버레이, 순서형 시트(프로필 관리)는 닫은 뒤 250ms 후 다음 Modal을 연다.
+증상이 보이면 먼저 `maestro hierarchy`로 트리가 비었는지 확인할 것.
+
 ## CI
 
 `.github/workflows/e2e.yml`이 Android 에뮬레이터에서 `npm run e2e:android`를 돌린다.

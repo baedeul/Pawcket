@@ -19,6 +19,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { feedService, type Post } from '../services/feed-service';
 import { Screen } from '@/components/Screen';
+import { SwipeBack } from '@/components/SwipeBack';
 import { ScreenHeader } from '@/components/ui';
 import { IcHeart, IcPaw, IcSend } from '@/components/icons';
 import { useActivePet } from '@/features/pets/active-pet-context';
@@ -70,6 +71,7 @@ export function CommentsModal({ postId, post, onClose, onChanged }: Props) {
 
   return (
     <Modal visible={postId != null} animationType="slide" onRequestClose={onClose}>
+      <SwipeBack onBack={onClose}>
       <Screen withBottom>
         {/* 입력 바가 키보드 위로 올라와야 한다 — 가려지면 전송 탭이 키보드(받아쓰기 키)에
             떨어져 iOS 시스템 대화상자가 뜬다(E2E 흐름 09로 확인). */}
@@ -153,6 +155,7 @@ export function CommentsModal({ postId, post, onClose, onChanged }: Props) {
         </View>
         </KeyboardAvoidingView>
       </Screen>
+      </SwipeBack>
     </Modal>
   );
 }
