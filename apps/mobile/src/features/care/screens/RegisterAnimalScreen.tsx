@@ -193,6 +193,9 @@ export function RegisterAnimalScreen({
           <>
             <Text style={styles.title}>새 동물 발견하기</Text>
             <Text style={styles.sub}>사진과 몇 가지만 알려주세요. 모르는 건 비워도 돼요.</Text>
+            <Text style={styles.hint}>
+              이름은 내 별명으로만 저장돼요. 공용 이름은 @animal_… ID로 시작하고, 발견자들의 제안으로 정해져요.
+            </Text>
 
             <Pressable style={styles.photoBox} onPress={() => void pickPhoto()} testID="register-photo">
               {photo ? (
@@ -219,7 +222,7 @@ export function RegisterAnimalScreen({
 
             <TextInput
               style={styles.input}
-              placeholder="이름 (모르면 특징으로 — 예: 삼색이)"
+              placeholder="내가 부를 이름 (예: 삼색이) — 나만 보여요"
               value={name}
               onChangeText={setName}
               testID="register-name"
@@ -350,6 +353,7 @@ const styles = StyleSheet.create({
   container: { padding: 16, paddingBottom: 48, gap: 10 },
   title: { fontSize: 20, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 8 },
   sub: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 20 },
+  hint: { fontSize: 12, fontFamily: fonts.regular, color: colors.primaryDeep, lineHeight: 18 },
   photoBox: {
     height: 180,
     borderRadius: radius.card,

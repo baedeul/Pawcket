@@ -135,7 +135,8 @@ create temporary table reg2 as
     p_idempotency_key := '11111111-0000-0000-0000-000000000002',
     p_reviewed_ids := array[(select id from reg)], p_handle := 'kkamang_qa');
 grant select on reg2 to authenticated;
-select is((select name from reg2), '까망이', '⑮ 후보 검토 후 등록 성공');
+-- 0032: 공용 이름은 handle과 같다. 적은 이름('까망이')은 등록자의 개인 별명으로 들어간다.
+select is((select name from reg2), 'kkamang_qa', '⑮ 후보 검토 후 등록 성공 — 공용 이름 = handle');
 select is(
   (select label from duplicate_candidates
    where labeled_by = '00000000-0000-0000-0000-000000000002'),

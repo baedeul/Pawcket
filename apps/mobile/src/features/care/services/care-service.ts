@@ -61,6 +61,8 @@ export interface DuplicateCandidate {
 
 export interface NearbyAnimal extends AnimalCard {
   approx_distance_m: number;
+  /** 화면 표기명 — 내 별명이 있으면 별명, 없으면 공용 이름(등록 시엔 자동 ID와 같다, 0032) */
+  display_name: string;
 }
 
 export interface CareLogEntry {
@@ -92,6 +94,12 @@ export interface CaredAnimal extends AnimalCard {
 }
 
 /** 길동물 주체 게시물 — 공동 프로필 일상 탭·프로필 탭 그리드가 함께 쓴다 */
+/** 내 별명 전부 — RLS가 내 행만 돌려준다. 실패하면 빈 맵(표기는 공용 이름으로 폴백). */
+async function listAliasMap(): Promise<Map<string, string>> {
+  const { data } = await supabase.from('animal_aliases').select('animal_id, alias');
+  return new Map((data ?? []).map((r) => [r.animal_id as string, r.alias as string]));
+}
+
 export interface AnimalPost {
   id: string;
   body: string | null;
@@ -184,11 +192,19 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
         .in('id', rows.map((r) => r.animal_id));
       if (cardError) return reported(err('NETWORK', cardError.message, { cause: cardError }));
 
+      // 발견자는 어디서나 별명으로 본다 (0032) — 지도 핀·리스트 표기명에 내 별명을 합친다
+      const aliases = await listAliasMap();
       const byId = new Map((cards ?? []).map((c) => [(c as AnimalCard).id, c as AnimalCard]));
       const merged = rows
         .map((r) => {
           const card = byId.get(r.animal_id);
-          return card ? { ...card, approx_distance_m: r.approx_distance_m } : null;
+          return card
+            ? {
+                ...card,
+                approx_distance_m: r.approx_distance_m,
+                display_name: aliases.get(card.id) ?? card.name,
+              }
+            : null;
         })
         .filter((x): x is NearbyAnimal => x !== null);
       return ok(merged);

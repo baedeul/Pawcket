@@ -102,12 +102,12 @@ function WanderingMarker({
   return (
     <MarkerAnimated
       coordinate={coord}
-      title={animal.name}
+      title={animal.display_name}
       onPress={() => onPress?.(animal.id)}
       // 첫 탭이 선택(콜아웃)으로만 끝나는 경우가 있다 — 콜아웃 탭도 같은 곳으로
       onCalloutPress={() => onPress?.(animal.id)}
       testID={`animal-pin-${animal.handle}`}
-      accessibilityLabel={`${animal.name} 프로필 보기`}
+      accessibilityLabel={`${animal.display_name} 프로필 보기`}
     >
       {/* 테두리 색으로도 종을 구분한다 — 이 시뮬레이터 런타임처럼 이모지 폰트가
           없는 환경에서도(실기기는 정상) 고양이/강아지가 갈리게. */}

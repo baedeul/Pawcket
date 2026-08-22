@@ -40,7 +40,7 @@ const CARE_KINDS: { kind: SightingKind; label: string; icon: string }[] = [
 ];
 
 const FIELD_LABELS: Record<string, string> = {
-  name: '이름',
+  name: '공용 이름',
   sex: '성별',
   neutered: '중성화',
   features_text: '특징',
@@ -86,7 +86,8 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
   // 내 별명 (V1.1) — 나에게만 보인다. 공용 이름(Wiki)과 다른 축.
   const aliasQuery = useQuery({
     queryKey: ['animal-alias', animalId],
-    enabled: animalId != null && tab === 'info',
+    // 헤더에도 쓰므로 항상 읽는다 — 발견자는 어디서나 별명으로 본다 (0032)
+    enabled: animalId != null,
     queryFn: async () => {
       const r = await careService.getAlias(animalId!);
       return r.ok ? r.value : null;
@@ -236,10 +237,14 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
         ) : (
           <>
             <Text style={styles.name} testID="animal-profile-name">
-              {animal.species === 'cat' ? '🐈' : '🐕'} {animal.name}
+              {animal.species === 'cat' ? '🐈' : '🐕'} {aliasQuery.data ?? animal.name}
               {animal.is_verified ? ' ✔' : ''}
             </Text>
-            <Text style={styles.handle}>@{animal.handle}</Text>
+            <Text style={styles.handle}>
+              @{animal.handle}
+              {/* 별명으로 보고 있을 때 공용 이름을 병기 — 두 축이 다르다는 걸 화면이 말한다 */}
+              {aliasQuery.data && aliasQuery.data !== animal.name ? ` · 공용 이름 ${animal.name}` : ''}
+            </Text>
             <Text style={styles.meta}>
               {animal.area_label ?? '활동 지역 미상'}에서 지내는{' '}
               {animal.species === 'cat' ? '길고양이' : '길강아지'}
@@ -307,7 +312,7 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
 
             {tab === 'care' && (
               <View testID="animal-care">
-                <Text style={styles.sectionTitle}>오늘의 {animal.name}</Text>
+                <Text style={styles.sectionTitle}>오늘의 {aliasQuery.data ?? animal.name}</Text>
                 <View style={styles.careBoard}>
                   {CARE_KINDS.map(({ kind, label, icon }) => {
                     const last = (careLogQuery.data ?? []).find(

@@ -35,16 +35,17 @@ grant select on an to authenticated;
 -- ============================================================
 -- ① 별명 — 쓰기는 caretaker만, 읽기는 나만
 -- ============================================================
-select lives_ok(
-  format($$insert into animal_aliases (user_id, animal_id, alias)
-           values ('00000000-0000-0000-0000-000000000001', %L, '치즈')$$,
-         (select id from an)),
-  '① 기록한 적 있는 사람(등록자)은 별명을 붙인다');
-
+-- 0032: 등록 때 적은 이름은 등록자의 별명으로 들어간다 (공용 이름은 handle)
 select is(
   (select alias from animal_aliases
     where animal_id = (select id from an)),
-  '치즈', '② 내 별명은 내가 읽는다');
+  '별명이', '① 등록 때 적은 이름은 등록자의 개인 별명으로 들어간다');
+
+select lives_ok(
+  format($$update animal_aliases set alias = '치즈'
+            where user_id = '00000000-0000-0000-0000-000000000001' and animal_id = %L$$,
+         (select id from an)),
+  '② 기록한 적 있는 사람(등록자)은 별명을 바꾼다');
 
 -- B를 caretaker로 (목격 1건 → contributor 자동 등재)
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}';
@@ -87,7 +88,7 @@ select lives_ok(
 -- 공용 이름은 카드 뷰로 읽는다 — 베이스 테이블은 authenticated에서 revoke돼 있다(0026)
 select is(
   (select name from community_animal_cards where id = (select id from an)),
-  '별명이', '⑧ 별명을 바꿔도 공용 이름은 그대로다');
+  'alias_qa', '⑧ 별명을 바꿔도 공용 이름(= handle)은 그대로다');
 
 -- ============================================================
 -- ② 공동 피드 내용 잠금 — 작성자 본인도 수정 불가, soft delete는 유지

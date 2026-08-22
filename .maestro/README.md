@@ -486,3 +486,4 @@ vitest는 Node에 `crypto.randomUUID`가 있어 통과했고, 실행해 보고�
 - **루틴 동시 완료 경합.** 기기 2대를 동시에 조작해야 해 Maestro 단독으로는 재현 불가.
   pgTAP `02_routine_concurrency.test.sql`이 DB 계층을 덮고 있고,
   UI 안내("○○님이 먼저 완료했어요")는 수동 QA 대상이다.
+- **부분 실행(E2E_FLOWS)은 반드시 `01-onboarding-signup`을 맨 앞에** — reset-app-session이 세션 DB를 지우므로, 로그인 흐름 없이 시작한 02~14는 전부 로그인 화면에서 `tab-*` 단언에 실패한다(4흐름 동시 적색 = 이 실수).
