@@ -35,25 +35,29 @@
   "primaryFeature": "pawcket",
   "features": {
     "pawcket": {
-      "phase": "act",
+      "phase": "report",
       "startedAt": "2026-08-06T13:00:00.000Z",
       "documents": {
         "plan": "docs/01-plan/features/pawcket.plan.md",
         "design": "docs/02-design/features/pawcket.design.md",
-        "analysis": "docs/03-analysis/pawcket.analysis.md"
+        "analysis": "docs/03-analysis/pawcket.analysis.md",
+        "report": "docs/04-report/features/pawcket.report.md"
       },
       "baseline": "docs/pawcket-PRD-v2.0.md",
       "scope": "gate-1-prime (PRD v2.0 27.1: Animal SNS V1 — 7요소)",
       "phaseNumber": 3,
       "lastFile": "/Volumes/DevSSD/dev/lobit/vitest.config.ts",
       "timestamps": {
-        "lastUpdated": "2026-08-09T14:39:21.553Z"
+        "lastUpdated": "2026-08-23T02:40:00.000Z",
+        "reportAt": "2026-08-23T02:40:00.000Z"
       },
-      "previousPhase": "check",
+      "previousPhase": "act",
       "autoAdvanced": true,
       "matchRate": 82.5,
       "iterationCount": 5,
-      "lastAnalysis": "2026-08-13"
+      "lastAnalysis": "2026-08-13",
+      "reportVersion": "0.2",
+      "reportNote": "Match Rate 82.5% (<90% 게이트) — Design v2.x 갱신 후 재산정 필요; 보고서는 현황 결산"
     },
     "mobile": {
       "phase": "do",
@@ -3943,6 +3947,15 @@
       "feature": "pets",
       "phase": "do",
       "action": "updated"
+    }
+  ],
+  "pdcaHistory": [
+    {
+      "feature": "pawcket",
+      "phase": "report",
+      "at": "2026-08-23T02:40:00.000Z",
+      "matchRate": 82.5,
+      "note": "report v0.2 — 분석 이후 77커밋 반영(리디자인·care V1.1·0032), 90% 미달 명시"
     }
   ]
 }
