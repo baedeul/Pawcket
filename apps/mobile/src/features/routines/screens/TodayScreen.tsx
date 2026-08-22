@@ -20,7 +20,7 @@ import { settingsService } from '@/features/settings/services/settings-service';
 import { xpService } from '@/features/xp/services/xp-service';
 import { pushService } from '@/services/push';
 import { slotFor } from '@/domain/routine-slots';
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, radius, shadow } from '@/theme';
 
 const TZ = 'Asia/Seoul';
 
@@ -204,7 +204,6 @@ export function TodayScreen() {
   const routines = routinesQuery.data ?? [];
   const total = routines.length;
   const done = routines.filter((r) => isDoneKey(safeSlot(r).key)).length;
-  const progress = total > 0 ? done / total : 0;
 
   const onComplete = async (item: Routine) => {
     const key = safeSlot(item).key;
@@ -279,25 +278,34 @@ export function TodayScreen() {
     ]);
   };
 
+  const missionName = proofRoutine ?? '미션';
+  const allDone = total > 0 && done === total;
+
   return (
     <Screen>
-      {/* 미션 완료 팝업 — 완료마다 인증하기/건너뛰기를 묻는다. XP 안내를 겸하므로
+      {/* 미션 완료 시트 (시안) — 완료마다 "오늘 기록하기 / 건너뛰기". XP 안내를 겸하므로
           (testID today-xp-toast — 게임화 실행 근거 assert가 여기 실린다) 별도 토스트가 없다. */}
       <Modal
         visible={proofRoutine != null}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setProofRoutine(null)}
       >
         <View style={styles.proofBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setProofRoutine(null)} accessible={false} />
           <View style={styles.proofCard} testID="proof-modal">
-            <Text style={styles.proofTitle}>미션 완료! 🎉</Text>
-            <Text style={styles.proofXp} testID="today-xp-toast">
-              +10 XP
-            </Text>
-            <Text style={styles.proofSub}>
-              인증샷을 남기면 피드에 쌓여요. 사진이 모이면 우리 아이 릴스가 돼요!
-            </Text>
+            <View style={styles.proofHandle} />
+            <View style={styles.proofMascot}>
+              <Text style={styles.proofConfetti}>🎉</Text>
+              <Text style={styles.proofMascotEmoji}>{pet.species === 'cat' ? '🐱' : '🐶'}</Text>
+            </View>
+            <Text style={styles.proofTitle}>{missionName} 미션 완료!</Text>
+            <View style={styles.proofXpRow}>
+              <Text style={styles.proofXp} testID="today-xp-toast">
+                +10 XP
+              </Text>
+              <Text style={styles.proofXpSuffix}> 획득 ◔</Text>
+            </View>
             <Pressable
               style={styles.proofConfirm}
               onPress={postProof}
@@ -320,6 +328,8 @@ export function TodayScreen() {
       <FlatList
         data={routines}
         keyExtractor={(r) => r.id}
+        numColumns={2}
+        columnWrapperStyle={styles.gridRow}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <>
@@ -332,10 +342,7 @@ export function TodayScreen() {
               </View>
             )}
             <View style={styles.greetingRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.greetingTitle}>{greeting()}</Text>
-                <Text style={styles.greetingSub}>{pet.name}와 오늘도 건강한 하루를 시작해요</Text>
-              </View>
+              <Text style={styles.greetingTitle}>{greeting()}</Text>
               {(streakQuery.data ?? 0) > 0 && (
                 <View style={styles.streakBadge}>
                   <Text style={styles.streakText} testID="today-streak">
@@ -344,33 +351,46 @@ export function TodayScreen() {
                 </View>
               )}
             </View>
+            <Text style={styles.greetingSub}>{pet.name}와 오늘도 건강한 하루를 시작해요</Text>
 
-            <Pressable style={styles.petSummary} onPress={switchPet}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarFace}>•ᴥ•</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.petName} testID="today-pet-name">
-                  {pet.name}
-                </Text>
-                <Text style={styles.petMeta}>
-                  {pet.species === 'dog' ? '강아지' : '고양이'}
-                  {activePets.length > 1 ? ' · 탭해서 전환' : ''}
-                </Text>
-              </View>
-              <View style={styles.progressBox}>
-                <Text style={styles.progressText} testID="today-progress">
-                  {done} / {total} 완료
-                </Text>
-                <View style={styles.progressTrack}>
-                  <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
+            {/* 펫 카드 — 그린 띠 + 아바타 + 세그먼트 진행바 (탭: 펫 전환) */}
+            <Pressable style={styles.petCard} onPress={switchPet} accessibilityRole="button">
+              <View style={styles.petBand} />
+              <View style={styles.petRow}>
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarFace}>{pet.species === 'cat' ? '🐱' : '🐶'}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.petName}>
+                    <Text testID="today-pet-name">{pet.name}</Text>
+                    <Text style={styles.petMeta}> · {pet.species === 'dog' ? '강아지' : '고양이'}</Text>
+                  </Text>
+                  <View style={styles.segmentRow}>
+                    {routines.map((r, i) => (
+                      <View
+                        key={r.id}
+                        style={[
+                          styles.segment,
+                          i < done ? styles.segmentDone : i === done ? styles.segmentNext : null,
+                        ]}
+                      />
+                    ))}
+                    <View style={[styles.segmentCheck, allDone && styles.segmentCheckDone]}>
+                      <Text style={styles.segmentCheckText}>✓</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.progressLine}>
+                    오늘 미션{' '}
+                    <Text style={styles.progressText} testID="today-progress">
+                      {done} / {total} 완료
+                    </Text>
+                    {activePets.length > 1 ? ' · 탭해서 전환' : ''}
+                  </Text>
                 </View>
               </View>
             </Pressable>
 
-            <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>오늘의 미션</Text>
-            </View>
+            <Text style={styles.sectionTitle}>오늘의 미션</Text>
           </>
         }
         renderItem={({ item, index }) => {
@@ -450,8 +470,8 @@ function dDayLabel(dueAt: string): string {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 20, paddingBottom: 48 },
+  content: { padding: 20, paddingBottom: 60 },
+  gridRow: { gap: 12, marginBottom: 12 },
   offlineBadge: {
     backgroundColor: colors.streakBg,
     borderRadius: radius.pill,
@@ -461,114 +481,91 @@ const styles = StyleSheet.create({
   },
   offlineText: { color: colors.streakText, fontSize: 12, fontFamily: fonts.medium },
   // marginRight — 우상단 전역 펫 스위처 아바타(40px) 자리. 스트릭 배지가 겹치지 않게.
-  greetingRow: { marginBottom: 16, marginRight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  greetingRow: { marginRight: 56, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  greetingTitle: { flex: 1, fontSize: 30, fontFamily: fonts.bold, color: colors.textPrimary },
+  greetingSub: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2, marginBottom: 16 },
   streakBadge: {
-    backgroundColor: colors.streakBg,
+    backgroundColor: colors.primary,
     borderRadius: radius.pill,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
   },
-  streakText: { color: colors.streakText, fontSize: 13, fontFamily: fonts.bold },
-  proofBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'center',
-    padding: 32,
-  },
-  proofCard: {
+  streakText: { color: '#ffffff', fontSize: 13, fontFamily: fonts.bold },
+  petCard: {
     backgroundColor: colors.card,
     borderRadius: radius.cardLg,
-    padding: 24,
+    overflow: 'hidden',
+    marginBottom: 20,
+    ...shadow.card,
+  },
+  petBand: { height: 12, backgroundColor: colors.primary },
+  petRow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
+  avatar: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: colors.surfaceGreen,
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
   },
-  proofTitle: { fontSize: 19, fontFamily: fonts.bold, color: colors.textPrimary },
-  proofXp: { fontSize: 15, fontFamily: fonts.bold, color: colors.primary },
-  proofSub: {
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 19,
+  avatarFace: { fontSize: 38 },
+  petName: { fontSize: 18, fontFamily: fonts.bold, color: colors.textPrimary },
+  petMeta: { fontSize: 15, fontFamily: fonts.regular, color: colors.textSecondary },
+  segmentRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 },
+  segment: { flex: 1, height: 7, borderRadius: 4, backgroundColor: colors.progressTrack },
+  segmentDone: { backgroundColor: colors.primary },
+  segmentNext: { backgroundColor: colors.coral },
+  segmentCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.progressTrack,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 4,
   },
+  segmentCheckDone: { backgroundColor: colors.coral },
+  segmentCheckText: { color: '#ffffff', fontSize: 13, fontFamily: fonts.bold },
+  progressLine: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 8 },
+  progressText: { fontFamily: fonts.medium, color: colors.textPrimary },
+  sectionTitle: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary, marginBottom: 14 },
+  upcomingSection: { marginTop: 12, backgroundColor: colors.card, borderRadius: radius.cardLg, padding: 16, ...shadow.card },
+  upcomingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  upcomingDate: { backgroundColor: colors.surfaceGreen, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  upcomingDateText: { fontSize: 12, fontFamily: fonts.bold, color: colors.primaryDeep },
+  upcomingTitle: { fontSize: 15, fontFamily: fonts.medium, color: colors.textPrimary },
+  upcomingSub: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
+  memorialSection: { marginTop: 16, padding: 16, backgroundColor: colors.cardSoft, borderRadius: radius.cardLg },
+  memorialTitle: { fontSize: 15, fontFamily: fonts.bold, color: colors.textSecondary, marginBottom: 6 },
+  memorialName: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },
+  // 완료 시트
+  proofBackdrop: { flex: 1, backgroundColor: 'rgba(34,48,42,0.35)', justifyContent: 'flex-end' },
+  proofCard: {
+    backgroundColor: colors.cardSoft,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 24,
+    paddingTop: 10,
+    paddingBottom: 40,
+    alignItems: 'center',
+    ...shadow.float,
+  },
+  proofHandle: { width: 44, height: 5, borderRadius: 3, backgroundColor: colors.cardBorder, marginBottom: 10 },
+  proofMascot: { width: 120, height: 110, alignItems: 'center', justifyContent: 'center' },
+  proofConfetti: { position: 'absolute', top: 0, fontSize: 30 },
+  proofMascotEmoji: { fontSize: 70, marginTop: 12 },
+  proofTitle: { fontSize: 26, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 4 },
+  proofXpRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6, marginBottom: 18 },
+  proofXp: { fontSize: 16, fontFamily: fonts.bold, color: colors.textPrimary },
+  proofXpSuffix: { fontSize: 16, fontFamily: fonts.regular, color: colors.textSecondary },
   proofConfirm: {
     alignSelf: 'stretch',
-    marginTop: 8,
-    paddingVertical: 13,
+    paddingVertical: 16,
     borderRadius: radius.pill,
     backgroundColor: colors.primary,
     alignItems: 'center',
   },
-  proofConfirmText: { color: '#ffffff', fontSize: 15, fontFamily: fonts.bold },
-  proofSkip: { paddingVertical: 10 },
+  proofConfirmText: { color: '#ffffff', fontSize: 16, fontFamily: fonts.bold },
+  proofSkip: { paddingVertical: 12 },
   proofSkipText: { fontSize: 14, fontFamily: fonts.medium, color: colors.textSecondary },
-  greetingTitle: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary },
-  greetingSub: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 4 },
-  petSummary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: radius.cardLg,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 14,
-    gap: 12,
-  },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: colors.primaryDeep,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarFace: { color: colors.creamOverlay, fontSize: 16 },
-  petName: { fontSize: 17, fontFamily: fonts.bold, color: colors.textPrimary },
-  petMeta: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
-  progressBox: { alignItems: 'flex-end', gap: 6 },
-  progressText: { fontSize: 12, fontFamily: fonts.medium, color: colors.textSecondary },
-  progressTrack: {
-    width: 86,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.progressTrack,
-    overflow: 'hidden',
-  },
-  progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 3 },
-  sectionRow: { marginTop: 20, marginBottom: 10 },
-  sectionTitle: { fontSize: 16, fontFamily: fonts.bold, color: colors.textPrimary },
-  upcomingSection: { marginTop: 20 },
-  upcomingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 12,
-    marginBottom: 8,
-    gap: 12,
-  },
-  upcomingDate: {
-    backgroundColor: colors.surfaceGreen,
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
-  upcomingDateText: { fontSize: 12, fontFamily: fonts.bold, color: colors.primaryDeep },
-  upcomingTitle: { fontSize: 14, fontFamily: fonts.medium, color: colors.textPrimary },
-  upcomingSub: { fontSize: 11, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
-  memorialSection: {
-    marginTop: 24,
-    padding: 14,
-    backgroundColor: colors.surfaceGreen,
-    borderRadius: radius.card,
-  },
-  memorialTitle: { fontSize: 13, fontFamily: fonts.bold, color: colors.textPrimary },
-  memorialName: {
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    color: colors.textSecondary,
-    marginTop: 6,
-  },
 });
