@@ -142,6 +142,12 @@ appId: ${MAESTRO_APP_ID}
     id: 'onboarding-consent-privacy'
     checked: true
 
+# 리디자인(2026-08-23) 후 약관 카드 + 프로필 카드가 한 화면을 넘는다 — 제출 버튼까지 스크롤
+- scrollUntilVisible:
+    element:
+      id: 'onboarding-profile-submit'
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     id: 'onboarding-profile-submit'
 
@@ -158,6 +164,11 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible:
     id: 'onboarding-species-dog'
     selected: true
+- scrollUntilVisible:
+    element:
+      id: 'onboarding-pet-submit'
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     id: 'onboarding-pet-submit'
 

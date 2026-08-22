@@ -629,6 +629,20 @@ PRD v2.3 전면 리디자인(시안 15장: 크림 배경·딥그린·코랄·민
 | `ChallengeListScreen` | §5.6.1 — 홈 "모두 보기" |
 | `AnimalProfileScreen` (`features/care/screens/`) | `animal-profile`, back `animal-profile-close`, `SwipeBack`; 헤더 표기 §3.5.3; 탭 일상/돌봄(`animal-tab-care`, `care-log-fed`·`care-log-watered`)/정보(`animal-tab-info`, `animal-info-*`, `info-edit-sheet/submit/clear`, `animal-edit-mine-*`/`animal-edit-approve-*`); 작성창 `animal-composer(-body/-submit)` — 본체는 pawcket-care.design §4 |
 
+#### 5.6.7 로그인·온보딩 (2026-08-23 재디자인 — `features/auth/screens/OnboardingScreen.tsx`)
+
+시안 6장("로그인 화면 재디자인 요청")을 한 파일의 단계(phase)로 구현했다. E2E 흐름 01의 testID·단계 계약은 그대로다.
+
+| 화면 | 구성 | 계약·구현 메모 |
+|---|---|---|
+| ① 메인 | 로고 타일(IcPaw) + "반가워요, Pawcket" + 부제, 연녹 원 일러스트 자리(🐶🐱), 흰 카드 "3초 만에 시작하기": Apple(네이티브 WHITE_OUTLINE, r26)·카카오(#fee500)·Google(outline) 알약, "또는 이메일로" 구분선, 이메일 입력(IcMail·지우기 X), CTA "이메일로 계속하기", 약관/처리방침 링크(legal.pawcketapp.com), "이미 계정이 있으신가요? 로그인"(이메일 칸 포커스) | `onboarding-title`(제목)·`onboarding-email-input`·`onboarding-login-submit`. 소셜 버튼은 키가 있을 때만 렌더(로컬 env는 Apple만) |
+| ② 이메일 입력 1/2 | 뒤로·"1 / 2"·"이메일로 시작하기", 입력 + 형식 검증 줄("사용 가능한 이메일이에요"/"이메일 형식을 확인해 주세요"), 방패 안내 "이메일은 계정 확인에만 사용돼요", CTA "인증 코드 받기"(형식 맞을 때만 활성), "다른 방법으로 계속하기" | 메인 CTA를 이메일이 비었거나 형식이 틀린 채 누르면 진입 — 형식이 맞으면 메인에서 바로 코드 발송(흐름 01 경로) |
+| ③ 코드 확인 2/2 | "이메일을 확인해 주세요", `{email}로 보낸 6자리 코드`, 6칸 표시(입력 칸 강조·캐럿), 재전송 타이머 180s("MM:SS 후 다시 보내기" → "다시 보내기"), "이메일 주소 수정", 스팸함 안내 카드, CTA "인증하고 계속하기" | 6칸 위에 투명 글자 `TextInput`(`onboarding-otp-input`, opacity는 1 — 0이면 접근성 트리에서 빠져 E2E가 못 찾는다). 자동 제출 없음(흐름 01이 제목 탭 → 제출 탭을 한다) |
+| ④ 소셜 연결 중 | 발자국 원 + 제공자 배지, "안전하게 계정을 연결하고 있어요" | `busy` 동안 절대 배치 오버레이(`onboarding-social-handoff`), 제공자 시트 뒤에 깔린다 |
+| ⑤ 약관·프로필 1/3 | "Pawcket에 오신 걸 환영해요", 카드: 전체 동의 / (필수) 이용약관·처리방침(› 전문 링크) / (선택) 사진·영상 AI 분석·혜택 및 소식; 안내문; 카드 "프로필": 생년월일·핸들·표시 이름(라벨 내장 필드); CTA "동의하고 시작하기"(코랄 링) | 체크박스는 `accessibilityRole="switch"` + `accessibilityState.checked` — iOS가 값을 "1"/"0"으로 노출해 Maestro `checked:` 단언이 통한다(role=checkbox는 "checkbox, checked" 문자열이라 실패). testID 동일: `onboarding-consent-{all,tos,privacy,media-ai,marketing}`, `onboarding-profile-title/-submit`, 입력 3종 |
+| ⑥ 펫 2/3 | "2 / 3" + 진행바, "함께할 친구를 소개해주세요", 카드: 아바타 원 + 코랄 카메라 배지(`onboarding-pet-avatar`), 이름, 강아지/고양이 세그먼트(`onboarding-species-*`, radio selected), handle·품종·소개 필드; "나중에 프로필에서 언제든 수정할 수 있어요"; CTA "다음으로"; "나중에 등록할게요" | 기존 검증·제출 로직 동일(`onboarding-pet-submit/-skip`) |
+| 준비 3/3 | 진행바 100% + 발자국 원 + "준비 완료!" + CTA "첫 미션 하러 가기" / "친구들 구경하기" | `onboarding-ready`, `onboarding-ready-start/-explore` |
+
 ### 5.7 E2E testID 계약 표
 
 코드가 고정한 선택자 목록. **★ = 현재 `.maestro/flows/*.yaml`이 `id:`로 단언하는 것**(변경 시 흐름 동시 수정), 무표시 = 코드에 있으나 흐름이 아직 쓰지 않는 것(placeholder·라벨 텍스트로 탭하거나 미검증 — 예: 댓글 입력은 placeholder "따뜻한 댓글을 남겨주세요"로 탭). 흐름 03은 `SWITCH_ID`, 02·06은 `CARD_ID` 변수로 같은 id를 주입한다.

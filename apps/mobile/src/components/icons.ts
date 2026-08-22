@@ -51,3 +51,4 @@ export { default as IcShare } from '../../assets/icons/ic-share.svg';
 export { default as IcPaw } from '../../assets/icons/ic-paw.svg';
 export { default as IcFire } from '../../assets/icons/ic-fire.svg';
 export { default as IcXp } from '../../assets/icons/ic-xp.svg';
+export { default as IcMail } from '../../assets/icons/ic-mail.svg';

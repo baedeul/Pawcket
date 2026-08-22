@@ -487,3 +487,5 @@ vitest는 Node에 `crypto.randomUUID`가 있어 통과했고, 실행해 보고�
   pgTAP `02_routine_concurrency.test.sql`이 DB 계층을 덮고 있고,
   UI 안내("○○님이 먼저 완료했어요")는 수동 QA 대상이다.
 - **부분 실행(E2E_FLOWS)은 반드시 `01-onboarding-signup`을 맨 앞에** — reset-app-session이 세션 DB를 지우므로, 로그인 흐름 없이 시작한 02~14는 전부 로그인 화면에서 `tab-*` 단언에 실패한다(4흐름 동시 적색 = 이 실수).
+- **Maestro `eraseText`는 커서 왼쪽만 지운다** — `tapOn` 위치에 따라 커서가 글자 앞에 놓이면 아무것도 안 지워지고 새 글자가 앞에 끼어든다(`fresh2@pawcket.test.test.testtest`). 입력 칸의 지우기 버튼(`이메일 지우기`)을 누르거나 `eraseText` 전에 칸 끝을 탭할 것.
+- **커스텀 체크박스의 `checked:` 단언** — RN `accessibilityRole="checkbox"`는 iOS 값이 "checkbox, checked" 문자열이라 Maestro `checked`가 항상 false다. `accessibilityRole="switch"`로 두면 값이 "1"/"0"이 되어 단언이 통한다(온보딩 동의 체크박스).
