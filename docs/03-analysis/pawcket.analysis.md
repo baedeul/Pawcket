@@ -5,28 +5,61 @@
 > **Project**: Pawcket
 > **Version**: 0.1.0 (pre-release)
 > **Analyst**: gap-detector agent — 핵심 판정은 메인 세션에서 코드 재확인
-> **Date**: 2026-08-16 (v2.5.0 — QA 대행 수행 반영)
-> **Design Doc**: [pawcket.design.md](../02-design/features/pawcket.design.md) (v2.0)
+> **Date**: 2026-08-23 (v2.6.0 — Design v2.1 기준 재산정)
+> **Design Doc**: [pawcket.design.md](../02-design/features/pawcket.design.md) (**v2.1** — §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4·§11.4 신설)
 > **Plan Doc**: [pawcket.plan.md](../01-plan/features/pawcket.plan.md) (v2.0)
-> **Overall Match Rate**: **82.5%** (✅77 / ⚠️39 / ❌1, 117항목)
-> **산정 이력**: baseline 리셋 → 61.5% → 70.1% → 79.1% → 82.9% → 81.2% (전면 재스캔 하향) → **82.5% (v2.5.0 QA 대행 — ⚠️→✅ 3건 + 신규 결함 1건 발견)**
+> **Overall Match Rate**: **86.8%** (✅121 / ⚠️41 / ❌1, 163항목)
+> **산정 이력**: baseline 리셋 → 61.5% → 70.1% → 79.1% → 82.9% → 81.2% (전면 재스캔 하향) → 82.5% (v2.5.0 QA 대행) → **86.8% (v2.6.0 — Design v2.1 기준 재산정: 신규 카테고리 H 46항목 + 기존 117항목 전수 재검증, ⚠️→✅ 9건)**
 
 ---
 
-## 0. 총괄 Match Rate (v2.4.0 — Act-4 반영)
+## 0. 총괄 Match Rate (v2.6.0 — Design v2.1 기준 재산정)
 
-| 카테고리 | 항목 | ✅ | ⚠️ | ❌ | 비율 | v2.3 | v2.2 |
+| 카테고리 | 항목 | ✅ | ⚠️ | ❌ | 비율 | v2.5 | v2.4 |
 |---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
-| A. 전환 스키마 | 20 | 15 | 5 | 0 | **87.5%** | 87.5% | 87.5% |
+| A. 전환 스키마 (0013~0023) | 20 | 17 | 3 | 0 | **92.5%** | 87.5% | 87.5% |
 | B. API (RPC v2·신규·EF) | 11 | 9 | 2 | 0 | **90.9%** | 90.9% | 90.9% |
-| C. 화면·컨텍스트 (§5) | 26 | 14 | 12 | 0 | **76.9%** | 71.2% | 53.8% |
-| D. 에러 처리 (§6) | 6 | 4 | 2 | 0 | **83.3%** | 83.3% | 83.3% |
-| E. 테스트 계획 (§8) | 17 | 12 | 5 | 0 | **85.3%** | 82.4% | 58.8% |
-| F. Plan FR-01~28 | 28 | 15 | 12 | 1 | **75.0%** | 69.6% | 62.5% |
-| G. 레이어·컨벤션 (§9) | 9 | 8 | 1 | 0 | **94.4%** | 88.9% | 88.9% |
-| **전체** | **117** | **77** | **39** | **1** | **82.5%** | 79.1% | 70.1% |
+| C. 화면·컨텍스트 (§5.1~§5.4) | 26 | 19 | 7 | 0 | **86.5%** | 76.9% | 76.9% |
+| D. 에러 처리 (§6.1~§6.3) | 6 | 4 | 2 | 0 | **83.3%** | 83.3% | 83.3% |
+| E. 테스트 계획 (§8.1~§8.3) | 17 | 12 | 5 | 0 | **85.3%** | 85.3% | 85.3% |
+| F. Plan FR-01~28 | 28 | 19 | 8 | 1 | **82.1%** | 75.0% | 75.0% |
+| G. 레이어·컨벤션 (§9) | 9 | 8 | 1 | 0 | **94.4%** | 94.4% | 94.4% |
+| **H. v2.1 보강 (§3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4)** | **46** | **33** | **13** | **0** | **85.9%** | — | — |
+| **전체** | **163** | **121** | **41** | **1** | **86.8%** | 82.5% | 82.9% |
 
-산식(v0.1부터 동일): `(✅ + ⚠️×0.5) / 전체` = 96.5 / 117.
+산식(v0.1부터 동일): `(✅ + ⚠️×0.5) / 전체` = (121 + 20.5) / 163 = 141.5 / 163 = **86.8%**.
+
+**분모 변경(117 → 163)**: Design v2.1이 신설한 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4를 카테고리 H(46항목)로 추가했다. 기존 117항목의 카테고리별 분해는 그대로 유지했으므로 v2.5.0 이전과의 비교는 **카테고리 비율로** 하는 것이 정확하다.
+
+### v2.6.0 재산정 (Design v2.1 기준)
+
+**이번 세션의 실행 근거 (2026-08-23)**
+- **Maestro iOS 13/13 green** — 흐름 01~05·07~14 (`scripts/e2e.sh:37-42`), iOS 시뮬 + 로컬 Supabase
+- **pgTAP 17~21 psql 직접 실행 — 102 ok / 0 not ok** (17=39·18=25·19=14·20=12·21=12). **21파일 전체(plan 합계 224) 회귀는 이번에 돌지 않았다** — `supabase test db`가 docker 마운트 문제로 막혀 있다(01~16의 마지막 실행 근거는 Act-5)
+- **vitest 113 passed / 8 skipped (18파일)**, tsc(strict)·eslint 클린
+- **0032 3환경 적용 확인** — 로컬·preview(`yuowtahjkfzqhcgqluoi`)·production(`obvptavokimkssaxdmdf`)
+- **시뮬레이터 수동 확인** — 고양이 등록 시 헤더 `까망이 · @animal_d575499ede · 공용 이름 animal_d575499ede`, 지도 핀 title = 별명, 스위처 행 = 별명
+
+**⚠️→✅ 9건 (근거 확보)**
+
+| 항목 | 근거 |
+|---|---|
+| A 팔로우 카운터 감소 | pgTAP `09_social_graph.test.sql:120-129` — 언팔로우 시 `follower_count` 감소 assert (Act-1에 추가됐는데 판정이 갱신되지 않았다) |
+| A For You 커서 | 0023 오프셋 전환 + pgTAP `14_for_you_pagination.test.sql`(6 assert, ⑤ 숏폼 제외 가드) + 설계 §4.1이 오프셋을 정본으로 역동기화 — "설계≠구현" 사유 소멸 |
+| C 행위 주체 인지 | 설계 §5.2.1이 "○○(으)로 활동 중" 4시점 표시를 **스위처 FAB 라벨**로 재정의 → `GlobalPetSwitcher.tsx:64`, 인사말 `FeedScreen.tsx:206-208`, 흐름 14가 전환 후 표기까지 단언 |
+| C Today 컨텍스트 | 설계 §5.2·§5.6.2가 "미션은 활성 펫과 독립 + 펫 카드 탭 전환"을 확정 — 코드와 일치, 흐름 01·02 실행 |
+| C 발견 검색 | 종 검색 구현(`discover-service.ts:26-30` SPECIES_TERMS) + 홈 돋보기 모달 실행(흐름 08 `home-search`·`discover-founding`) |
+| C 숏폼 음소거·레일 | 흐름 09 실탭 — 좋아요 0→1 라벨 전이·댓글 작성 반영·신고 시트 T1·비소유자 `short-menu` 부재 |
+| C 펫 공개 프로필 헤더 | 설계 §5.6.5 명세(XP 카드·배지 카드·통계 줄)와 코드 일치(`ProfileScreen.tsx` `ProfileHeader`), 흐름 03·04·05·14가 프로필 탭 경유 |
+| F FR-10 피드 | soft delete·본문 수정·공유 시트 합류 + 흐름 08이 소유자 삭제를 실행(`post-menu` → 2차 확인 → notVisible) |
+| F FR-18·26·27 | 활성 펫 컨텍스트(§5.2.1 + 흐름 14·qa-switcher) / 발견(검색·추천·Founding, 흐름 08) / 공식 시드(0021 원격 + 흐름 07 콜드스타트) |
+
+**이번 재검증이 찾은 신규 결함 3건 (전부 코드로 닫힌다)**
+1. **`GlobalPetSwitcher.tsx:34`의 `['pets']` 쿼리만 실패를 삼킨다** — `result.ok ? result.value : []`, retry 미지정. 설계 §6.4 "조회 쿼리는 실패를 삼키지 않는다"의 유일한 위반이다. 같은 파일 `['my-cared-animals']`(:44·:47)은 throw + retry 2로 규약을 지킨다 — **스위처가 펫 목록을 못 받으면 조용히 빈 목록이 되고 FAB이 사라진다.**
+2. **`routine_proof_posted{routine_label}`에 미션명이 아니라 챌린지 제목이 실린다** — `TodayScreen.tsx:452`가 `info.challengeTitle`을 넘기는데 미션 인증 경로는 `challengeId`를 세우지 않아 **항상 null**이고, 실제 라벨(`proofRoutine`)은 :248에서 버려진다. 인증 게시 계측이 구조적으로 측정 불가다.
+3. **`post-report`가 피드에서 렌더되지 않는다** — `PostCard.tsx:140-149`는 `onShare`가 없을 때만 신고 버튼을 그리는데 피드는 항상 `onShare`를 넘긴다(신고는 `share-report` 경유로만 가능). 유일하게 버튼이 뜨는 `SharedLinkViewer.tsx:93`은 `onReport={() => {}}`로 **무동작**이다.
+
+**설계 역동기화 백로그 (코드가 정본)**: §5.5.2 `SwipeBack` 적용 목록에 `RegisterAnimalScreen` 누락 · §3.5.3 공동 프로필의 "공용 이름" 병기는 이름 헤더가 아니라 `@handle` 줄에 붙는다 · §6.4 throw 목록 6곳 → 실제 13곳 · §10 태소노미에 신규 7종(`post_deleted`·`post_edited`·`routine_proof_posted`·`active_animal_switched`·`animal_alias_set`·`animal_registered`·`care_logged`) 미기재 · §4.1 "MEDIA_REJECTED Sentry 보고 유지"는 실제 no-op(USER_FACING이라 `report=false`) · `radius.tab`·`radius.check` 사문화(탭바가 `borderRadius: 15`를 하드코딩).
 
 ### QA 대행 수행 (v2.5.0 — 시뮬레이터·로컬 인프라로 19항목 중 8항목 실행)
 
@@ -265,162 +298,269 @@ F는 A~E의 롤업 성격이라 일부 중복 계상되며, F 제외 시 89항�
 
 ---
 
-## A. 전환 스키마 0013~0020 (82.5%)
+## A. 전환 스키마 0013~0023 (92.5% — ✅17 / ⚠️3 / 20항목)
 
-✅ 13: handle 유니크·형식(pgTAP 08), 공개 뷰 돌봄 필드 제외(08 + production 실조회),
-create_pet v2(08 + Maestro 01), is_official 탈취 방지(08), follows RLS·자기팔로우 차단(09),
-카운터 트리거(09), posts 주체 전환·memorial 게시 차단(09), 좋아요 계정당 1회(09),
-XP 원장 멱등·undo 정정(02), 레벨 곡선(02 + vitest 교차), 챌린지·태그 제약(11),
-For You 점수·차단 필터(10), 시드(0020 + production 실조회).
-
-### ⚠️ 잔여 7건
-
-| 항목 | 사유 |
-|---|---|
-| check_handle | pgTAP·E2E 미커버 — 온보딩 E2E는 자동생성 경로만 통과 |
-| 카운터 감소 | 언팔로우 시 감소 경로 assert 없음 (증가만 검증) |
-| comments 주체 병기 | 정책만 존재, pgTAP 0건 |
-| reports pet 대상 | check 제약만 — 테스트 0 + UI 진입점 없음 |
-| get_streak | 필수 4시나리오 중 "오늘 1건=1"만 green — 연속·공백 리셋·가족·타임존 경계 미검증 |
-| claim_badges | pgTAP 0건 — friends/streak/posts/challenge 판정 전부 미검증 |
-| For You keyset | 설계는 `(score, created_at)` 커서, 구현은 `created_at` 단일 근사(0018 주석이 자체 인정). 중복·누락 테스트 0 |
-
-0019 숏폼 DDL도 pgTAP 0건(⚠️).
-
----
-
-## B. API (77.3%)
-
-✅ 6: create_pet v2, complete/undo_routine v2(시그니처·멱등키 불변 — 오프라인 큐 무수정 원칙 준수),
-join_challenge, for_you_feed, pet_level, 기존 RPC 9종 무회귀(pgTAP 01·03~07 + Maestro 03~05).
-
-### ⚠️ 잔여 5건
-
-| 항목 | 사유 |
-|---|---|
-| get_streak / check_handle | A 카테고리와 동일 |
-| claim_badges | 테스트 0 + **설계 §4 RPC 목록에 미기재** (문서 역동기화 필요) |
-| EF video-ingest | 배포·무토큰 401 실검증 O. **핵심인 위치 atom 거부·60s·60MB 판정은 실행 검증 0.** poster 추출은 설계 명시인데 클라 위임으로 미구현(사실상 사양 변경) |
-| EF og-card | `/@handle` 200·404 실검증 O / `/p/{id}` 미검증(게시물 0건), video 게시물은 OG 이미지 없음 |
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| A-1 | handle 유니크·형식 check | ✅ | pgTAP 08 |
+| A-2 | 공개 뷰 돌봄 필드 제외 | ✅ | pgTAP 08 + production 실조회 |
+| A-3 | create_pet v2(handle·프로필 필드) | ✅ | pgTAP 08 + Maestro 01 |
+| A-4 | is_official 탈취 방지 | ✅ | pgTAP 08 |
+| A-5 | follows RLS·자기 팔로우 차단 | ✅ | pgTAP 09 |
+| A-6 | 팔로우 카운터 증가 트리거 | ✅ | `09_social_graph.test.sql:37-38` |
+| A-7 | **팔로우 카운터 감소(언팔로우)** | ✅ ▲ | `09_social_graph.test.sql:120-129` |
+| A-8 | posts 주체 전환·memorial 게시 차단 | ✅ | pgTAP 09 |
+| A-9 | 좋아요 계정당 1회 | ✅ | pgTAP 09 |
+| A-10 | XP 원장 멱등·undo 정정 | ✅ | pgTAP 02 |
+| A-11 | 레벨 곡선 | ✅ | pgTAP 02 + vitest `xp-level`·`xp-levels` |
+| A-12 | 챌린지·태그 제약 | ✅ | pgTAP 11 |
+| A-13 | For You 점수·차단 필터 | ✅ | pgTAP 10 |
+| A-14 | 시드(0020·0021) | ✅ | 원격 2환경 실조회 |
+| A-15 | get_streak | ✅ | pgTAP 12(연속·오늘 유예·공백 리셋·가족 유지) |
+| A-16 | claim_badges | ✅ | pgTAP 13 |
+| A-17 | **For You 페이지네이션 커서** | ✅ ▲ | 0023 오프셋 + pgTAP 14 + 설계 §4.1 역동기화 |
+| A-18 | `check_handle` | ⚠️ | 0013에 정의·앱이 호출하지만 **pgTAP·E2E 어디에도 실행 근거 0**(온보딩 E2E는 자동생성 경로만 탄다) |
+| A-19 | comments 주체 병기(`author_pet_id`) | ⚠️ | 정책만 존재. pgTAP 16이 삽입 경로를 쓰지만(`16:58`) 정책 자체 assert 0 |
+| A-20 | reports pet 대상 + 0019 숏폼 DDL | ⚠️ | `target_type='pet'` 테스트 0(03·04·18은 post/user만) · `media_type`·`duration_seconds`·`poster_path` 제약 assert 0 |
 
 ---
 
-## C. 화면·컨텍스트 (44.2%) — 이번 사이클의 최대 갭
+## B. API — RPC v2·신규·EF (90.9% — ✅9 / ⚠️2 / 11항목)
 
-✅ 4: 5탭 재편+초기 탭 홈(Maestro 완주), TodayScreen 미션 재포장(Maestro 02),
-보호자 설정 시트(Maestro 03·04·05 경유), 온보딩 Ready 2분기(Maestro 01).
+✅ 9: `create_pet` v2 · `complete_routine`/`undo_routine` v2(시그니처·멱등키 불변 — 오프라인 큐 무수정 원칙 준수) · `join_challenge` · `for_you_feed` · `get_streak` · `pet_level` · `check_handle`(RPC 실재·`pet-service.ts` 호출부) · `claim_badges` · 기존 RPC 9종 무회귀(pgTAP 01·03~07 + Maestro 03~05).
 
-### ❌ 7건 (설계 명시인데 부재)
-
-| 항목 | 설계 근거 | 실측 |
-|---|---|---|
-| For You 무한 스크롤 | §5.4 keyset 커서 | `onEndReached` 0건 — 피드가 20건에서 끊긴다. 서비스의 `before` 커서를 화면이 안 넘김 |
-| XP 토스트 | §5.4 "+10 XP" | `TodayScreen.tsx:208-216`은 배지 Alert만 |
-| 전역 펫 아바타 스위처 | §5.2 | `headerShown:false` — 헤더 자체가 없음 |
-| "○○(으)로 활동 중" 표시 | §5.2 다두 오조작 방지 | 문자열 0건 |
-| [프로필 편집] | §5.1 | 버튼 없음 — `updateProfile`이 호출부 0인 데드 코드 |
-| PetPublicProfileModal 신고(pet) | §5.1 | 진입점 없음 (백엔드는 수용) |
-| Founding Pets 섹션 | §5.1 발견 탭 | 문자열 0건 |
-
-### ⚠️ 15건 요지
-
-For You/팔로잉 세그먼트·챌린지 캐러셀·작성·스트릭 헤더·숏폼(재생·업로드·음소거)·발견(검색·추천)·
-펫 프로필 헤더·팔로우 모달·온보딩 신규 필드 — **전부 구현돼 있으나 E2E 근거 0**(스크린샷 구동 확인만).
-추가 결함: ShortsScreen 공유 버튼 부재·탭 전환/백그라운드 일시정지 없음, 발견 탭 종(species) 검색 부재,
-프로필에 나이·친구(맞팔) 수 누락, **TodayScreen이 활성 펫 컨텍스트 미연동**(자체 petIndex — 프로필 탭 선택과 분기),
-온보딩 handle 검사는 실시간이 아니라 `onEndEditing`.
+| # | 항목 | 판정 | 사유 |
+|---|---|:--:|---|
+| B-10 | EF `video-ingest` | ⚠️ | 위치 atom·60초 초과·비MP4 거부는 통합 테스트로 실행 검증(Act-1). **61MB 경계·poster 경로는 실행 0** — poster는 클라 위임으로 확정됐는데 클라도 미구현(`poster_path` 100% NULL) |
+| B-11 | EF `og-card` | ⚠️ | `/@handle`·`/p/{id}` 200·404 라이브 검증 O, HTML 렌더는 Vercel `/api/og`로 이전(v2.5.0). **카톡 크롤러 파싱은 실기 잔여** |
 
 ---
 
-## D. 에러 처리 (66.7%)
+## C. 화면·컨텍스트 §5.1~§5.4 (86.5% — ✅19 / ⚠️7 / 26항목)
 
-✅ HANDLE_TAKEN·CHALLENGE_CLOSED (서버 hint + pgTAP + SERVER_CODES 매핑).
-⚠️ VIDEO_REJECTED(4분기 코드만, 실행 0) · 신규 5서비스 Result 규약(전수 준수·throw 0이나 단위 테스트 0) ·
-§6.3 v2 소셜 자산 삭제 경로(pgTAP 05는 v1 자산만) ·
-**§6.2 "throw 금지 ESLint·CI 강제" 주장과 달리 실제 룰 부재**(no-non-null-assertion만 존재).
+✅ 19: 5탭 재편·초기 탭 홈 · TodayScreen 재포장 · 보호자 설정 시트 · 온보딩 Ready 2분기 · 온보딩 신규 필드(handle·아바타·품종·소개) · For You/팔로잉 피드 · 챌린지 캐러셀 참가 · 게시물 작성 · 스트릭 헤더 · XP 토스트(완료 시트 `today-xp-toast`) · 숏폼 액션 레일 · 팔로우 모달 · 전역 펫 스위처 · **숏폼 음소거 토글** ▲ · **Today 활성 펫 규칙** ▲ · **행위 주체 인지 수단** ▲ · **발견 검색(종 검색 포함)** ▲ · **발견 추천 펫·Founding** ▲ · **펫 공개 프로필 헤더** ▲
 
----
-
-## E. 테스트 계획 (44.1%)
-
-✅ 5: pgTAP 08·09·10·11 신규 + 02 확장 + 01·03 승계, Maestro 01~05 갱신·완주.
-
-### ❌ 7건
-
-For You keyset 테스트 · 영상 검증 테스트(위치 atom·61s·61MB) · video-ingest 통합 테스트 ·
-flow 02 XP/스트릭 assert · **flow 07(팔로우)·08(챌린지)·09(숏폼) 미작성**.
-
-구조적 원인 1건: `config.toml` `edge_runtime.enabled=false` — 로컬에서 EF가 서빙되지 않아
-EF 통합 테스트가 원천 불가하고, **CI EXIF 스텝은 지금도 의도적 실패 상태**(게이트 1 이월).
+| # | 항목 | 판정 | 사유 |
+|---|---|:--:|---|
+| C-20 | For You 무한 스크롤 | ⚠️ | 화면 구현(`FeedScreen.tsx:39-98` 2단계 + id dedupe)·서버 페이징 pgTAP 14는 있으나 **스크롤 로드 실행 근거 0**(흐름은 1페이지만 본다) |
+| C-21 | 프로필 편집 저장 경로 | ⚠️ | `profile-edit`·`edit-profile-*` 6종 코드 실재, 흐름 단언 0 — `updateProfile` 왕복 미실행 |
+| C-22 | 펫·게시물 신고 진입점 | ⚠️ | **신규 결함** — `post-report`가 피드에서 렌더되지 않고(`PostCard.tsx:140-149`) `SharedLinkViewer.tsx:93`은 무동작. `public-profile-report`는 코드만 |
+| C-23 | 숏폼 재생 | ⚠️ | 로컬 storage-api 부재로 시드 영상 실재생 0 — 실기 QA |
+| C-24 | 숏폼 업로드 완주 | ⚠️ | 진입점까지만 실행(흐름 09). 재인코딩 → video-ingest → 게시 완주는 실기 |
+| C-25 | 온보딩 handle 실시간 검사 | ⚠️ | 설계 §5.3은 실시간, 코드는 `onEndEditing` — 미해소 |
+| C-26 | 챌린지 상세·목록 화면 | ⚠️ | `ChallengeDetailModal`·`ChallengeListScreen` 구현 완료·testID 8종 실재, **흐름 단언 0**(흐름 08은 캐러셀 참가만) |
 
 ---
 
-## F. Plan FR-01~28 (60.7%)
+## D. 에러 처리 §6.1~§6.3 (83.3% — ✅4 / ⚠️2 / 6항목)
 
-✅ 8: FR-02·03·04·05·06·08·09·17.
-❌ 2: FR-14(푸시 실발송 — cron 0건·FCM 미연동, 이월), **FR-28(초대 게임화 — 초대→펫 연결 경로 0,
-founding_pet 부여 코드 0)**.
-⚠️ 18: 신규 기능(FR-18~27)은 서버 green / 클라 E2E 0의 패턴. 이월 항목(FR-01 소셜 키·FR-12 CI 게이트·
-FR-15 편집 UI·FR-16 계측 키)은 사유 유지. FR-25는 og-card 실검증에도 **AASA·assetlinks가
-placeholder라 universal link 무효**. FR-27은 공식 펫 3마리 시드 완료지만 **시드 게시물 0건**.
+✅ 4: `HANDLE_TAKEN` · `CHALLENGE_CLOSED`(서버 hint + pgTAP + SERVER_CODES 매핑) · 신규 5서비스 Result 규약(throw 0 + vitest `result`·`care-service`·`routine-service`) · §6.3 펫·계정 삭제 시 v2 소셜 자산(pgTAP 05).
 
----
-
-## G. 레이어·컨벤션 (77.8%)
-
-✅ 6: 신규 요소 레이어 배치 전수 일치, **서비스 petId 명시 인자 규칙 전수 준수**(컨텍스트 import 0),
-도메인 순수성, supabase 직접 import 금지, 네이밍, 마이그레이션 RLS 동봉.
-⚠️ throw 금지 룰 부재(D-6) · env 5종 미주입(preflight 실패 상태).
-❌ **conventions.md v2.0 추가분 미반영** — Plan §7.2의 4항목(활성 펫 규칙·신규 에러 코드·태소노미 v2·handle 규칙) 전부.
+| # | 항목 | 판정 | 사유 |
+|---|---|:--:|---|
+| D-5 | `VIDEO_REJECTED` | ⚠️ | 4분기 중 3분기만 실행 검증(61MB 미실행) |
+| D-6 | §6.2 "throw 금지 ESLint·CI 강제" | ⚠️ | **문서에만 존재.** `eslint.config.js`는 domain 순수성(:30-33)·화면의 supabase 직접 import 금지(:40-50)·`no-non-null-assertion`(:63)뿐 |
 
 ---
 
-## 🔴 출시 차단 갭 (게이트 1′ DoD — Plan §4.1 기준, 12건)
+## E. 테스트 계획 §8.1~§8.3 (85.3% — ✅12 / ⚠️5 / 17항목)
+
+✅ 12: pgTAP 01·02·03·05·08·09·10·11·12·13·14·16 + Maestro 01~05·07·08(오늘 재통과).
+
+| # | 항목 | 판정 | 사유 |
+|---|---|:--:|---|
+| E-13 | 영상 검증 경계(61MB·poster) | ⚠️ | 통합 테스트는 atom·61초·비MP4까지 |
+| E-14 | video-ingest EF 통합 상시 실행 | ⚠️ | 로컬 edge-runtime 제약(colima x86_64)으로 CI 정기 실행 아님 |
+| E-15 | 스트릭 타임존 경계 | ⚠️ | pgTAP 12는 연속·공백·가족까지, 23:50/00:10 경계 0건 |
+| E-16 | 흐름 09 재생·업로드 완주 | ⚠️ | 흐름 헤더가 스코프 밖임을 명시(storage 제약) |
+| E-17 | Android 흐름 06 재실행 | ⚠️ | 오늘 스위트는 iOS만 — Android 01~06(`e2e.sh:44-47`) 미실행 |
+
+---
+
+## F. Plan FR-01~28 (82.1% — ✅19 / ⚠️8 / ❌1 / 28항목)
+
+✅ 19: FR-02·03·04·05·06·08·09·12·16·17·19·20·21·23·28 + **FR-10** ▲ · **FR-18** ▲ · **FR-26** ▲ · **FR-27** ▲
+
+| # | 항목 | 판정 | 사유 |
+|---|---|:--:|---|
+| FR-01 | 소셜/이메일 로그인 | ⚠️ | Kakao·Google 키 배선·preflight 통과 / **실계정 로그인 실기 미완주** |
+| FR-07 | 오프라인 루틴 기록 | ⚠️ | 엔진 무수정·흐름 06 존재 / 이번 사이클 Android 미실행 |
+| FR-11 | 신고 3티어·차단·숨기기 | ⚠️ | 숏폼 신고 T1은 흐름 09 실행 / **펫 대상 신고는 진입점 결함(C-22) + pgTAP 0** |
+| FR-13 | 계정 삭제 + Apple revoke | ⚠️ | 가드 흐름 04 green / revoke 실기 미완주 |
+| FR-15 | 예방접종·미용·투약 일정 | ⚠️ | 읽기 경로만 — 등록·편집 UI 0(`care_schedules` 참조가 서비스 계층뿐) |
+| FR-22 | 스트릭 | ⚠️ | pgTAP 12 + 흐름 02 assert / 타임존 경계 미검증(E-15) |
+| FR-24 | 숏폼 | ⚠️ | 업로드 완주 실기(C-24) |
+| FR-25 | 공유 카드·universal link | ⚠️ | AASA·assetlinks 라이브 / 실기 앱 오픈·카톡 크롤러 미검증 |
+| FR-14 | 푸시 알림 | ❌ | push-dispatch는 발송 대상 산출까지. 실발송은 FCM 서비스 계정·APNs `.p8`·pg_cron 3종 외부 대기 |
+
+---
+
+## G. 레이어·컨벤션 §9 (94.4% — ✅8 / ⚠️1 / 9항목)
+
+✅ 8: 신규 요소 레이어 배치 전수 일치 · **서비스 petId 명시 인자 규칙 전수 준수** · 도메인 순수성(eslint :30-33) · 화면의 supabase 직접 import 금지(`features/**` 전수 확인 — supabase import 17파일 전부 `services/`·`__tests__/`) · 네이밍 · 마이그레이션 RLS 동봉 · conventions.md v2.0 반영 · env 주입(preflight 7종 통과).
+
+⚠️ 1: throw 금지 룰 부재(D-6과 동일 원인). 부수 — eslint boundary가 `features/*/components/**`를 미커버(현재 위반 0이지만 가드가 없다).
+
+---
+
+## H. v2.1 보강 — 리디자인·길동물 1급 프로필·이름 규약·테스트 자산 (85.9% — ✅33 / ⚠️13 / 46항목)
+
+Design v2.1이 신설한 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4를 코드와 1:1 대조했다.
+
+### H-1. 이름 규약 §3.5 (✅8 / ⚠️1)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| H-1 | 0031 `animal_aliases` 테이블·행 격리 RLS | ✅ | `0031:14-34`(pk·1~30자·`animal_aliases_own` using=uid / with check=uid+`is_caretaker`·anon revoke) + pgTAP 21(12 assert, 오늘 green) |
+| H-2 | 0031 공동 피드 내용 잠금 트리거 | ✅ | `0031:44-65` `tg_animal_posts_immutable`(body·kind·challenge_id·featured, hint `FORBIDDEN`, service_role 통과) + pgTAP 21 |
+| H-3 | 0032 공용 이름 := handle | ✅ | `0032:91-99` `values (v_handle, v_handle, …)` + pgTAP 21 ⑧ + 시뮬 수동 확인 |
+| H-4 | 0032 handle 이중 네임스페이스·`HANDLE_TAKEN` | ✅ | `0032:78-87`(형식 검사 + pets·community_animals 이중 조회) + pgTAP 21 `create_pet` 공존 |
+| H-5 | 0032 `p_name` → 등록자 별명 upsert | ✅ | `0032:126-131`(`left(trim(),30)`, handle과 같으면 생략, on conflict 갱신) + pgTAP 21 ① + 흐름 11·12 |
+| H-6 | 0032 `due_notifications` 별명 우선 | ⚠️ | `0032:139-152` `coalesce(p.name, al.alias, a.name)` 코드 일치. **pgTAP 19가 별명 분기를 커버하지 않고 발송 경로 실행 0** |
+| H-7 | 0031·0032 3환경 적용 | ✅ | 로컬·preview·production 적용 확인(2026-08-23) |
+| H-8 | 표기 — 등록 폼·지도 핀 | ✅ | `RegisterAnimalScreen.tsx:225-228` · `AnimalMapSection.tsx:105-110`(title·라벨 = `display_name`, `animal-pin-{handle}`) + 흐름 11·12·13·14 |
+| H-9 | 표기 — 공동 프로필·프로필 탭·스위처 + 공용 이름 불변 | ✅ | `AnimalProfileScreen.tsx:242-248,317` · `ProfileScreen.tsx:535-553` · `GlobalPetSwitcher.tsx:121-126` + **흐름 14가 별명 즉시 반영·공용 이름 불변·스위처 라벨 `치즈 (공용 이름 삼색이)(으)로 전환`을 전부 단언** |
+
+### H-2. 조회·캐시 §3.5.4 (✅1 / ⚠️1)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| H-10 | `listNearby`·`listMyCaredAnimals` 계약 + 무효화 5경로 | ✅ | `care-service.ts:177-205,459-496` · 무효화 `DiscoverScreen.tsx:152-175`(등록·목격) `AnimalProfileScreen.tsx:157-161,457-472`(돌봄·별명) + 흐름 14가 "등록 → 스위처 즉시 반영"을 실행 |
+| H-11 | 별명 맵 실패 폴백 | ⚠️ | `care-service.ts:98-101`이 오류를 무시하고 빈 맵 반환(설계대로) — **실패 경로 테스트 0** |
+
+### H-3. 게시물 수정·삭제·인증 게시물 §4.1 (✅3 / ⚠️3)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| H-12 | soft delete(하드 삭제 경로 없음) | ✅ | `feed-service.ts:239-255`(`status='deleted'` + `.eq('actor_user_id')`) + 흐름 08 마지막 블록이 `post-menu` → 2차 확인 → `notVisible`까지 실행 |
+| H-13 | 본문 수정 `EditPostModal` | ⚠️ | `feed-service.ts:226-237` + `EditPostModal.tsx:43-58` 4종 testID 실재. **흐름 단언 0 — 수정 왕복 미실행** |
+| H-14 | `routine_proof` 인증 게시물 | ⚠️ | 경로 구현 완료(`TodayScreen.tsx:251` 프리필 → 인증 모드 편집기 → "미션 인증샷 🐾"). 흐름 02는 `proof-skip`만 타고 **`proof-confirm` 미단언** + 계측 payload 결함(신규 결함 2) |
+| H-15 | `createPost` 오류 한국어화 | ⚠️ | 문구 2종 정확히 일치(`feed-service.ts:175,182`). **설계의 "Sentry 보고 유지"는 실제 no-op** — `MEDIA_REJECTED`가 USER_FACING(`result.ts:73`)이라 `report=false`이고 `:175`는 `reported()` 미적용 |
+| H-16 | `listFollowing` 계약 5조건 | ✅ | `feed-service.ts:82-112`(내 글 포함·featured·`kind<>'short'`·`subject_type='pet'`·keyset 20) + pgTAP 14 ⑤ + 흐름 08 최상단 인증 라벨 |
+| H-17 | `listForYou` 오프셋 + 길동물 RPC 재정의에도 클라 무수정 | ✅ | `feed-service.ts:62-76`(`p_offset`) · 0032 재정의 후에도 `registerAnimal` 시그니처 불변 — 흐름 11·12 green |
+
+### H-4. 행위 주체 / 표시 축 분리 §5.2.1 (✅4)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| H-18 | 3필드 계약(`activePetId`·`activeAnimalId`·`hydrated`)·persist 2키 | ✅ | `active-pet-context.tsx:21-64`(`Promise.all`로 두 키를 모두 로드한 뒤 hydrated), `lib/auth-storage.ts:13` expo-sqlite KV(AsyncStorage 미도입) |
+| H-19 | `setActivePetId`의 animal 축 해제·계측 | ✅ | `:72-90`(animal 키 삭제 + `active_pet_switched`/`active_animal_switched` + `setAnalyticsPetId`, 저장 대기 없음) + qa-switcher |
+| H-20 | 스위처 FAB 명세 | ✅ | `GlobalPetSwitcher.tsx:63-69,157-177`(testID·라벨·`insets.top+8`/`right:16`·40×40·점선 테두리·종 이모지) + 흐름 07·14 |
+| H-21 | 시트 = 절대 배치 오버레이·백드롭 `accessible={false}` | ✅ | `:81-84,178`(zIndex 30, Modal import 0) + `navigation.tsx:45`(탭 네비게이터 위) — **흐름 14가 오버레이 안의 개별 행을 실제로 탭한다**(Modal일 때 접근성 트리가 비던 문제의 회귀 가드) |
+
+### H-5. 디자인 시스템 §5.5 (✅4 / ⚠️1)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| H-22 | 토큰 `theme.ts` | ✅ | `:9-85` 전 값이 설계와 일치(서피스·텍스트·그린·코랄·다크·탭바·radius·shadow·fonts). 잔여: `radius.tab`·`radius.check` 사용처 0 |
+| H-23 | UI 프리미티브 7종 | ✅ | `ui.tsx` Card(:20-37)·PillButton(:41-93)·Chip(:95-136)·SectionTitle(:138)·IconCircle(:142-162)·BottomSheet(:165-189)·ScreenHeader(:192-224) — 명세 수치 전부 일치 |
+| H-24 | `Screen` 인셋 + `PawBackdrop` | ✅ | `Screen.tsx:12,32`(`useSafeAreaInsets`, `insets.top + 6`) · `PawBackdrop.tsx:8-36` — 흐름 08·09의 헤더 탭이 상태바에 떨어지던 결함이 이 변경으로 회복(오늘 green) |
+| H-25 | `SwipeBack` 20pt 스트립·`dx>80` | ⚠️ | `SwipeBack.tsx:13-44` 명세 정확히 일치, 적용 10곳(설계 목록 9 + `RegisterAnimalScreen.tsx:181`). **제스처 실행 근거 0** — Maestro `swipe` 단언이 없다 |
+| H-26 | 아이콘 33종 배럴 + 탭바 | ✅ | `icons.ts` `Ic*` 33개 ↔ `assets/icons/ic-*.svg` 33개 1:1(+MenuIcon·SearchIcon) · `navigation.tsx:21-72` 탭바 수치 전부 일치, 전 흐름이 `TAB_TEST_IDS`로 이동 |
+
+### H-6. 화면별 명세 §5.6 (✅6 / ⚠️3)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| H-27 | 홈 단일 피드(2단계·dedupe·pull-to-refresh) | ✅ | `FeedScreen.tsx:39-98,159-163` + 흐름 07·08 |
+| H-28 | 작성 플로우(FAB → 소스 시트 → 편집 → 완료) | ✅ | 흐름 08이 `compose-fab`→`compose-text`→`post-editor`→`composer-body-input`→`composer-challenge-open`→`composer-submit`→`publish-success`→`publish-home` 완주 |
+| H-29 | ShareSheet · EditPostModal 표면 | ⚠️ | `ShareSheet` 6종 + `EditPostModal` 4종 코드 실재, **흐름 단언 0** — 공유·수정 표면 전체가 미검증 |
+| H-30 | 오늘 탭 리디자인 | ✅ | 펫 카드 세그먼트 진행바(`TodayScreen.tsx:357-395`)·2열 그리드(:331,:409)·완료 시트(:296-320, `isNew && !offline`) + 흐름 01·02 |
+| H-31 | 숏폼 화면·액션 레일 | ✅ | 흐름 09 실탭(좋아요 0→1·댓글·신고 T1·비소유자 `short-menu` 부재) |
+| H-32 | 숏폼 업로드 시트 | ⚠️ | `short-upload-sheet`·`-body`·`-submit` 코드 실재, 실행 0(storage 제약) |
+| H-33 | 발견 탭(지도 카드·배회 마커·등록 카드) | ✅ | 흐름 10·11·12 + vitest `pin-scatter`·`animal-distance`(결정적 경로) |
+| H-34 | 프로필(ManageSheet·헤더·그리드·길동물 변형) | ✅ | 흐름 03·04·05(보호자 설정 경유) · 14(`profile-animal-name` → `profile-open-communal`) |
+| H-35 | 모달 공통(공개 프로필·게시물 상세·챌린지 상세·목록) | ⚠️ | 공개 프로필·`CommentsModal`은 흐름 07·09 실행 / **챌린지 상세·목록 8종 단언 0**(C-26과 동일 원인) |
+
+### H-7. testID 계약 §5.7 (✅1 / ⚠️1)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| H-36 | 계약 표 ↔ 코드 실재 | ✅ | 설계 표의 **162종 전부 코드에 존재**하고, **흐름이 참조하는데 코드에 없는 id 0건**(계약 파손 0). 탭·`backTestID`·`share-${key}` 등은 객체/템플릿 형태로 해소 |
+| H-37 | 흐름 단언 커버리지 | ⚠️ | **94/162(58%)만 흐름이 단언**한다. 미단언 68종의 무게중심: 챌린지 상세·목록 8 · ShareSheet 6 · EditPostModal 4 · 프로필 편집 6 · `proof-confirm` · `care-map`/`care-nearby-error`/`care-nearby-empty` |
+
+### H-8. 조회 실패·모달 규약 §6.4 (✅3 / ⚠️2)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| H-38 | 조회 실패 throw + retry | ⚠️ | throwing queryFn 13곳 확인, 설계가 명시한 5곳(`my-cared-animals` ×2 retry 2 · `care-nearby` retry 3 · `feed` · `comments` · `pets`) 전부 일치. **위반 1건: `GlobalPetSwitcher.tsx:34`의 `['pets']`만 실패를 삼키고 retry 없음** |
+| H-39 | `care-nearby-error` 재시도 오버레이 | ⚠️ | `DiscoverScreen.tsx:78-85`(`isError && !isFetching` / `needsConsent` 분기) 코드 일치, **실행 0** |
+| H-40 | Modal-in-Modal 인셋 | ✅ | `Screen.tsx` + `PublishSuccessScreen`·`BottomSheet`가 insets 직접 적용 — 흐름 08·09 헤더 탭 green |
+| H-41 | 시트 닫힘 → 다음 Modal 250ms | ✅ | `ProfileScreen.tsx:454-458` + 흐름 03·04·05가 ManageSheet → 다음 Modal 연속 통과 |
+| H-42 | 접근성 규약(백드롭 `accessible=false` · testID Text 중첩 금지 · 키보드 위 입력 바) | ✅ | `ui.tsx:181` · `GlobalPetSwitcher.tsx:84` · `TodayScreen` 펫 카드 · `CommentsModal.tsx:78`(iOS padding) + 흐름 01·02·09·14 |
+
+### H-9. 테스트 자산 §8.4 (✅3 / ⚠️1)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| H-43 | Maestro 13흐름 구성·green | ✅ | `scripts/e2e.sh:37-42` iOS 13(01~05·07~14) / `:44-47` Android 6(01~06) / `qa-switcher`는 스위트 밖 — **2026-08-23 iOS 13/13 green** |
+| H-44 | pgTAP 21파일 plan 224 | ⚠️ | 파일·plan 합계가 설계와 정확히 일치(01~16=122, 17=39·18=25·19=14·20=12·21=12). **오늘 실행은 17~21의 102 ok뿐** — `supabase test db`가 docker 마운트로 막혀 전 파일 회귀 미실행 |
+| H-45 | vitest 18파일 | ✅ | 설계가 나열한 18개 파일명 전수 일치 — **113 passed / 8 skipped** |
+| H-46 | 실행 규약 문서화 | ✅ | `e2e.sh` + `.maestro/README.md`의 6항(리셋 SQL·세션 리셋 선종료·위치 권한·OTP 서버·부분 실행 시 01 선행·storage 제약)이 실제 스크립트와 일치 |
+
+---
+
+## 🔴 출시 차단 갭 (Plan §4.1 DoD 기준 — 잔여 5건)
 
 | # | 갭 | 성격 |
 |:--:|---|---|
-| 1 | **영상 위치 메타 검증 실행 0** — `video-ingest` atom 거부·60s·60MB 전부 코드만. 스토어 심사·프라이버시 직결 | 개발 |
-| 2 | ~~CI EXIF 게이트 실패 지속~~ → **완결(Act-5)**: Act-1 수정이 push로 처음 실행돼 CI #9 green — serve 경로 EXIF 게이트 실통과 | ✅ |
-| 3 | ~~공식 시드 게시물 0건~~ → **해소(Act-3)**: 0021 원격 적용(preview·production) + 실조회 검증 | ✅ |
-| 4 | ~~계측 미가동~~ → **해소(Act-3)**: 키 배선 + capture 실수신 + short_viewed 발행 — 앱 발화 회귀는 다음 재빌드 | ✅ |
-| 5 | ~~crash-free 측정 불가~~ → **해소(Act-3)**: pawcket-mobile DSN 배선 + store 실수신 | ✅ |
-| 6 | **UGC 영상 신고 QA 0 + 펫 신고 UI 부재** | 개발 |
-| 7 | ~~universal link 무효~~ → **해소(Act-3)**: AASA `D77K3TG9LL` + assetlinks SHA256(EAS 키스토어 신규 생성) 모두 실값 배포·라이브 확인 + associatedDomains 배선. 실기 검증만 TestFlight/실기 빌드 대기 | ✅ |
-| 8 | 푸시 실발송 미구현 (이월) | 개발+외부 |
-| 9 | 초대 게임화·Founding Pets 미구현 (FR-28) | 개발 |
-| 10 | **Maestro 07~09 미작성** — 신규 소셜 기능 전부 E2E 근거 0 | 개발 |
-| 11 | Kakao·Google 키 미배선·Apple revoke 실기 미완주 (이월) | 외부 |
-| 12 | 법무(OQ-1·OQ-3)·운영 모더레이션 가이드 미확정 (이월) | 코드 외 |
+| 1 | ~~영상 위치 메타 검증 실행 0~~ → **해소(Act-1)**: `©xyz` atom·60초·비MP4 거부 통합 테스트 실행. 잔여 61MB·poster는 🟡 | ✅ |
+| 2 | ~~CI EXIF 게이트 실패~~ → **해소(Act-5)** | ✅ |
+| 3 | ~~공식 시드 게시물 0건~~ → **해소(Act-3)** | ✅ |
+| 4·5 | ~~계측·crash-free 미가동~~ → **해소(Act-3)** | ✅ |
+| 6 | **UGC 신고 — 숏폼 T1은 흐름 09로 실행 / 펫·게시물 신고 진입점은 결함 상태**(C-22: 피드에서 `post-report` 미렌더, `SharedLinkViewer` 무동작) | 개발 |
+| 7 | ~~universal link 무효~~ → **해소(Act-3)**, 실기 검증만 잔여(#15에 묶임) | ✅ |
+| 8 | 푸시 실발송 미구현 — FCM 서비스 계정·APNs `.p8`·pg_cron 3종 외부 대기 | 개발+외부 |
+| 9·10 | ~~초대 게임화·Maestro 07~09~~ → **해소(Act-4·Act-2)**, 현재 13흐름 green | ✅ |
+| 11 | Apple revoke·Kakao/Google 실계정 로그인 실기 미완주 | 외부 |
+| 12 | 법무(OQ-1·OQ-3)·운영 모더레이션 가이드 미확정 | 코드 외 |
+| 13·14 | ~~퍼널 측정 불가~~·~~og-card text/html~~ → **해소(Act-5·v2.5.0)** | ✅ |
+| 15 | **신규 — EAS Free plan iOS 빌드 쿼터 소진(2026-09-01 리셋)**. 리디자인·길동물 1급 프로필·0031/0032가 전부 main에만 있고 **preview 바이너리에 없다** → 실기 QA 자체가 막혀 있고, 아래 "실기·외부 의존" 갭 전부가 이 한 건에 묶인다 | 외부(계정·비용) |
 
 ---
 
-## 🟡 QA 전 권장 (15건)
+## 잔여 갭 — 처리 축별 분류
 
-pgTAP 12_streak(4시나리오)·13_badges(4분기)·05 v2 자산 확장·09 감소 assert /
-XP 토스트·For You 무한 스크롤·전역 펫 스위처+주체 표시·Today 컨텍스트 연동·프로필 편집 버튼 /
-숏폼 공유 버튼+백그라운드 정지 / 펫 신고 진입점 / 발견 종 검색 / og-card `/p/{id}` 실검증 /
-conventions.md 갱신 / Android flow 06 재실행
+### ① 코드로 닫을 수 있음 (실기·외부 의존 없음)
 
-## 🔵 백로그
+| 우선 | 갭 | 다음 행동 |
+|:--:|---|---|
+| 1 | 스위처 `['pets']` 쿼리가 실패를 삼킨다(§6.4 위반) | `GlobalPetSwitcher.tsx:34`를 `throw new Error(result.error.message)` + `retry: 2`로 — 같은 파일 `:44`가 이미 정답 형태다 |
+| 2 | `routine_proof_posted{routine_label}`이 항상 null | `TodayScreen.tsx:452`에 `info.challengeTitle` 대신 `proofRoutine`(:232에서 세운 미션 라벨)을 넘긴다 |
+| 3 | 게시물·펫 신고 진입점 부재(C-22·FR-11) | `PostCard.tsx:140-149`의 `onShare` 배타 조건 제거(또는 `SharedLinkViewer`에 ReportSheet 마운트) + `public-profile-report` 흐름 단언 |
+| 4 | 흐름 미단언 68종(H-37) | 흐름 08에 챌린지 상세·목록 8종 + `proof-confirm`, 흐름 09에 ShareSheet 6종, 신규 흐름 15에 EditPostModal·프로필 편집 |
+| 5 | pgTAP 공백 3종(A-18·A-19·A-20) | `check_handle` 가용/중복·형식 · comments `author_pet_id` 정책 · `reports target_type='pet'` |
+| 6 | `due_notifications` 별명 우선 분기 미검증(H-6) | pgTAP 19에 "수신자 별명 > 공용 이름" 케이스 추가 |
+| 7 | 스트릭 타임존 경계(E-15·FR-22) | pgTAP 12에 23:50/00:10 케이스 |
+| 8 | 0019 숏폼 DDL 제약(A-20) | `media_type` check·`duration_seconds` 범위·`poster_path` |
+| 9 | throw 금지 ESLint 룰 부재(D-6·G) | `no-restricted-syntax`로 services 계층 `ThrowStatement` 금지 + boundary에 `features/*/components/**` 추가 |
+| 10 | `MEDIA_REJECTED` Sentry 보고(H-15) | 설계 문구를 정정하거나 `report: true`로 — 지금은 문서와 코드가 서로 다른 말을 한다 |
+| 11 | `SwipeBack` 제스처 미검증(H-25) | 흐름 하나에 `swipe` 스텝 추가(가장자리 20pt에서 시작) |
+| 12 | `care-nearby-error` 오버레이 미실행(H-39) | 흐름 10에서 좌표 없이 진입시켜 오류 분기 단언 |
+| 13 | For You 무한 스크롤 미실행(C-20) | 흐름 07에 스크롤 + 2페이지 유입 단언 |
+| 14 | 온보딩 handle 실시간 검사(C-25) | `onEndEditing` → debounce 입력 검사(설계 §5.3) |
 
-For You keyset 정합·MV 전환 기준 / video-ingest poster(사양 변경 확정 시 설계 역동기화) /
-claim_badges manual 분기(Founding) / throw 금지 eslint 룰 신설 / reports pet 운영 판정 경로 /
-프로필 나이·친구 수 / 발견 탭 전용 아이콘 / **설계 역동기화 3건**(poster 클라 위임·For You 커서·claim_badges 목록)
+### ② 실기·외부 의존 (코드로 못 닫는다 — 전부 🔴#15 뒤에 줄 서 있다)
+
+- **EAS iOS 빌드 쿼터(2026-09-01 리셋 또는 플랜 업그레이드)** — 아래 전부의 선행 조건
+- 사진·영상 업로드 완주(C-24·E-16·B-10 61MB) · 숏폼 재생(C-23) — 로컬 스택에 storage-api·edge-runtime이 없다
+- 소셜 로그인 Kakao·Google·Apple 실계정(FR-01) · Apple revoke(FR-13)
+- universal link 앱 오픈·카톡 크롤러 OG 파싱(FR-25·B-11)
+- 푸시 실발송 — FCM 서비스 계정 키·APNs `.p8`·`pg_cron`+`CRON_SECRET`(FR-14, 유일한 ❌)
+- pgTAP 21파일 전체 회귀(H-44) — `supabase test db`의 docker 마운트
+- Android 흐름 06 재실행(E-17·FR-07)
+
+### ③ 법무·운영
+
+- OQ-1·OQ-3 법무 확정, 운영 모더레이션 가이드(🔴#12)
+- `reports target_type='pet'`의 T2 운영 판정 경로(FR-11) — 스키마는 수용, 운영 규칙 미확정
+- FR-15 일정 등록·편집 UI는 제품 우선순위 결정 대기(Plan에서 "후순위"로 명시)
 
 ---
 
-## 출시까지의 최단 경로
+## 90%까지의 산술
 
-1. **검증 인프라 복구 (반나절, 🔴#1·#2 동시 해소)** — config.toml 함수별 선언(또는 main 라우터)로
-   edge_runtime 활성 → CI EXIF green 복구 → `©xyz` atom 픽스처로 video-ingest 거부 테스트 + og-card 통합 테스트
-2. **DB 검증 보강 (하루)** — pgTAP 12·13 신설 + 05·09 확장 (FR-21·22 ✅ 전환)
-3. **콜드스타트·계측 (하루, 출시 판정 직결)** — 0021 공식 게시물 시드(🔴#3), 태소노미 v2 완결 +
-   PostHog·Sentry 키 배선 → preflight 통과(🔴#4·#5)
-4. **E2E (이틀)** — 흐름 07·08·09 신규 + 02에 XP·스트릭 assert(토스트 구현 선행), Android 06 재실행(🔴#10)
-5. **외부 의존 병행** — AASA 값 2개(🔴#7), Kakao·Google 키(🔴#11), FCM+cron(🔴#8), 법무·운영(🔴#12)
-
-1~4 완주 시 C·E가 44% → 70%대로 올라 **총괄 75% 부근**. 90% 게이트는 외부 의존 5건(#7~#12)
-해소 없이는 산술적으로 도달 불가다.
+현재 86.8%(141.5/163). 90% = 146.7점 → **+5.2점**이 필요하다. ①의 코드 갭은 대부분 ⚠️→✅ 0.5점짜리라 **①에서 10~11건을 닫으면 90%를 넘긴다** — ②의 실기 벨트를 기다리지 않고도 도달 가능한 구간이다. 반대로 ②는 13건 전부가 EAS 쿼터 뒤에 있어 지금은 손댈 수 없다. **다음 Act의 본체는 ① 상위 6건(신규 결함 3건 + 흐름 단언 + pgTAP 공백)이다.**
 
 ---
 
@@ -428,6 +568,7 @@ claim_badges manual 분기(Founding) / throw 금지 eslint 룰 신설 / reports 
 
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
+| 2.6.0 | 2026-08-23 | **Design v2.1 기준 재산정 — 82.5% → 86.8%** (분모 117 → 163). 신규 카테고리 H(v2.1 보강 46항목: 이름 규약 0031/0032·게시물 수정/삭제·활성 펫 축 분리·디자인 시스템·화면별 명세·testID 계약·조회 실패 규약·테스트 자산) 추가 + 기존 117항목 전수 재검증으로 ⚠️→✅ 9건. 실행 근거: Maestro iOS 13/13 green·pgTAP 17~21 102 ok·vitest 113/8·0032 3환경 적용·시뮬 수동 확인. 신규 결함 3건(스위처 `['pets']` 실패 삼킴·`routine_proof_posted` payload·`post-report` 미노출), 설계 역동기화 6건, testID 계약 162종 파손 0건·흐름 단언 94/162. 본문 A~G 항목표를 v2.1.0 이후 처음으로 실제 판정과 재동기화 | gap-detector + 메인 세션 코드 재확인 |
 | 2.5.0 | 2026-08-16 | **QA 대행 — 81.2 → 82.5%** (⚠️→✅ 3건: FR-16 공통 속성 실확인·C-22 전환 실행·FR-28 딥링크 클레임 완주). 신규 🔴#14: og-card text/html이 플랫폼에서 text/plain 강제(첫 배포부터) — Vercel 이전 필요. 접근성 병합 실결함 1건 수정 | 메인 세션 (QA 대행) |
 | 2.4.2 | 2026-08-16 | **Act-5 — 81.2% 유지, 🔴 3건 해소(#13·#9·#10 정리)**. 태소노미 v2 완결(서버 발행 2종 + pgTAP 16 신설 6/6), 계측 환경 분리(env 속성·Sentry environment), 흐름 09 실탭 재작성(8/8 재통과), 0022 회귀 가드. pgTAP 16파일 122 assertion. 잔여 ⚠️의 점수 이동은 실기 QA 의존 | 메인 세션 (Act-5) |
 | 2.4.1 | 2026-08-15 | **전면 재스캔 — 82.9% → 81.2%** (✅→⚠️ 4건: FR-16·C-22·주체 표시·E-17). 신규 🔴#13(first_reaction_received 부재 = 퍼널 측정 불가), 미푸시 31커밋(CI 미검증), preview/production 계측 키 미분리 적발. targeted 재산정의 편향(존재=근거)을 전수 대조가 교정 | gap-detector (전면 재스캔) |

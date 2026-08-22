@@ -35,7 +35,7 @@
   "primaryFeature": "pawcket",
   "features": {
     "pawcket": {
-      "phase": "design",
+      "phase": "check",
       "startedAt": "2026-08-06T13:00:00.000Z",
       "documents": {
         "plan": "docs/01-plan/features/pawcket.plan.md",
@@ -48,19 +48,21 @@
       "phaseNumber": 3,
       "lastFile": "/Volumes/DevSSD/dev/lobit/vitest.config.ts",
       "timestamps": {
-        "lastUpdated": "2026-08-23T03:05:00.000Z",
+        "lastUpdated": "2026-08-23T03:40:00.000Z",
         "reportAt": "2026-08-23T02:40:00.000Z",
-        "designAt": "2026-08-23T03:05:00.000Z"
+        "designAt": "2026-08-23T03:05:00.000Z",
+        "checkAt": "2026-08-23T03:40:00.000Z"
       },
-      "previousPhase": "report",
+      "previousPhase": "design",
       "autoAdvanced": true,
-      "matchRate": 82.5,
+      "matchRate": 86.8,
       "iterationCount": 5,
-      "lastAnalysis": "2026-08-13",
+      "lastAnalysis": "2026-08-23",
       "reportVersion": "0.2",
       "reportNote": "Match Rate 82.5% (<90% 게이트) — Design v2.x 갱신 후 재산정 필요; 보고서는 현황 결산",
       "designVersion": "2.1",
-      "nextStep": "/pdca analyze pawcket — Design v2.1 기준 재산정"
+      "nextStep": "/pdca iterate pawcket — 코드로 닫히는 갭(스위처 pets 쿼리 retry·routine_proof 계측 라벨·post-report 버튼·testID 단언·pgTAP 보강)",
+      "analysisVersion": "2.6.0"
     },
     "mobile": {
       "phase": "do",
@@ -3965,6 +3967,13 @@
       "phase": "design",
       "at": "2026-08-23T03:05:00.000Z",
       "note": "Design v2.1 — 리디자인 P0~P6·길동물 1급 프로필·0031/0032 이름 규약·E2E testID 계약·테스트 자산 반영(+298줄)"
+    },
+    {
+      "feature": "pawcket",
+      "phase": "check",
+      "at": "2026-08-23T03:40:00.000Z",
+      "matchRate": 86.8,
+      "note": "analysis v2.6.0 — Design v2.1 기준 163항목(✅121/⚠️41/❌1), 82.5→86.8"
     }
   ]
 }
