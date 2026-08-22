@@ -8,9 +8,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { routineService } from '../services/routine-service-instance';
 import type { Routine } from '../services/routine-service';
 import { RoutineCard } from '../components/RoutineCard';
-import { Composer } from '@/features/feed/components/Composer';
-import { feedService } from '@/features/feed/services/feed-service';
-import { pickPhoto } from '@/lib/pick-photo';
+import { PostEditorScreen, type ComposeInitial, type PostedInfo } from '@/features/feed/compose/PostEditorScreen';
+import { PublishSuccessScreen } from '@/features/feed/compose/PublishSuccessScreen';
 import { track } from '@/services/analytics';
 import { Center } from '@/components/Center';
 import { Screen } from '@/components/Screen';
@@ -58,7 +57,9 @@ export function TodayScreen() {
   // 미션 완료 팝업 (2026-08-21 사용자 결정: 완료마다 인증하기/건너뛰기를 묻는다).
   // 값 = 방금 완료한 미션 이름. XP 안내도 이 팝업이 겸한다(별도 토스트 없음).
   const [proofRoutine, setProofRoutine] = useState<string | null>(null);
-  const [proofPosting, setProofPosting] = useState(false);
+  // "오늘 기록하기" → 편집 화면(인증 모드) → 등록 완료 화면
+  const [compose, setCompose] = useState<ComposeInitial | null>(null);
+  const [posted, setPosted] = useState<PostedInfo | null>(null);
 
   // 알림 권한: 필요성 설명 후 요청 (PRD 8.4). 노출 여부는 user_settings에 영구 저장 —
   // 거절한 사용자에게 재노출하지 않는다 (Act-3, 설계 §5.1 프롬프트 1회 원칙)
@@ -241,28 +242,15 @@ export function TodayScreen() {
     queryClient.invalidateQueries({ queryKey: ['queue-pending'] });
   };
 
-  // 인증샷 게시 — kind='routine_proof'로 표시해 이후 자동 릴스(게이트 2)가 선별한다
-  const postProof = async () => {
-    if (proofPosting) return;
-    const uri = await pickPhoto();
-    if (!uri) return;
-    setProofPosting(true);
+  // 인증샷 게시 — 편집 화면을 인증 모드(kind='routine_proof')로 연다. 사진이 쌓이면
+  // 이후 자동 릴스(게이트 2)의 재료가 된다.
+  const postProof = () => {
     const mission = proofRoutine;
-    const result = await feedService.createPost({
-      body: `오늘의 미션 완료! 📸${mission ? ` (${mission})` : ''}`,
-      petId: pet.id,
-      photo: { uri },
-      kind: 'routine_proof',
-    });
-    setProofPosting(false);
-    if (!result.ok) {
-      Alert.alert('게시하지 못했어요', result.error.message);
-      return;
-    }
-    track('routine_proof_posted', { routine_label: mission });
     setProofRoutine(null);
-    queryClient.invalidateQueries({ queryKey: ['feed'] });
-    queryClient.invalidateQueries({ queryKey: ['pet-posts', pet.id] });
+    setCompose({
+      kind: 'routine_proof',
+      body: `오늘의 미션 완료! 📸${mission ? ` (${mission})` : ''}`,
+    });
   };
 
   // 완료 취소 — 본인 기록·24h 창은 서버가 강제, UI는 확인만 (Act-4 결정: 게이트 1 포함)
@@ -312,14 +300,11 @@ export function TodayScreen() {
             </Text>
             <Pressable
               style={styles.proofConfirm}
-              onPress={() => void postProof()}
-              disabled={proofPosting}
+              onPress={postProof}
               testID="proof-confirm"
               accessibilityRole="button"
             >
-              <Text style={styles.proofConfirmText}>
-                {proofPosting ? '게시 중…' : '미션 완료 인증하기'}
-              </Text>
+              <Text style={styles.proofConfirmText}>오늘 기록하기</Text>
             </Pressable>
             <Pressable
               style={styles.proofSkip}
@@ -336,9 +321,6 @@ export function TodayScreen() {
         data={routines}
         keyExtractor={(r) => r.id}
         contentContainerStyle={styles.content}
-        // 작성창(TextInput)이 헤더에 있다 — 기본값이면 키보드가 떠 있을 때 첫 탭이
-        // 키보드 해제에 먹혀 게시 버튼을 두 번 눌러야 한다 (등록 화면과 같은 함정)
-        keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <>
             {(pendingQuery.data ?? 0) > 0 && (
@@ -385,9 +367,6 @@ export function TodayScreen() {
                 </View>
               </View>
             </Pressable>
-
-            {/* 작성창 — 홈에서 이주 (2026-08-21 사용자 결정: 기록하는 곳에 작성이 선다) */}
-            <Composer />
 
             <View style={styles.sectionRow}>
               <Text style={styles.sectionTitle}>오늘의 미션</Text>
@@ -440,6 +419,25 @@ export function TodayScreen() {
             )}
           </>
         }
+      />
+      <PostEditorScreen
+        initial={compose}
+        onClose={() => setCompose(null)}
+        onPosted={(info) => {
+          setCompose(null);
+          track('routine_proof_posted', { routine_label: info.challengeTitle });
+          queryClient.invalidateQueries({ queryKey: ['feed'] });
+          queryClient.invalidateQueries({ queryKey: ['pet-posts', pet.id] });
+          setPosted(info);
+        }}
+      />
+      <PublishSuccessScreen
+        visible={posted != null}
+        petName={pet.name}
+        challengeTitle={posted?.challengeTitle ?? null}
+        isProof
+        onHome={() => setPosted(null)}
+        onViewPost={() => setPosted(null)}
       />
     </Screen>
   );

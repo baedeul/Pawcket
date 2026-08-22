@@ -1,17 +1,21 @@
-// Presentation: 게시물 카드 — 홈 피드와 단일 게시물 화면이 함께 쓴다 (Design §4-3)
+// Presentation: 게시물 카드 — 홈 피드·단일 게시물 화면이 함께 쓴다 (Design §4-3, 2026-08-22 리디자인)
 //
-// FeedScreen 안에 있던 것을 꺼냈다. 공유 링크(`/p/{id}`)로 들어온 게시물을 보여주려면
-// 같은 카드가 두 곳에 필요한데, 화면 안에 있으면 복사본이 생기고 둘이 갈라진다.
-// (설계 §4-3이 "PostCard를 추출해 공유"라고 적어 둔 자리다.)
-//
+// 시안: 흰 라운드 카드, 코랄 틴트 발자국 아바타(사진 없을 때), 이름+@handle, 본문,
+// 액션 행 = 좋아요·댓글(왼쪽) / 저장·공유(오른쪽). 신고는 공유 시트 안으로 들어갔다.
 // 이 컴포넌트는 조회를 하지 않는다 — 좋아요·저장 상태와 콜백을 전부 밖에서 받는다.
-// 화면마다 다른 목록 쿼리를 갖고 있고, 그 캐시 무효화도 화면이 알아야 하기 때문이다.
 import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { feedService } from '../services/feed-service';
 import type { Post } from '../services/feed-service';
-import { MenuIcon } from '@/components/icons';
-import { colors, fonts } from '@/theme';
+import {
+  IcBookmark,
+  IcComment,
+  IcHeart,
+  IcHeartFilled,
+  IcPaw,
+  IcShare,
+  MenuIcon,
+} from '@/components/icons';
+import { colors, fonts, radius, shadow } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
 
@@ -23,7 +27,9 @@ export function PostCard({
   onComments,
   onReport,
   onAuthorPress,
-  onChanged,
+  onShare,
+  onSave,
+  onPressBody,
   isOwn = false,
   onDelete,
   onEdit,
@@ -33,15 +39,24 @@ export function PostCard({
   saved: boolean;
   onLike: () => void;
   onComments: () => void;
+  /** 신고 — 공유 시트가 없는 호출부(단일 게시물 뷰어)를 위해 남긴다 */
   onReport: () => void;
   onAuthorPress: () => void;
-  onChanged: () => void;
+  /** 호환용 — 카드는 더 이상 직접 뮤테이션하지 않는다(저장은 onSave) */
+  onChanged?: () => void;
+  /** 공유 시트 열기 — 없으면 신고 버튼을 그대로 노출한다 */
+  onShare?: () => void;
+  /** 저장 토글 — 없으면 feedService 직접 호출 대신 비활성 */
+  onSave?: () => void;
+  /** 카드 본문 탭 → 게시물 상세 */
+  onPressBody?: () => void;
   /** 내 게시물이면 우측 하단에 소유자 메뉴(수정·삭제)가 뜬다 */
   isOwn?: boolean;
   onDelete?: () => void;
   onEdit?: () => void;
 }) {
   const media = post.post_media[0];
+  const avatar = post.author_pet?.avatar_path ?? null;
   return (
     <View style={styles.card}>
       <Pressable
@@ -50,59 +65,92 @@ export function PostCard({
         accessibilityRole="button"
         accessibilityLabel={post.author_pet ? `${post.author_pet.name} 프로필 보기` : undefined}
       >
-        <Text style={styles.authorName}>
-          {post.author_pet ? `${post.author_pet.name}` : '삭제된 프로필'}
-        </Text>
-        {post.author_pet && <Text style={styles.authorHandle}>@{post.author_pet.handle}</Text>}
+        {avatar ? (
+          <Image source={{ uri: MEDIA_BASE + avatar }} style={styles.avatar} />
+        ) : (
+          <View style={[styles.avatar, styles.avatarPaw]}>
+            <IcPaw width={22} height={22} color={colors.coral} />
+          </View>
+        )}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.authorName}>
+            {post.author_pet ? `${post.author_pet.name}` : '삭제된 프로필'}
+          </Text>
+          {post.author_pet && <Text style={styles.authorHandle}>@{post.author_pet.handle}</Text>}
+        </View>
       </Pressable>
-      {post.challenge && (
-        <Text style={styles.challengeLabel}>🏆 {post.challenge.title} 인증</Text>
-      )}
-      {media && (
-        <Image
-          source={{ uri: MEDIA_BASE + media.storage_path }}
-          style={styles.image}
-          resizeMode="cover"
-        />
-      )}
-      {post.body != null && <Text style={styles.body}>{post.body}</Text>}
+      <Pressable onPress={onPressBody} disabled={!onPressBody} accessible={false}>
+        {post.challenge && (
+          <Text style={styles.challengeLabel}>🏆 {post.challenge.title} 인증</Text>
+        )}
+        {media && (
+          <Image
+            source={{ uri: MEDIA_BASE + media.storage_path }}
+            style={styles.image}
+            resizeMode="cover"
+          />
+        )}
+        {post.body != null && <Text style={styles.body}>{post.body}</Text>}
+      </Pressable>
       <View style={styles.actions}>
-        <Pressable style={styles.actionButton} onPress={onLike}>
-          <Text style={[styles.actionText, liked && styles.actionLiked]}>
-            {liked ? '♥' : '♡'} {post.like_count}
-          </Text>
-        </Pressable>
-        <Pressable style={styles.actionButton} onPress={onComments}>
-          <Text style={styles.actionText}>💬 {post.comment_count}</Text>
-        </Pressable>
         <Pressable
           style={styles.actionButton}
-          onPress={async () => {
-            await feedService.toggleSave(post.id);
-            onChanged();
-          }}
-        >
-          <Text style={[styles.actionText, saved && styles.actionSaved]}>
-            {saved ? '★ 저장됨' : '☆ 저장'}
-          </Text>
-        </Pressable>
-        <Pressable style={styles.actionButton} onPress={() => void feedService.sharePost(post)}>
-          <Text style={styles.actionText}>공유</Text>
-        </Pressable>
-        <Pressable
-          style={styles.actionButton}
-          onPress={onReport}
-          testID="post-report"
+          onPress={onLike}
           accessibilityRole="button"
-          accessibilityLabel="이 게시물 신고"
+          accessibilityLabel={`좋아요 ${post.like_count}`}
         >
-          <Text style={styles.actionText}>신고</Text>
+          {liked ? (
+            <IcHeartFilled width={22} height={22} color={colors.coral} />
+          ) : (
+            <IcHeart width={22} height={22} color={colors.textSecondary} />
+          )}
+          <Text style={[styles.actionText, liked && styles.actionLiked]}>{post.like_count}</Text>
         </Pressable>
-        {/* 소유자 메뉴 — 제일 오른쪽 하단. 수정은 내용만 바꾸고, 삭제는 soft delete라
-            복구 여지가 있지만 사용자에겐 사라지는 행동이므로 확인을 거친다. */}
+        <Pressable
+          style={styles.actionButton}
+          onPress={onComments}
+          accessibilityRole="button"
+          accessibilityLabel={`댓글 ${post.comment_count}`}
+        >
+          <IcComment width={22} height={22} color={colors.textSecondary} />
+          <Text style={styles.actionText}>{post.comment_count}</Text>
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        {onSave && (
+          <Pressable
+            style={styles.actionButton}
+            onPress={onSave}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? '저장됨' : '저장'}
+          >
+            <IcBookmark width={22} height={22} color={saved ? colors.primary : colors.textSecondary} />
+          </Pressable>
+        )}
+        {onShare ? (
+          <Pressable
+            style={styles.actionButton}
+            onPress={onShare}
+            testID="post-share"
+            accessibilityRole="button"
+            accessibilityLabel="공유"
+          >
+            <IcShare width={22} height={22} color={colors.textSecondary} />
+          </Pressable>
+        ) : (
+          <Pressable
+            style={styles.actionButton}
+            onPress={onReport}
+            testID="post-report"
+            accessibilityRole="button"
+            accessibilityLabel="이 게시물 신고"
+          >
+            <Text style={styles.actionText}>신고</Text>
+          </Pressable>
+        )}
+        {/* 소유자 메뉴 — 제일 오른쪽. 수정은 내용만 바꾸고, 삭제는 soft delete */}
         {isOwn && onDelete && (
           <Pressable
-            style={[styles.actionButton, styles.menuButton]}
+            style={styles.actionButton}
             testID="post-menu"
             accessibilityRole="button"
             accessibilityLabel="내 게시물 관리"
@@ -122,7 +170,7 @@ export function PostCard({
               ])
             }
           >
-            <MenuIcon width={18} height={18} color={colors.textSecondary} />
+            <MenuIcon width={20} height={20} color={colors.textSecondary} />
           </Pressable>
         )}
       </View>
@@ -132,26 +180,28 @@ export function PostCard({
 
 const styles = StyleSheet.create({
   card: {
+    marginHorizontal: 16,
+    marginBottom: 14,
     padding: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.cardBorder,
-    backgroundColor: colors.bg,
+    borderRadius: radius.cardLg,
+    backgroundColor: colors.card,
+    ...shadow.card,
   },
-  authorRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginBottom: 8 },
-  authorName: { fontSize: 14, fontFamily: fonts.bold, color: colors.textPrimary },
-  authorHandle: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  avatar: { width: 44, height: 44, borderRadius: 22 },
+  avatarPaw: { backgroundColor: colors.coralSoft, alignItems: 'center', justifyContent: 'center' },
+  authorName: { fontSize: 16, fontFamily: fonts.bold, color: colors.textPrimary },
+  authorHandle: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 1 },
   challengeLabel: {
     fontSize: 12,
     fontFamily: fonts.medium,
     color: colors.primaryDeep,
-    marginBottom: 6,
+    marginBottom: 8,
   },
-  image: { width: '100%', aspectRatio: 1, borderRadius: 12, backgroundColor: colors.checkIdle },
-  body: { fontSize: 15, fontFamily: fonts.regular, marginTop: 8, color: colors.textPrimary },
-  actions: { flexDirection: 'row', gap: 16, marginTop: 8, alignItems: 'center' },
-  actionButton: { paddingVertical: 4 },
-  menuButton: { marginLeft: 'auto' },
+  image: { width: '100%', aspectRatio: 1, borderRadius: 20, backgroundColor: colors.checkIdle },
+  body: { fontSize: 15, lineHeight: 23, fontFamily: fonts.regular, marginTop: 10, color: colors.textPrimary },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 12 },
+  actionButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
   actionText: { fontSize: 14, fontFamily: fonts.medium, color: colors.textSecondary },
   actionLiked: { color: colors.coral },
-  actionSaved: { color: colors.primary },
 });

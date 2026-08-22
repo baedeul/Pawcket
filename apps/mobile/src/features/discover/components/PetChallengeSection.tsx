@@ -17,11 +17,12 @@ import { useActivePet } from '@/features/pets/active-pet-context';
 import { PetPublicProfileModal } from '@/features/pets/components/PetPublicProfileModal';
 import { petService } from '@/features/pets/services/pet-service';
 import type { PetPublicProfile } from '@/features/pets/services/pet-service';
+import { ScreenHeader } from '@/components/ui';
 import { colors, fonts, radius } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
 
-export function PetChallengeSection() {
+export function PetChallengeSection({ onClose }: { onClose?: () => void } = {}) {
   const queryClient = useQueryClient();
   const { activePetId } = useActivePet();
   const [query, setQuery] = useState('');
@@ -99,6 +100,7 @@ export function PetChallengeSection() {
 
   return (
     <>
+      {onClose && <ScreenHeader title="검색" onBack={onClose} backTestID="home-search-close" />}
       <FlatList
         data={listData}
         keyExtractor={(p) => p.id}

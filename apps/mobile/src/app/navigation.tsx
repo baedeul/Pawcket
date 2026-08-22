@@ -12,23 +12,18 @@ import { TodayScreen } from '@/features/routines/screens/TodayScreen';
 import { ProfileScreen } from '@/features/pets/screens/ProfileScreen';
 import { DiscoverScreen } from '@/features/discover/screens/DiscoverScreen';
 import { ShortsScreen } from '@/features/shorts/screens/ShortsScreen';
-import {
-  TabCareIcon,
-  TabFeedIcon,
-  TabProfileIcon,
-  TabReelsIcon,
-  TabTodayIcon,
-} from '@/components/icons';
+import { IcCalendar, IcHome, IcPerson, IcPlay, SearchIcon } from '@/components/icons';
 import { colors, fonts } from '@/theme';
 
 const Tab = createBottomTabNavigator();
 
+// 2026-08-22 리디자인: 아웃라인 아이콘(홈·달력·재생·돋보기·사람), 크림 탭바, 활성 그린
 const TAB_ICONS: Record<string, FC<SvgProps>> = {
-  홈: TabFeedIcon,
-  오늘: TabTodayIcon,
-  숏폼: TabReelsIcon,
-  발견: TabCareIcon, // TODO(P5): 발견 전용 아이콘으로 교체 (Figma 자산 추가 필요)
-  프로필: TabProfileIcon,
+  홈: IcHome,
+  오늘: IcCalendar,
+  숏폼: IcPlay,
+  발견: SearchIcon,
+  프로필: IcPerson,
 };
 
 /** E2E 선택자 (.maestro/flows) — 라우트 표시명이 바뀌어도 흐름이 깨지지 않도록 코드로 고정한다 */
@@ -57,15 +52,29 @@ export function MainTabs({ initialTab = '홈' }: Props) {
         tabBarStyle: {
           backgroundColor: colors.tabBar,
           borderTopColor: colors.tabBorder,
-          height: 80,
-          paddingTop: 6,
+          borderTopWidth: 1,
+          height: 84,
+          paddingTop: 8,
         },
-        tabBarActiveTintColor: '#ffffff',
+        tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.tabInactive,
-        tabBarLabelStyle: { fontSize: 10, fontFamily: fonts.medium },
-        tabBarIcon: ({ color }) => {
-          const Icon = TAB_ICONS[route.name] ?? TabFeedIcon;
-          return <Icon width={20} height={20} color={color} />;
+        tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.medium, marginTop: 2 },
+        tabBarIcon: ({ color, focused }) => {
+          const Icon = TAB_ICONS[route.name] ?? IcHome;
+          return (
+            <View
+              style={{
+                width: 44,
+                height: 30,
+                borderRadius: 15,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: focused ? colors.tabActiveBg : 'transparent',
+              }}
+            >
+              <Icon width={22} height={22} color={color} />
+            </View>
+          );
         },
       })}
     >

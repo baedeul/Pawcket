@@ -1,34 +1,37 @@
-// Presentation: 홈 탭 — 단일 피드 (PRD v2.0 §7.1, 2026-08-21 개정)
+// Presentation: 홈 탭 — 단일 피드 (PRD v2.0 §7.1, 2026-08-22 리디자인)
 //
-// For You/팔로잉 세그먼트를 걷어냈다: 피드는 하나고, **팔로잉(시간순)이 먼저** 나온
-// 뒤 스크롤을 이어가면 추천(For You 점수순)이 따라온다 — 탭을 고르게 하는 대신
-// 우선순위로 해결한다(사용자 결정). 펫 검색·챌린지 탐색은 돋보기 아이콘 → 전체 화면
-// 모달로 간소화. 작성창(Composer)은 오늘 탭으로 이주했다 — 홈은 보는 곳이다.
+// 피드는 하나다: 팔로잉(시간순)이 먼저, 스크롤을 이어가면 추천(For You 점수순)이 따라온다.
+// 시안: 돋보기(왼쪽)·인사말 "안녕, {펫}!"·챌린지 카드·게시물 카드·코랄 + FAB → 소스 선택
+// 시트 → 편집 화면 → 등록 완료. 우상단은 전역 펫 스위처 자리.
 import { useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
 
 import { feedService, PAGE_SIZE, type Post } from '../services/feed-service';
 import { CommentsModal } from '../components/CommentsModal';
 import { EditPostModal } from '../components/EditPostModal';
 import { PostCard } from '../components/PostCard';
+import { ShareSheet } from '../components/ShareSheet';
+import { MediaSourceSheet } from '../compose/MediaSourceSheet';
+import { PostEditorScreen, type ComposeInitial, type PostedInfo } from '../compose/PostEditorScreen';
+import { PublishSuccessScreen } from '../compose/PublishSuccessScreen';
 import { PetChallengeSection } from '@/features/discover/components/PetChallengeSection';
 import { ReportSheet } from '../components/ReportSheet';
 import { Screen } from '@/components/Screen';
-import { SearchIcon } from '@/components/icons';
+import { IcPlus, SearchIcon } from '@/components/icons';
 import { useAuthUserId } from '@/services/use-auth-user-id';
 import { useActivePet } from '@/features/pets/active-pet-context';
 import { PetPublicProfileModal } from '@/features/pets/components/PetPublicProfileModal';
+import { petService } from '@/features/pets/services/pet-service';
 import { challengeService } from '@/features/challenges/services/challenge-service';
 import { ChallengeCard } from '@/features/challenges/components/ChallengeCard';
+import { shortsService } from '@/features/shorts/services/shorts-service';
+import { pickPhoto } from '@/lib/pick-photo';
 import { type ReportReason } from '@/domain/report-tiers';
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, radius, shadow } from '@/theme';
 
-// 팔로잉이 바닥나면 같은 스크롤에서 추천으로 이어진다 — 페이지 파라미터가 어느
-// 구간(phase)을 읽는 중인지 든다. 팔로잉은 created_at keyset, 추천은 오프셋(0023:
-// 점수 정렬엔 created_at 커서가 성립하지 않는다).
 type FeedPageParam =
   | { phase: 'following'; before?: string }
   | { phase: 'foryou'; offset: number };
@@ -36,13 +39,28 @@ type FeedPageParam =
 export function FeedScreen() {
   const queryClient = useQueryClient();
   const { activePetId } = useActivePet();
-  const authUid = useAuthUserId(); // 소유자 메뉴(삭제) 판정용
+  const authUid = useAuthUserId();
+  const insets = useSafeAreaInsets();
   const [commentsPost, setCommentsPost] = useState<string | null>(null);
   const [reportPost, setReportPost] = useState<Post | null>(null);
+  const [sharePost, setSharePost] = useState<Post | null>(null);
   const [profilePet, setProfilePet] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [editPost, setEditPost] = useState<Post | null>(null);
-  const insets = useSafeAreaInsets();
+  // 작성 플로우: FAB → 소스 시트 → 편집 → 완료
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [compose, setCompose] = useState<ComposeInitial | null>(null);
+  const [posted, setPosted] = useState<PostedInfo | null>(null);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+
+  const petsQuery = useQuery({
+    queryKey: ['pets'],
+    queryFn: async () => {
+      const result = await petService.listMyPets();
+      return result.ok ? result.value : [];
+    },
+  });
+  const activePetName = petsQuery.data?.find((p) => p.id === activePetId)?.name ?? null;
 
   const feedQuery = useInfiniteQuery({
     queryKey: ['feed', activePetId],
@@ -60,15 +78,12 @@ export function FeedScreen() {
         if (lastPage.length === PAGE_SIZE) {
           return { phase: 'following', before: lastPage[lastPage.length - 1]!.created_at };
         }
-        return { phase: 'foryou', offset: 0 }; // 팔로잉 소진 → 추천 구간으로 전환
+        return { phase: 'foryou', offset: 0 };
       }
       if (lastPage.length < PAGE_SIZE) return undefined;
-      // 오프셋은 추천 구간 페이지만 합산한다 — 팔로잉 페이지를 섞으면 건너뛴다
       return { phase: 'foryou', offset: lastParam.offset + lastPage.length };
     },
   });
-  // 팔로잉 구간의 글이 추천 점수 상위에도 다시 나온다(featured·팔로우 부스트) — id로 dedupe.
-  // 오프셋 페이징의 페이지 사이 새 글 중복도 같은 그물에 걸린다.
   const posts = (() => {
     const seen = new Set<string>();
     return (feedQuery.data?.pages.flat() ?? []).filter((p) =>
@@ -84,7 +99,6 @@ export function FeedScreen() {
       return result.ok ? result.value : new Set<string>();
     },
   });
-
   const savesQuery = useQuery({
     queryKey: ['my-saves', posts.map((p) => p.id).join(',')],
     enabled: posts.length > 0,
@@ -94,7 +108,6 @@ export function FeedScreen() {
     },
   });
 
-  // 챌린지 캐러셀 — 발견·소셜 그래프 형성의 최소 단위 (PRD v2.0 §7.1)
   const challengesQuery = useQuery({
     queryKey: ['challenges-active'],
     queryFn: async () => {
@@ -111,6 +124,14 @@ export function FeedScreen() {
     },
   });
 
+  const requirePet = (): string | null => {
+    if (!activePetId) {
+      Alert.alert('반려동물을 먼저 등록해 주세요', '프로필 탭에서 등록하면 활동할 수 있어요.');
+      return null;
+    }
+    return activePetId;
+  };
+
   const joinChallenge = async (challengeId: string) => {
     const petId = requirePet();
     if (!petId) return;
@@ -121,7 +142,7 @@ export function FeedScreen() {
     }
     queryClient.invalidateQueries({ queryKey: ['challenge-participations'] });
     queryClient.invalidateQueries({ queryKey: ['challenges-active'] });
-    Alert.alert('참가 완료!', '오늘 탭 작성창에서 챌린지 태그로 인증해 보세요.');
+    Alert.alert('참가 완료!', '+ 버튼으로 글을 쓸 때 "챌린지 연결"로 인증해 보세요.');
   };
 
   const refresh = () => {
@@ -129,22 +150,34 @@ export function FeedScreen() {
     queryClient.invalidateQueries({ queryKey: ['my-likes'] });
     queryClient.invalidateQueries({ queryKey: ['my-saves'] });
   };
-
-  // 당겨서 새로고침은 reset — invalidate는 쌓인 pageParam을 전부 순서대로 재요청해
-  // 오래 스크롤한 세션일수록 새로고침이 느려진다. 처음 한 페이지로 되돌린다.
   const pullRefresh = () => {
     void queryClient.resetQueries({ queryKey: ['feed'] });
     queryClient.invalidateQueries({ queryKey: ['my-likes'] });
     queryClient.invalidateQueries({ queryKey: ['my-saves'] });
   };
 
-  /** 소셜 행동 전 공통 가드 — 펫 미등록 계정 (온보딩에서 건너뛴 경우) */
-  const requirePet = (): string | null => {
-    if (!activePetId) {
-      Alert.alert('반려동물을 먼저 등록해 주세요', '프로필 탭에서 등록하면 활동할 수 있어요.');
-      return null;
+  // 소스 시트 → 사진 고르고 편집으로 / 영상은 숏폼으로 바로 업로드 / 글만
+  const startWithPhoto = async () => {
+    setSourceOpen(false);
+    const uri = await pickPhoto();
+    if (uri) setCompose({ kind: 'photo', photoUri: uri });
+  };
+  const startWithVideo = async () => {
+    setSourceOpen(false);
+    const petId = requirePet();
+    if (!petId) return;
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], videoMaxDuration: 60, quality: 1 });
+    if (result.canceled || !result.assets[0]) return;
+    setUploadingVideo(true);
+    const uploaded = await shortsService.upload({ uri: result.assets[0].uri, petId, body: null });
+    setUploadingVideo(false);
+    if (uploaded.ok) {
+      Alert.alert('업로드 완료!', '숏폼 탭에서 볼 수 있어요.');
+      queryClient.invalidateQueries({ queryKey: ['shorts'] });
+      queryClient.invalidateQueries({ queryKey: ['pet-posts'] });
+    } else {
+      Alert.alert('업로드 실패', uploaded.error.message);
     }
-    return activePetId;
   };
 
   return (
@@ -157,13 +190,11 @@ export function FeedScreen() {
         onRefresh={pullRefresh}
         onEndReachedThreshold={0.4}
         onEndReached={() => {
-          if (feedQuery.hasNextPage && !feedQuery.isFetchingNextPage) {
-            void feedQuery.fetchNextPage();
-          }
+          if (feedQuery.hasNextPage && !feedQuery.isFetchingNextPage) void feedQuery.fetchNextPage();
         }}
+        contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <>
-            {/* 돋보기 = 펫 검색·챌린지 탐색 진입점. 우상단은 전역 펫 스위처 자리라 왼쪽에 둔다. */}
             <View style={styles.headerRow}>
               <Pressable
                 testID="home-search"
@@ -172,9 +203,12 @@ export function FeedScreen() {
                 style={styles.searchButton}
                 onPress={() => setSearchOpen(true)}
               >
-                <SearchIcon width={20} height={20} color={colors.textSecondary} />
+                <SearchIcon width={22} height={22} color={colors.textPrimary} />
               </Pressable>
             </View>
+            <Text style={styles.greeting} testID="home-greeting">
+              {activePetName ? `안녕, ${activePetName}!` : '안녕하세요!'}
+            </Text>
             {(challengesQuery.data ?? []).length > 0 && (
               <ScrollView
                 horizontal
@@ -206,6 +240,8 @@ export function FeedScreen() {
             }}
             onComments={() => setCommentsPost(item.id)}
             onReport={() => setReportPost(item)}
+            onShare={() => setSharePost(item)}
+            onSave={() => void feedService.toggleSave(item.id).then(refresh)}
             onAuthorPress={() => item.author_pet_id && setProfilePet(item.author_pet_id)}
             onChanged={refresh}
             isOwn={authUid != null && item.actor_user_id === authUid}
@@ -216,31 +252,56 @@ export function FeedScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.emptyText}>
-              아직 볼 게시물이 없어요.{'\n'}오늘 탭에서 첫 순간을 올려보세요!
+              아직 볼 게시물이 없어요.{'\n'}+ 버튼으로 첫 순간을 올려보세요!
             </Text>
           </View>
         }
       />
-      {/* 펫·챌린지 탐색 — 모달이 열릴 때만 마운트한다: ChallengeCard testID가 홈
-          캐러셀과 겹치므로 상시 마운트하면 E2E·접근성에서 두 개가 잡힌다. */}
-      <Modal
-        visible={searchOpen}
-        animationType="slide"
-        onRequestClose={() => setSearchOpen(false)}
+
+      {/* 코랄 + FAB — 작성 진입점 */}
+      <Pressable
+        style={styles.fab}
+        onPress={() => setSourceOpen(true)}
+        testID="compose-fab"
+        accessibilityRole="button"
+        accessibilityLabel="새 게시물"
+        disabled={uploadingVideo}
       >
-        {/* Modal 안에서는 SafeAreaView가 인셋을 못 받는 경우가 있어(실기: 검색창이
-            노치에 걸림) 등록 화면과 같은 수동 인셋 패턴을 쓴다. */}
+        <IcPlus width={30} height={30} color="#ffffff" />
+      </Pressable>
+
+      <MediaSourceSheet
+        visible={sourceOpen}
+        onClose={() => setSourceOpen(false)}
+        onPickPhoto={() => void startWithPhoto()}
+        onPickVideo={() => void startWithVideo()}
+        onTextOnly={() => {
+          setSourceOpen(false);
+          setCompose({ kind: 'photo' });
+        }}
+      />
+      <PostEditorScreen
+        initial={compose}
+        onClose={() => setCompose(null)}
+        onPosted={(info) => {
+          setCompose(null);
+          refresh();
+          queryClient.invalidateQueries({ queryKey: ['pet-posts'] });
+          setPosted(info);
+        }}
+      />
+      <PublishSuccessScreen
+        visible={posted != null}
+        petName={activePetName}
+        challengeTitle={posted?.challengeTitle ?? null}
+        isProof={posted?.kind === 'routine_proof'}
+        onHome={() => setPosted(null)}
+        onViewPost={() => setPosted(null)}
+      />
+
+      <Modal visible={searchOpen} animationType="slide" onRequestClose={() => setSearchOpen(false)}>
         <View style={[styles.searchModal, { paddingTop: insets.top + 12 }]}>
-          {searchOpen && <PetChallengeSection />}
-          <Pressable
-            style={[styles.searchClose, { paddingBottom: insets.bottom + 14 }]}
-            testID="home-search-close"
-            accessibilityRole="button"
-            accessibilityLabel="검색 닫기"
-            onPress={() => setSearchOpen(false)}
-          >
-            <Text style={styles.searchCloseText}>닫기</Text>
-          </Pressable>
+          {searchOpen && <PetChallengeSection onClose={() => setSearchOpen(false)} />}
         </View>
       </Modal>
       <EditPostModal
@@ -252,11 +313,21 @@ export function FeedScreen() {
           queryClient.invalidateQueries({ queryKey: ['pet-posts'] });
         }}
       />
-      <CommentsModal
-        postId={commentsPost}
-        onClose={() => setCommentsPost(null)}
-        onChanged={refresh}
+      <ShareSheet
+        post={sharePost}
+        saved={sharePost ? (savesQuery.data?.has(sharePost.id) ?? false) : false}
+        onClose={() => setSharePost(null)}
+        onReport={() => {
+          const target = sharePost;
+          setSharePost(null);
+          if (target) setReportPost(target);
+        }}
+        onSaveToggle={() => {
+          const target = sharePost;
+          if (target) void feedService.toggleSave(target.id).then(refresh);
+        }}
       />
+      <CommentsModal postId={commentsPost} onClose={() => setCommentsPost(null)} onChanged={refresh} />
       <PetPublicProfileModal petId={profilePet} onClose={() => setProfilePet(null)} />
       <ReportSheet
         post={reportPost}
@@ -281,7 +352,6 @@ async function toggleLike(postId: string, petId: string, onChanged: () => void) 
   onChanged();
 }
 
-/** 게시물 soft delete 후 모든 목록 캐시를 비운다 — 피드·프로필 그리드·숏폼이 같은 행을 본다 */
 async function deletePost(postId: string, queryClient: ReturnType<typeof useQueryClient>) {
   const result = await feedService.deletePost(postId);
   if (!result.ok) {
@@ -295,10 +365,7 @@ async function deletePost(postId: string, queryClient: ReturnType<typeof useQuer
 
 async function submitReport(post: Post, reason: ReportReason, onChanged: () => void) {
   const result = await feedService.report('post', post.id, reason);
-  Alert.alert(
-    result.ok ? '신고가 접수됐어요' : '신고 실패',
-    result.ok ? undefined : result.error.message,
-  );
+  Alert.alert(result.ok ? '신고가 접수됐어요' : '신고 실패', result.ok ? undefined : result.error.message);
   onChanged();
 }
 
@@ -308,34 +375,40 @@ async function blockAuthor(actorUserId: string, onChanged: () => void) {
 }
 
 const styles = StyleSheet.create({
-  list: { backgroundColor: colors.bg },
+  list: { backgroundColor: 'transparent' },
+  listContent: { paddingBottom: 120 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    marginRight: 56, // 우상단 전역 펫 스위처 아바타 자리 — 어떤 헤더 요소도 겹치지 않게
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    marginRight: 64, // 우상단 전역 펫 스위처 자리
   },
-  searchButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    backgroundColor: colors.card,
+  searchButton: { width: 40, height: 40, alignItems: 'flex-start', justifyContent: 'center' },
+  greeting: {
+    fontSize: 30,
+    fontFamily: fonts.bold,
+    color: colors.textPrimary,
+    paddingHorizontal: 20,
+    marginTop: 6,
+    marginBottom: 14,
+  },
+  challengeCarousel: { marginBottom: 16 },
+  challengeCarouselContent: { paddingHorizontal: 16 },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 24,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.coral,
     alignItems: 'center',
     justifyContent: 'center',
+    ...shadow.float,
   },
-  challengeCarousel: { marginTop: 12 },
-  challengeCarouselContent: { paddingHorizontal: 16 },
   searchModal: { flex: 1, backgroundColor: colors.bg },
-  searchClose: { alignSelf: 'center', paddingVertical: 14 },
-  searchCloseText: { fontSize: 15, fontFamily: fonts.bold, color: colors.primary },
-  empty: { padding: 48, alignItems: 'center', backgroundColor: colors.bg },
-  emptyText: {
-    color: colors.textSecondary,
-    fontFamily: fonts.regular,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
+  empty: { padding: 48, alignItems: 'center' },
+  emptyText: { color: colors.textSecondary, fontFamily: fonts.regular, textAlign: 'center', lineHeight: 22 },
 });
+void radius;
