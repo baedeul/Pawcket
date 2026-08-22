@@ -1,11 +1,8 @@
-// Presentation: 펫 검색·챌린지·Founding Pets (구 발견 탭 내용)
+// Presentation: 검색 — 펫·챌린지·Founding Pets (시안 03, 구 발견 탭 내용)
 //
-// 2026-08-19 발견 탭이 "주변 길동물 지도" 하나가 되면서 여기로 빠져나왔고,
-// 지금은 **홈 탭의 '펫·챌린지' 세그먼트**에 마운트돼 있다(FeedScreen).
-// 자체 쿼리·모달까지 가진 자립 컴포넌트라 자리를 또 옮겨도 마운트만 바꾸면 된다.
-//
-// testID(discover-search-input·discover-founding)는 발견 탭 시절 그대로다 —
-// E2E(흐름 08)가 같은 매처로 계속 동작한다.
+// 홈 돋보기 모달에 마운트된다. 그린 검색바 · 추천 검색어(코랄 칩) · 필터(전체/챌린지/펫) ·
+// 결과(챌린지 카드 · Founding · 펫 행). testID(discover-search-input·discover-founding·
+// challenge-join-*)는 그대로다 — E2E(흐름 08)가 같은 매처로 동작한다.
 import { useState } from 'react';
 import { Alert, FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,15 +14,19 @@ import { useActivePet } from '@/features/pets/active-pet-context';
 import { PetPublicProfileModal } from '@/features/pets/components/PetPublicProfileModal';
 import { petService } from '@/features/pets/services/pet-service';
 import type { PetPublicProfile } from '@/features/pets/services/pet-service';
-import { ScreenHeader } from '@/components/ui';
-import { colors, fonts, radius } from '@/theme';
+import { Chip, ScreenHeader } from '@/components/ui';
+import { IcClose, IcPaw, SearchIcon } from '@/components/icons';
+import { colors, fonts, radius, shadow } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
+const SUGGESTIONS = ['산책', '강아지', '고양이', '챌린지'];
+type Filter = 'all' | 'challenge' | 'pet';
 
 export function PetChallengeSection({ onClose }: { onClose?: () => void } = {}) {
   const queryClient = useQueryClient();
   const { activePetId } = useActivePet();
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
   const [profilePet, setProfilePet] = useState<string | null>(null);
 
   const myPetsQuery = useQuery({
@@ -35,7 +36,6 @@ export function PetChallengeSection({ onClose }: { onClose?: () => void } = {}) 
       return result.ok ? result.value : [];
     },
   });
-
   const searchQuery = useQuery({
     queryKey: ['discover-search', query],
     enabled: query.trim().length >= 2,
@@ -44,17 +44,13 @@ export function PetChallengeSection({ onClose }: { onClose?: () => void } = {}) 
       return result.ok ? result.value : [];
     },
   });
-
   const recommendedQuery = useQuery({
     queryKey: ['discover-recommended', (myPetsQuery.data ?? []).map((p) => p.id).join(',')],
     queryFn: async () => {
-      const result = await discoverService.listRecommended(
-        (myPetsQuery.data ?? []).map((p) => p.id),
-      );
+      const result = await discoverService.listRecommended((myPetsQuery.data ?? []).map((p) => p.id));
       return result.ok ? result.value : [];
     },
   });
-
   const foundingQuery = useQuery({
     queryKey: ['discover-founding'],
     queryFn: async () => {
@@ -62,7 +58,6 @@ export function PetChallengeSection({ onClose }: { onClose?: () => void } = {}) 
       return result.ok ? result.value : [];
     },
   });
-
   const challengesQuery = useQuery({
     queryKey: ['challenges-active'],
     queryFn: async () => {
@@ -70,7 +65,6 @@ export function PetChallengeSection({ onClose }: { onClose?: () => void } = {}) 
       return result.ok ? result.value : [];
     },
   });
-
   const participationsQuery = useQuery({
     queryKey: ['challenge-participations', activePetId],
     enabled: activePetId != null,
@@ -92,37 +86,73 @@ export function PetChallengeSection({ onClose }: { onClose?: () => void } = {}) 
     }
     queryClient.invalidateQueries({ queryKey: ['challenge-participations'] });
     queryClient.invalidateQueries({ queryKey: ['challenges-active'] });
-    Alert.alert('참가 완료!', '홈에서 챌린지 태그로 인증 게시물을 올려보세요.');
+    Alert.alert('참가 완료!', '홈의 + 버튼으로 챌린지 인증 게시물을 올려보세요.');
   };
 
   const searching = query.trim().length >= 2;
-  const listData = searching ? (searchQuery.data ?? []) : (recommendedQuery.data ?? []);
+  const q = query.trim().toLowerCase();
+  const challenges = (challengesQuery.data ?? []).filter(
+    (c) => !searching || c.title.toLowerCase().includes(q),
+  );
+  const pets = searching ? (searchQuery.data ?? []) : (recommendedQuery.data ?? []);
+  const showChallenges = filter !== 'pet';
+  const showPets = filter !== 'challenge';
 
   return (
     <>
       {onClose && <ScreenHeader title="검색" onBack={onClose} backTestID="home-search-close" />}
       <FlatList
-        data={listData}
+        data={showPets ? pets : []}
         keyExtractor={(p) => p.id}
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <>
-            <TextInput
-              style={styles.search}
-              placeholder="펫 이름이나 @handle로 검색"
-              autoCapitalize="none"
-              value={query}
-              onChangeText={setQuery}
-              testID="discover-search-input"
-              accessibilityLabel="펫 검색"
-            />
-            {!searching && (
+            <View style={styles.search}>
+              <SearchIcon width={20} height={20} color="#ffffff" />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="펫 이름, @handle, 챌린지 검색"
+                placeholderTextColor="rgba(255,255,255,0.7)"
+                autoCapitalize="none"
+                value={query}
+                onChangeText={setQuery}
+                testID="discover-search-input"
+                accessibilityLabel="펫 검색"
+              />
+              {query.length > 0 && (
+                <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="검색어 지우기" hitSlop={8}>
+                  <IcClose width={18} height={18} color="#ffffff" />
+                </Pressable>
+              )}
+            </View>
+
+            <Text style={styles.sectionTitle}>추천 검색어</Text>
+            <View style={styles.chips}>
+              {SUGGESTIONS.map((s) => (
+                <Chip key={s} label={s} onPress={() => setQuery(s)} />
+              ))}
+            </View>
+            <View style={styles.chips}>
+              {(
+                [
+                  ['all', '전체'],
+                  ['challenge', '챌린지'],
+                  ['pet', '펫'],
+                ] as const
+              ).map(([key, label]) => (
+                <Chip key={key} label={label} tone="green" selected={filter === key} onPress={() => setFilter(key)} />
+              ))}
+            </View>
+
+            {showChallenges && (
               <>
-                <Text style={styles.sectionTitle}>진행 중인 챌린지</Text>
-                {(challengesQuery.data ?? []).length === 0 ? (
-                  <Text style={styles.emptyText}>진행 중인 챌린지가 없어요. 곧 열려요!</Text>
+                {challenges.length === 0 ? (
+                  <Text style={styles.emptyText}>
+                    {searching ? '일치하는 챌린지가 없어요.' : '진행 중인 챌린지가 없어요. 곧 열려요!'}
+                  </Text>
                 ) : (
-                  (challengesQuery.data ?? []).map((c) => (
+                  challenges.map((c) => (
                     <View key={c.id} style={styles.challengeItem}>
                       <ChallengeCard
                         challenge={c}
@@ -132,52 +162,49 @@ export function PetChallengeSection({ onClose }: { onClose?: () => void } = {}) 
                     </View>
                   ))
                 )}
-                {(foundingQuery.data ?? []).length > 0 && (
-                  <View testID="discover-founding">
-                    <Text style={styles.sectionTitle}>Founding Pets 🐾</Text>
-                    <Text style={styles.foundingSub}>파켓의 시작을 함께한 친구들이에요.</Text>
-                    <FlatList
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      data={foundingQuery.data ?? []}
-                      keyExtractor={(p) => p.id}
-                      contentContainerStyle={styles.foundingRow}
-                      renderItem={({ item }) => (
-                        <Pressable
-                          style={styles.foundingChip}
-                          onPress={() => setProfilePet(item.id)}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Founding Pet ${item.name} 프로필 보기`}
-                        >
-                          {item.avatar_path ? (
-                            <Image
-                              source={{ uri: MEDIA_BASE + item.avatar_path }}
-                              style={styles.foundingAvatar}
-                            />
-                          ) : (
-                            <View style={[styles.foundingAvatar, styles.petAvatarFallback]}>
-                              <Text style={styles.petAvatarFace}>•ᴥ•</Text>
-                            </View>
-                          )}
-                          <Text style={styles.foundingName} numberOfLines={1}>
-                            {item.name}
-                          </Text>
-                        </Pressable>
-                      )}
-                    />
-                  </View>
-                )}
-                <Text style={styles.sectionTitle}>새 친구를 만나보세요</Text>
               </>
             )}
-            {searching && <Text style={styles.sectionTitle}>검색 결과</Text>}
+
+            {showPets && !searching && (foundingQuery.data ?? []).length > 0 && (
+              <View testID="discover-founding">
+                <Text style={styles.sectionTitle}>Founding Pets 🐾</Text>
+                <Text style={styles.foundingSub}>파켓의 시작을 함께한 친구들이에요.</Text>
+                <FlatList
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  data={foundingQuery.data ?? []}
+                  keyExtractor={(p) => p.id}
+                  contentContainerStyle={styles.foundingRow}
+                  renderItem={({ item }) => (
+                    <Pressable
+                      style={styles.foundingChip}
+                      onPress={() => setProfilePet(item.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Founding Pet ${item.name} 프로필 보기`}
+                    >
+                      {item.avatar_path ? (
+                        <Image source={{ uri: MEDIA_BASE + item.avatar_path }} style={styles.foundingAvatar} />
+                      ) : (
+                        <View style={[styles.foundingAvatar, styles.petAvatarFallback]}>
+                          <IcPaw width={22} height={22} color={colors.coral} />
+                        </View>
+                      )}
+                      <Text style={styles.foundingName} numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                    </Pressable>
+                  )}
+                />
+              </View>
+            )}
+            {showPets && <Text style={styles.sectionTitle}>{searching ? '검색 결과' : '새 친구를 만나보세요'}</Text>}
           </>
         }
         renderItem={({ item }) => <PetListRow pet={item} onPress={() => setProfilePet(item.id)} />}
         ListEmptyComponent={
-          <Text style={styles.emptyText}>
-            {searching ? '검색 결과가 없어요.' : '아직 추천할 친구가 없어요.'}
-          </Text>
+          showPets ? (
+            <Text style={styles.emptyText}>{searching ? '검색 결과가 없어요.' : '아직 추천할 친구가 없어요.'}</Text>
+          ) : null
         }
       />
       <PetPublicProfileModal petId={profilePet} onClose={() => setProfilePet(null)} />
@@ -197,7 +224,7 @@ function PetListRow({ pet, onPress }: { pet: PetPublicProfile; onPress: () => vo
         <Image source={{ uri: MEDIA_BASE + pet.avatar_path }} style={styles.petAvatar} />
       ) : (
         <View style={[styles.petAvatar, styles.petAvatarFallback]}>
-          <Text style={styles.petAvatarFace}>•ᴥ•</Text>
+          <IcPaw width={22} height={22} color={colors.coral} />
         </View>
       )}
       <View style={{ flex: 1 }}>
@@ -217,62 +244,38 @@ function PetListRow({ pet, onPress }: { pet: PetPublicProfile; onPress: () => vo
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 48 },
   search: {
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    borderRadius: radius.card,
-    padding: 12,
-    fontFamily: fonts.regular,
-    color: colors.textPrimary,
-    backgroundColor: colors.card,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.primary,
+    borderRadius: radius.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginTop: 4,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontFamily: fonts.bold,
-    color: colors.textPrimary,
-    marginTop: 20,
-    marginBottom: 10,
-  },
-  challengeItem: { marginBottom: 8 },
-  foundingSub: {
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textSecondary,
-    marginTop: -6,
-    marginBottom: 10,
-  },
+  searchInput: { flex: 1, fontSize: 16, fontFamily: fonts.medium, color: '#ffffff' },
+  sectionTitle: { fontSize: 18, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 20, marginBottom: 10 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  challengeItem: { marginBottom: 12 },
+  foundingSub: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: -6, marginBottom: 10 },
   foundingRow: { gap: 14, paddingBottom: 4 },
   foundingChip: { alignItems: 'center', width: 64 },
   foundingAvatar: { width: 56, height: 56, borderRadius: 20 },
-  foundingName: {
-    fontSize: 11,
-    fontFamily: fonts.medium,
-    color: colors.textPrimary,
-    marginTop: 4,
-    maxWidth: 64,
-  },
+  foundingName: { fontSize: 11, fontFamily: fonts.medium, color: colors.textPrimary, marginTop: 4, maxWidth: 64 },
   petRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.cardBorder,
+    padding: 12,
+    marginBottom: 10,
+    borderRadius: radius.cardLg,
+    backgroundColor: colors.card,
+    ...shadow.card,
   },
-  petAvatar: { width: 44, height: 44, borderRadius: 16 },
-  petAvatarFallback: {
-    backgroundColor: colors.primaryDeep,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  petAvatarFace: { color: colors.creamOverlay, fontSize: 13 },
-  petName: { fontSize: 15, fontFamily: fonts.medium, color: colors.textPrimary },
+  petAvatar: { width: 48, height: 48, borderRadius: 16 },
+  petAvatarFallback: { backgroundColor: colors.coralSoft, alignItems: 'center', justifyContent: 'center' },
+  petName: { fontSize: 16, fontFamily: fonts.bold, color: colors.textPrimary },
   petMeta: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
-  petFollowers: { fontSize: 11, fontFamily: fonts.regular, color: colors.textSecondary },
-  emptyText: {
-    paddingVertical: 16,
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    color: colors.textSecondary,
-  },
+  petFollowers: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
+  emptyText: { paddingVertical: 16, fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },
 });

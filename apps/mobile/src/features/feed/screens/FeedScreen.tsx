@@ -27,7 +27,9 @@ import { PetPublicProfileModal } from '@/features/pets/components/PetPublicProfi
 import { petService } from '@/features/pets/services/pet-service';
 import { challengeService } from '@/features/challenges/services/challenge-service';
 import { ChallengeCard } from '@/features/challenges/components/ChallengeCard';
-import { shortsService } from '@/features/shorts/services/shorts-service';
+import { ChallengeDetailModal } from '@/features/challenges/components/ChallengeDetailModal';
+import type { Challenge } from '@/features/challenges/services/challenge-service';
+import { ShortUploadSheet } from '@/features/shorts/components/ShortUploadSheet';
 import { pickPhoto } from '@/lib/pick-photo';
 import { type ReportReason } from '@/domain/report-tiers';
 import { colors, fonts, radius, shadow } from '@/theme';
@@ -41,7 +43,8 @@ export function FeedScreen() {
   const { activePetId } = useActivePet();
   const authUid = useAuthUserId();
   const insets = useSafeAreaInsets();
-  const [commentsPost, setCommentsPost] = useState<string | null>(null);
+  const [commentsPost, setCommentsPost] = useState<Post | null>(null);
+  const [detailChallenge, setDetailChallenge] = useState<Challenge | null>(null);
   const [reportPost, setReportPost] = useState<Post | null>(null);
   const [sharePost, setSharePost] = useState<Post | null>(null);
   const [profilePet, setProfilePet] = useState<string | null>(null);
@@ -51,7 +54,7 @@ export function FeedScreen() {
   const [sourceOpen, setSourceOpen] = useState(false);
   const [compose, setCompose] = useState<ComposeInitial | null>(null);
   const [posted, setPosted] = useState<PostedInfo | null>(null);
-  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [pendingVideo, setPendingVideo] = useState<string | null>(null);
 
   const petsQuery = useQuery({
     queryKey: ['pets'],
@@ -168,16 +171,7 @@ export function FeedScreen() {
     if (!petId) return;
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], videoMaxDuration: 60, quality: 1 });
     if (result.canceled || !result.assets[0]) return;
-    setUploadingVideo(true);
-    const uploaded = await shortsService.upload({ uri: result.assets[0].uri, petId, body: null });
-    setUploadingVideo(false);
-    if (uploaded.ok) {
-      Alert.alert('업로드 완료!', '숏폼 탭에서 볼 수 있어요.');
-      queryClient.invalidateQueries({ queryKey: ['shorts'] });
-      queryClient.invalidateQueries({ queryKey: ['pet-posts'] });
-    } else {
-      Alert.alert('업로드 실패', uploaded.error.message);
-    }
+    setPendingVideo(result.assets[0].uri);
   };
 
   return (
@@ -222,6 +216,7 @@ export function FeedScreen() {
                     challenge={c}
                     joined={participationsQuery.data?.has(c.id) ?? false}
                     onJoin={() => void joinChallenge(c.id)}
+                    onPress={() => setDetailChallenge(c)}
                     compact
                   />
                 ))}
@@ -238,7 +233,8 @@ export function FeedScreen() {
               const petId = requirePet();
               if (petId) void toggleLike(item.id, petId, refresh);
             }}
-            onComments={() => setCommentsPost(item.id)}
+            onComments={() => setCommentsPost(item)}
+            onPressBody={() => setCommentsPost(item)}
             onReport={() => setReportPost(item)}
             onShare={() => setSharePost(item)}
             onSave={() => void feedService.toggleSave(item.id).then(refresh)}
@@ -265,7 +261,6 @@ export function FeedScreen() {
         testID="compose-fab"
         accessibilityRole="button"
         accessibilityLabel="새 게시물"
-        disabled={uploadingVideo}
       >
         <IcPlus width={30} height={30} color="#ffffff" />
       </Pressable>
@@ -278,6 +273,16 @@ export function FeedScreen() {
         onTextOnly={() => {
           setSourceOpen(false);
           setCompose({ kind: 'photo' });
+        }}
+      />
+      <ShortUploadSheet
+        uri={pendingVideo}
+        onClose={() => setPendingVideo(null)}
+        onUploaded={() => {
+          setPendingVideo(null);
+          Alert.alert('업로드 완료!', '숏폼 탭에서 볼 수 있어요.');
+          queryClient.invalidateQueries({ queryKey: ['shorts'] });
+          queryClient.invalidateQueries({ queryKey: ['pet-posts'] });
         }}
       />
       <PostEditorScreen
@@ -327,7 +332,21 @@ export function FeedScreen() {
           if (target) void feedService.toggleSave(target.id).then(refresh);
         }}
       />
-      <CommentsModal postId={commentsPost} onClose={() => setCommentsPost(null)} onChanged={refresh} />
+      <CommentsModal postId={commentsPost?.id ?? null} post={commentsPost} onClose={() => setCommentsPost(null)} onChanged={refresh} />
+      <ChallengeDetailModal
+        challenge={detailChallenge}
+        joined={detailChallenge ? (participationsQuery.data?.has(detailChallenge.id) ?? false) : false}
+        onJoin={(c) => void joinChallenge(c.id)}
+        onClose={() => setDetailChallenge(null)}
+        onCheckIn={(c, mode) => {
+          setDetailChallenge(null);
+          if (mode === 'photo') {
+            void pickPhoto().then((uri) => setCompose({ kind: 'photo', photoUri: uri ?? null, challengeId: c.id }));
+          } else {
+            setCompose({ kind: 'photo', challengeId: c.id });
+          }
+        }}
+      />
       <PetPublicProfileModal petId={profilePet} onClose={() => setProfilePet(null)} />
       <ReportSheet
         post={reportPost}

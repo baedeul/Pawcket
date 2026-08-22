@@ -1,10 +1,13 @@
-// Presentation: 댓글 모달 (FR-10 잔여 — Act-5 마감. 목록+작성, 게이트 1 최소 범위)
+// Presentation: 게시물 상세 + 댓글 (시안 04) — 게시물 카드 · 댓글 N · 댓글 목록 · 입력 바(코랄 전송)
+// FR-10 댓글 모달이 확장된 형태다. post를 주면 위에 게시물 카드를, 없으면 댓글만 보여준다
+// (숏폼 댓글은 영상 위에 떠 있으므로 post 없이 연다).
 import { useState } from 'react';
 import {
   Alert,
-  Button,
   FlatList,
+  Image,
   Modal,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -12,19 +15,24 @@ import {
 } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { feedService } from '../services/feed-service';
-import { Center } from '@/components/Center';
+import { feedService, type Post } from '../services/feed-service';
 import { Screen } from '@/components/Screen';
+import { ScreenHeader } from '@/components/ui';
+import { IcHeart, IcPaw, IcSend } from '@/components/icons';
 import { useActivePet } from '@/features/pets/active-pet-context';
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, radius, shadow } from '@/theme';
+
+const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
 
 interface Props {
   postId: string | null; // null이면 닫힘
+  /** 있으면 상단에 게시물 카드를 그린다 (홈 피드 → 상세) */
+  post?: Post | null;
   onClose: () => void;
   onChanged: () => void;
 }
 
-export function CommentsModal({ postId, onClose, onChanged }: Props) {
+export function CommentsModal({ postId, post, onClose, onChanged }: Props) {
   const queryClient = useQueryClient();
   const { activePetId } = useActivePet();
   const [body, setBody] = useState('');
@@ -55,65 +63,122 @@ export function CommentsModal({ postId, onClose, onChanged }: Props) {
     onChanged(); // comment_count 캐시 갱신 (0003 카운터 트리거)
   };
 
+  const comments = commentsQuery.data ?? [];
+  const media = post?.post_media[0];
+
   return (
     <Modal visible={postId != null} animationType="slide" onRequestClose={onClose}>
-      <Screen withBottom style={styles.container}>
-        <Text style={styles.title}>댓글</Text>
+      <Screen withBottom>
+        <ScreenHeader
+          title={post ? '게시물' : '댓글'}
+          onBack={onClose}
+          right={
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" hitSlop={8}>
+              <Text style={styles.closeText}>닫기</Text>
+            </Pressable>
+          }
+        />
         <FlatList
-          data={commentsQuery.data ?? []}
+          data={comments}
           keyExtractor={(c) => c.id}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            <>
+              {post && (
+                <View style={styles.postCard}>
+                  <View style={styles.authorRow}>
+                    {post.author_pet?.avatar_path ? (
+                      <Image source={{ uri: MEDIA_BASE + post.author_pet.avatar_path }} style={styles.avatar} />
+                    ) : (
+                      <View style={[styles.avatar, styles.avatarPaw]}>
+                        <IcPaw width={20} height={20} color={colors.coral} />
+                      </View>
+                    )}
+                    <View>
+                      <Text style={styles.authorName}>{post.author_pet?.name ?? '삭제된 프로필'}</Text>
+                      {post.author_pet && <Text style={styles.authorHandle}>@{post.author_pet.handle}</Text>}
+                    </View>
+                  </View>
+                  {media && media.media_type === 'image' && (
+                    <Image source={{ uri: MEDIA_BASE + media.storage_path }} style={styles.postImage} />
+                  )}
+                  {post.body != null && <Text style={styles.postBody}>{post.body}</Text>}
+                  <Text style={styles.postMeta}>♥ {post.like_count} · 💬 {post.comment_count}</Text>
+                </View>
+              )}
+              <Text style={styles.sectionTitle}>댓글 {comments.length}</Text>
+            </>
+          }
           renderItem={({ item }) => (
             <View style={styles.commentRow}>
-              <Text style={styles.commentAuthor}>
-                {item.author_pet
-                  ? `${item.author_pet.name} @${item.author_pet.handle}`
-                  : item.actor_user_id
-                    ? '가족·이웃'
-                    : '탈퇴한 사용자'}
-              </Text>
-              <Text style={styles.commentBody}>{item.body}</Text>
+              <View style={[styles.commentAvatar]}>
+                <IcPaw width={18} height={18} color={colors.coral} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.commentAuthor}>
+                  {item.author_pet ? item.author_pet.name : item.actor_user_id ? '가족·이웃' : '탈퇴한 사용자'}
+                </Text>
+                <Text style={styles.commentBody}>{item.body}</Text>
+              </View>
+              <IcHeart width={20} height={20} color={colors.coral} />
             </View>
           )}
-          ListEmptyComponent={<Center text="첫 댓글을 남겨보세요" />}
-          contentContainerStyle={{ flexGrow: 1 }}
+          ListEmptyComponent={<Text style={styles.empty}>첫 댓글을 남겨보세요</Text>}
         />
         <View style={styles.composer}>
           <TextInput
             style={styles.input}
-            placeholder="따뜻한 댓글을 남겨주세요"
+            placeholder="따뜻한 댓글을 남겨보세요"
+            placeholderTextColor={colors.textDisabled}
             value={body}
             onChangeText={setBody}
+            testID="comment-input"
+            accessibilityLabel="댓글 입력"
           />
-          <Button title="등록" onPress={submit} />
+          <Pressable
+            style={styles.send}
+            onPress={() => void submit()}
+            accessibilityRole="button"
+            accessibilityLabel="등록"
+            testID="comment-submit"
+          >
+            <IcSend width={20} height={20} color="#ffffff" />
+          </Pressable>
         </View>
-        <Button title="닫기" onPress={onClose} />
       </Screen>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20 },
-  title: { fontSize: 20, fontFamily: fonts.bold, color: colors.textPrimary, marginBottom: 12 },
-  commentRow: {
-    backgroundColor: colors.card,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 12,
-    marginBottom: 8,
-  },
-  commentAuthor: { fontSize: 11, fontFamily: fonts.medium, color: colors.textDisabled },
-  commentBody: { fontSize: 14, fontFamily: fonts.regular, color: colors.textPrimary, marginTop: 4 },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 8 },
+  closeText: { fontSize: 15, fontFamily: fonts.medium, color: colors.textSecondary },
+  content: { paddingHorizontal: 20, paddingBottom: 24 },
+  postCard: { backgroundColor: colors.card, borderRadius: radius.cardLg, padding: 16, ...shadow.card, marginBottom: 8 },
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  avatar: { width: 44, height: 44, borderRadius: 22 },
+  avatarPaw: { backgroundColor: colors.coralSoft, alignItems: 'center', justifyContent: 'center' },
+  authorName: { fontSize: 16, fontFamily: fonts.bold, color: colors.textPrimary },
+  authorHandle: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
+  postImage: { width: '100%', aspectRatio: 1, borderRadius: 20, backgroundColor: colors.checkIdle },
+  postBody: { fontSize: 15, lineHeight: 23, fontFamily: fonts.regular, color: colors.textPrimary, marginTop: 10 },
+  postMeta: { fontSize: 13, fontFamily: fonts.medium, color: colors.textSecondary, marginTop: 10 },
+  sectionTitle: { fontSize: 18, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 14, marginBottom: 8 },
+  commentRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  commentAvatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.coralSoft, alignItems: 'center', justifyContent: 'center' },
+  commentAuthor: { fontSize: 14, fontFamily: fonts.bold, color: colors.textPrimary },
+  commentBody: { fontSize: 14, fontFamily: fonts.regular, color: colors.textPrimary, marginTop: 2 },
+  empty: { paddingVertical: 24, textAlign: 'center', fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },
+  composer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: 1, borderColor: colors.cardBorder, backgroundColor: colors.bg },
   input: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    borderRadius: 8,
-    padding: 10,
+    height: 48,
+    borderRadius: 24,
+    paddingHorizontal: 16,
     fontFamily: fonts.regular,
+    fontSize: 15,
     color: colors.textPrimary,
-    backgroundColor: colors.card,
+    backgroundColor: colors.checkIdle,
   },
+  send: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.coral, alignItems: 'center', justifyContent: 'center' },
 });

@@ -28,6 +28,13 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: 'tab-profile'
 # v2.0: 계정 삭제는 보호자 설정 시트 안에 있다 (ProfileScreen 개편)
+# 리디자인(2026-08-22): 보호자 설정은 톱니(프로필 관리) 시트 안의 행이다
+- tapOn:
+    id: 'profile-manage'
+- extendedWaitUntil:
+    visible:
+      id: 'profile-guardian-settings'
+    timeout: 10000
 - tapOn:
     id: 'profile-guardian-settings'
 # 삭제 버튼은 시트 아래쪽에 있다. Android 에뮬레이터에서는 화면 밖이라

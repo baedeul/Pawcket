@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  Button,
   FlatList,
   Pressable,
   StyleSheet,
@@ -16,6 +15,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
 
 import { shortsService, type ShortPost } from '../services/shorts-service';
+import { ShortUploadSheet } from '../components/ShortUploadSheet';
 import { feedService } from '@/features/feed/services/feed-service';
 import { CommentsModal } from '@/features/feed/components/CommentsModal';
 import { EditPostModal } from '@/features/feed/components/EditPostModal';
@@ -24,8 +24,9 @@ import { useActivePet } from '@/features/pets/active-pet-context';
 import { useAuthUserId } from '@/services/use-auth-user-id';
 import { track } from '@/services/analytics';
 import { Screen } from '@/components/Screen';
-import { MenuIcon } from '@/components/icons';
-import { colors, fonts, radius } from '@/theme';
+import { IcComment, IcFlag, IcHeart, IcHeartFilled, IcShare, MenuIcon } from '@/components/icons';
+import { PillButton } from '@/components/ui';
+import { colors, fonts, shadow } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
 
@@ -38,7 +39,7 @@ export function ShortsScreen() {
   const [commentsPost, setCommentsPost] = useState<string | null>(null);
   const [reportPost, setReportPost] = useState<ShortPost | null>(null);
   const [editPost, setEditPost] = useState<ShortPost | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [pendingVideo, setPendingVideo] = useState<string | null>(null);
 
   const shortsQuery = useQuery({
     queryKey: ['shorts'],
@@ -85,7 +86,8 @@ export function ShortsScreen() {
   );
   useEffect(() => () => flushShortView(null), []); // 탭 이탈·언마운트 시 마지막 시청분 발행
 
-  const pickAndUpload = useCallback(async () => {
+  // 영상을 고르면 업로드 시트(한 줄·챌린지)로 넘긴다 — 업로드는 시트가 한다
+  const pickVideo = useCallback(async () => {
     if (!activePetId) {
       Alert.alert('반려동물을 먼저 등록해 주세요', '숏폼은 내 펫 명의로 올라가요.');
       return;
@@ -96,19 +98,7 @@ export function ShortsScreen() {
       quality: 1,
     });
     if (result.canceled || !result.assets[0]) return;
-    setUploading(true);
-    const uploaded = await shortsService.upload({
-      uri: result.assets[0].uri,
-      petId: activePetId,
-      body: null,
-    });
-    setUploading(false);
-    if (uploaded.ok) {
-      Alert.alert('업로드 완료!', '숏폼이 게시됐어요.');
-      refresh();
-    } else {
-      Alert.alert('업로드 실패', uploaded.error.message);
-    }
+    setPendingVideo(result.assets[0].uri);
   }, [activePetId]);
 
   const shorts = shortsQuery.data ?? [];
@@ -181,13 +171,27 @@ export function ShortsScreen() {
             />
           )
         )}
-        <View style={styles.uploadButton}>
-          <Button
-            title={uploading ? '업로드 중…' : '영상 올리기'}
-            disabled={uploading}
-            onPress={() => void pickAndUpload()}
+        {/* 헤더 오버레이 — 제목 + 업로드 필. 우상단은 전역 펫 스위처 자리(right 64) */}
+        <View style={styles.headerOverlay} pointerEvents="box-none">
+          <Text style={styles.headerTitle}>숏폼</Text>
+          <PillButton
+            title="영상 올리기"
+            small
+            onPress={() => void pickVideo()}
+            testID="short-upload"
+            accessibilityLabel="영상 올리기"
+            style={styles.uploadPill}
           />
         </View>
+        <ShortUploadSheet
+          uri={pendingVideo}
+          onClose={() => setPendingVideo(null)}
+          onUploaded={() => {
+            setPendingVideo(null);
+            Alert.alert('업로드 완료!', '숏폼이 게시됐어요.');
+            refresh();
+          }}
+        />
       </View>
       <EditPostModal
         post={editPost}
@@ -284,9 +288,8 @@ function ShortItem({
       )}
 
       <View style={styles.overlay}>
-        <Text style={styles.author}>
-          {post.author_pet ? `${post.author_pet.name} @${post.author_pet.handle}` : '삭제된 프로필'}
-        </Text>
+        <Text style={styles.author}>{post.author_pet ? post.author_pet.name : '삭제된 프로필'}</Text>
+        {post.author_pet && <Text style={styles.handle}>@{post.author_pet.handle}</Text>}
         {post.challenge && <Text style={styles.challengeTag}>🏆 {post.challenge.title}</Text>}
         {post.body != null && (
           <Text style={styles.body} numberOfLines={2}>
@@ -304,14 +307,16 @@ function ShortItem({
           accessibilityRole="button"
           accessibilityLabel={`좋아요 ${post.like_count}`}
         >
-          <Text style={[styles.railText, liked && styles.railLiked]}>
-            {liked ? '♥' : '♡'}
-            {'\n'}
-            {post.like_count}
-          </Text>
+          {liked ? (
+            <IcHeartFilled width={28} height={28} color={colors.coral} />
+          ) : (
+            <IcHeart width={28} height={28} color="#ffffff" />
+          )}
+          <Text style={[styles.railText, liked && styles.railLiked]}>{post.like_count}</Text>
         </Pressable>
         <Pressable onPress={onComments} style={styles.railButton} testID="short-comments" accessibilityRole="button" accessibilityLabel="댓글">
-          <Text style={styles.railText}>💬{'\n'}{post.comment_count}</Text>
+          <IcComment width={28} height={28} color="#ffffff" />
+          <Text style={styles.railText}>{post.comment_count}</Text>
         </Pressable>
         <Pressable
           onPress={() => void feedService.sharePost(post)}
@@ -320,7 +325,7 @@ function ShortItem({
           accessibilityRole="button"
           accessibilityLabel="이 영상 공유"
         >
-          <Text style={styles.railText}>공유</Text>
+          <IcShare width={28} height={28} color="#ffffff" />
         </Pressable>
         <Pressable
           onPress={onReport}
@@ -329,7 +334,7 @@ function ShortItem({
           accessibilityRole="button"
           accessibilityLabel="이 영상 신고"
         >
-          <Text style={styles.railText}>신고</Text>
+          <IcFlag width={26} height={26} color="#ffffff" />
         </Pressable>
         {isOwn && (
           <Pressable
@@ -352,28 +357,36 @@ const styles = StyleSheet.create({
   item: { width: '100%', backgroundColor: '#000000' },
   videoWrap: { ...StyleSheet.absoluteFillObject },
   video: { width: '100%', height: '100%' },
-  overlay: { position: 'absolute', left: 16, right: 80, bottom: 24, gap: 6 },
-  author: { color: '#ffffff', fontSize: 14, fontFamily: fonts.bold },
+  overlay: { position: 'absolute', left: 20, right: 90, bottom: 32, gap: 6 },
+  author: { color: '#ffffff', fontSize: 22, fontFamily: fonts.bold },
+  handle: { color: colors.reelSubtext, fontSize: 13, fontFamily: fonts.regular },
   challengeTag: { color: colors.creamOverlay, fontSize: 12, fontFamily: fonts.medium },
-  body: { color: '#ffffff', fontSize: 13, fontFamily: fonts.regular },
-  rail: { position: 'absolute', right: 12, bottom: 40, gap: 18, alignItems: 'center' },
-  railButton: { alignItems: 'center' },
-  railText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontFamily: fonts.medium,
-    textAlign: 'center',
-  },
-  railLiked: { color: colors.coral },
-  uploadButton: {
+  body: { color: '#ffffff', fontSize: 14, fontFamily: fonts.regular, lineHeight: 20 },
+  rail: {
     position: 'absolute',
-    top: 8,
-    right: 64, // 우상단 전역 펫 스위처 아바타(right:16, 40px)와 겹치지 않게 — 실기 스크린샷 결함
-
-    backgroundColor: colors.card,
-    borderRadius: radius.pill,
-    paddingHorizontal: 4,
+    right: 12,
+    bottom: 44,
+    gap: 18,
+    alignItems: 'center',
+    paddingVertical: 18,
+    paddingHorizontal: 10,
+    borderRadius: 30,
+    backgroundColor: 'rgba(17,23,20,0.38)',
   },
+  railButton: { alignItems: 'center', gap: 4 },
+  railText: { color: '#ffffff', fontSize: 12, fontFamily: fonts.medium, textAlign: 'center' },
+  railLiked: { color: colors.coral },
+  headerOverlay: {
+    position: 'absolute',
+    top: 10,
+    left: 20,
+    right: 64, // 우상단 전역 펫 스위처 아바타(right:16, 40px)와 겹치지 않게
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerTitle: { color: '#ffffff', fontSize: 28, fontFamily: fonts.bold, textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 6 },
+  uploadPill: { ...shadow.float },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   emptyText: {
     color: '#ffffff',

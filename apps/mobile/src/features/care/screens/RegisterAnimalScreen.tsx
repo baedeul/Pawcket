@@ -4,7 +4,7 @@
 // 주변 기존 동물을 보여주고 같은 아이인지 물어본다 — 중복 프로필은 한 번 갈라지면
 // 기록이 두 곳에 쌓이고 병합은 비가역이라, 만들기 전에 막는 것이 유일한 방어다.
 // 서버도 후보 미검토 등록을 거부한다(DUPLICATE_REVIEW_REQUIRED) — UI가 유일한 게이트가 아니다.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
@@ -34,6 +34,9 @@ type Step = 'form' | 'compare' | 'dog_notice';
 interface Props {
   visible: boolean;
   coords: Coords | null;
+  /** 발견 탭 하단 카드에서 미리 고른 종·사진 — 열릴 때 폼에 반영한다 */
+  initialSpecies?: 'cat' | 'dog';
+  initialPhoto?: string | null;
   onClose: () => void;
   onRegistered: (animalId: string) => void;
   /** "같은 동물이에요" — 등록 대신 그 아이의 목격 기록으로 분기한다 */
@@ -43,6 +46,8 @@ interface Props {
 export function RegisterAnimalScreen({
   visible,
   coords,
+  initialSpecies,
+  initialPhoto,
   onClose,
   onRegistered,
   onSameAnimal,
@@ -56,6 +61,13 @@ export function RegisterAnimalScreen({
   const [candidates, setCandidates] = useState<DuplicateCandidate[]>([]);
   const [reviewed, setReviewed] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+
+  // 하단 카드에서 고른 종·사진을 열릴 때 채운다 (닫힌 뒤 reset이 비우므로 매번 다시)
+  useEffect(() => {
+    if (!visible) return;
+    if (initialSpecies) setSpecies(initialSpecies);
+    if (initialPhoto) setPhoto(initialPhoto);
+  }, [visible]);
 
   // 아직 검토하지 않은 후보. 전부 검토하면 비교 화면은 등록 진행/재시도 화면이 된다 —
   // 빈 목록을 그대로 두면 제목과 취소만 남은 막다른 화면이 된다(실기 스크린샷으로 확인).

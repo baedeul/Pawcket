@@ -18,7 +18,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 
-import { petService, type Pet } from '../services/pet-service';
+import { petService, type Pet, type PetPublicProfile } from '../services/pet-service';
 import { useActivePet } from '../active-pet-context';
 import { inviteService } from '@/features/follow/services/invite-service';
 import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
@@ -33,8 +33,12 @@ import { pointService } from '@/features/points/services/point-service';
 import { xpService, type PetBadge } from '@/features/xp/services/xp-service';
 import { ConsentSettingsScreen } from '@/features/settings/screens/ConsentSettingsScreen';
 import { Screen } from '@/components/Screen';
+import { BottomSheet, PillButton } from '@/components/ui';
+import { IcBell, IcChevronRight, IcGear, IcPaw, IcPencil, IcUsers } from '@/components/icons';
+import { followService } from '@/features/follow/services/follow-service';
+import { levelProgress } from '@/domain/xp-level';
 import { Center } from '@/components/Center';
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, radius, shadow } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
 const GRID_COLUMNS = 3;
@@ -57,6 +61,9 @@ export function ProfileScreen() {
   const [showSettings, setShowSettings] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [showCommunal, setShowCommunal] = useState(false);
+  const [showManage, setShowManage] = useState(false);
+  const [showConsents, setShowConsents] = useState(false);
+  const [tab, setTab] = useState<'posts' | 'friends'>('posts');
 
   const petsQuery = useQuery({
     queryKey: ['pets'],
@@ -114,6 +121,17 @@ export function ProfileScreen() {
       return result.ok ? result.value : [];
     },
   });
+  // 친구 탭 — 팔로우 중인 펫의 공개 프로필
+  const friendsQuery = useQuery({
+    queryKey: ['friends', activePet?.id],
+    enabled: activePet != null && tab === 'friends',
+    queryFn: async () => {
+      const ids = await followService.listFollowing(activePet!.id);
+      if (!ids.ok) return [] as PetPublicProfile[];
+      const profiles = await Promise.all(ids.value.map((id) => petService.getPublicProfile(id)));
+      return profiles.flatMap((r) => (r.ok && r.value ? [r.value] : []));
+    },
+  });
 
   // 우상단 스위처에서 길동물을 골랐으면 프로필 탭이 그 아이를 보여준다 (2026-08-22
   // 사용자 결정 — 펫과 같은 레이아웃). 조회가 못 잡으면(로딩·돌봄 목록 이탈) 펫으로 폴백.
@@ -129,7 +147,6 @@ export function ProfileScreen() {
     : null;
 
   const animalPostsQuery = useQuery({
-    // 공동 프로필 모달과 같은 키 — 그쪽 작성창의 게시가 이 그리드도 갱신한다
     queryKey: ['care-posts', activeAnimal?.id],
     enabled: activeAnimal != null,
     queryFn: async () => {
@@ -140,6 +157,17 @@ export function ProfileScreen() {
 
   if (petsQuery.isLoading) return <Center text="불러오는 중…" />;
 
+  const guardianSettingsModal = (
+    <Modal visible={showSettings} animationType="slide" onRequestClose={() => setShowSettings(false)}>
+      <GuardianSettingsSheet onClose={() => setShowSettings(false)} />
+    </Modal>
+  );
+  const consentsModal = (
+    <Modal visible={showConsents} animationType="slide" onRequestClose={() => setShowConsents(false)}>
+      <ConsentSettingsScreen onClose={() => setShowConsents(false)} />
+    </Modal>
+  );
+
   if (activeAnimal) {
     return (
       <Screen style={styles.container}>
@@ -147,33 +175,35 @@ export function ProfileScreen() {
           data={animalPostsQuery.data ?? []}
           keyExtractor={(p) => p.id}
           numColumns={GRID_COLUMNS}
+          contentContainerStyle={hs.listContent}
           ListHeaderComponent={
             <AnimalHeader
               animal={activeAnimal}
               posts={animalPostsQuery.data ?? []}
               onOpenCommunal={() => setShowCommunal(true)}
-              onOpenSettings={() => setShowSettings(true)}
+              onOpenManage={() => setShowManage(true)}
+              onOpenConsents={() => setShowConsents(true)}
             />
           }
           renderItem={({ item }) => <PostGridCell post={item} columns={GRID_COLUMNS} />}
           ListEmptyComponent={
-            <Text style={styles.emptyPosts}>
-              아직 기록이 없어요. 공동 프로필에서 {activeAnimal.display_name}의 일상을
-              남겨보세요!
-            </Text>
+            <EmptyPosts text={`${activeAnimal.display_name}의 첫 순간을\n공동 프로필에서 기록해보세요`} />
           }
         />
         <AnimalProfileScreen
           animalId={showCommunal ? activeAnimal.id : null}
           onClose={() => setShowCommunal(false)}
         />
-        <Modal
-          visible={showSettings}
-          animationType="slide"
-          onRequestClose={() => setShowSettings(false)}
-        >
-          <GuardianSettingsSheet onClose={() => setShowSettings(false)} />
-        </Modal>
+        <ManageSheet
+          visible={showManage}
+          onClose={() => setShowManage(false)}
+          rows={[
+            { key: 'settings', icon: IcGear, label: '보호자 설정', testID: 'profile-guardian-settings', onPress: () => setShowSettings(true) },
+            { key: 'consents', icon: IcBell, label: '알림 설정', onPress: () => setShowConsents(true) },
+          ]}
+        />
+        {guardianSettingsModal}
+        {consentsModal}
       </Screen>
     );
   }
@@ -181,40 +211,49 @@ export function ProfileScreen() {
   return (
     <Screen style={styles.container}>
       <FlatList
-        data={postsQuery.data ?? []}
+        data={tab === 'posts' ? (postsQuery.data ?? []) : []}
         keyExtractor={(p) => p.id}
         numColumns={GRID_COLUMNS}
+        contentContainerStyle={hs.listContent}
         ListHeaderComponent={
           <ProfileHeader
             activePet={activePet}
             level={levelQuery.data ?? null}
             streak={streakQuery.data ?? 0}
             badges={badgesQuery.data ?? []}
-            onOpenSettings={() => setShowSettings(true)}
-            onEditProfile={() => setShowEdit(true)}
+            tab={tab}
+            onTabChange={setTab}
+            onOpenManage={() => setShowManage(true)}
+            onOpenConsents={() => setShowConsents(true)}
           />
         }
         renderItem={({ item }) => <PostGridCell post={item} columns={GRID_COLUMNS} />}
         ListEmptyComponent={
-          activePet ? (
-            <Text style={styles.emptyPosts}>
-              아직 게시물이 없어요. 홈에서 {activePet.name}의 첫 순간을 올려보세요!
-            </Text>
+          tab === 'friends' ? (
+            <FriendsList friends={friendsQuery.data ?? []} loading={friendsQuery.isLoading} />
+          ) : activePet ? (
+            <EmptyPosts text={`${activePet.name}의 첫 순간을\n기록해보세요`} />
           ) : (
-            <Text style={styles.emptyPosts}>
-              반려동물을 등록하면 이곳에 프로필과 타임라인이 생겨요.
-            </Text>
+            <EmptyPosts text={'반려동물을 등록하면\n이곳에 프로필과 타임라인이 생겨요'} />
           )
         }
       />
-      {/* 보호자 설정 — 사람 계정 기능 (게이트 1 자산 재사용, Design v2.0 §5.1) */}
-      <Modal
-        visible={showSettings}
-        animationType="slide"
-        onRequestClose={() => setShowSettings(false)}
-      >
-        <GuardianSettingsSheet onClose={() => setShowSettings(false)} />
-      </Modal>
+      <ManageSheet
+        visible={showManage}
+        onClose={() => setShowManage(false)}
+        rows={[
+          ...(activePet && activePet.status !== 'memorial'
+            ? [
+                { key: 'edit', icon: IcPencil, label: '프로필 편집', testID: 'profile-edit', onPress: () => setShowEdit(true) },
+                { key: 'invite', icon: IcUsers, label: '친구 초대하기', testID: 'profile-invite-friend', onPress: () => void shareInvite(activePet) },
+              ]
+            : []),
+          { key: 'settings', icon: IcGear, label: '보호자 설정', testID: 'profile-guardian-settings', onPress: () => setShowSettings(true) },
+          { key: 'consents', icon: IcBell, label: '알림 설정', testID: 'profile-consents', onPress: () => setShowConsents(true) },
+        ]}
+      />
+      {guardianSettingsModal}
+      {consentsModal}
       {/* 프로필 편집 — handle·품종·소개·아바타 (Act-1: updateProfile 배선) */}
       {activePet && (
         <Modal visible={showEdit} animationType="slide" onRequestClose={() => setShowEdit(false)}>
@@ -344,65 +383,155 @@ function EditProfileSheet({
 // 길동물 프로필 헤더 — 펫 헤더와 같은 뼈대(아바타·이름·@handle·메타·카운트·버튼).
 // XP·팔로워는 펫 전용 축이라 없고, 대신 Contributors·기록 수가 선다. 아바타는
 // 공용 카드에 사진 컬럼이 없어(0026) 최신 게시물의 이미지로 대신한다.
+/** 상단 바 — "Pawcket" 워드마크 + 종(알림 설정) + 톱니(프로필 관리). 우상단 FAB 자리는 비운다. */
+function TopBar({ onBell, onGear }: { onBell: () => void; onGear: () => void }) {
+  return (
+    <View style={hs.topBar}>
+      <Text style={hs.wordmark}>Pawcket</Text>
+      <View style={hs.topActions}>
+        <Pressable onPress={onBell} accessibilityRole="button" accessibilityLabel="알림 설정" hitSlop={8} testID="profile-bell">
+          <IcBell width={24} height={24} color={colors.textPrimary} />
+          <View style={hs.bellDot} />
+        </Pressable>
+        <Pressable onPress={onGear} accessibilityRole="button" accessibilityLabel="프로필 관리" hitSlop={8} testID="profile-manage">
+          <IcGear width={24} height={24} color={colors.textPrimary} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function ManageSheet({
+  visible,
+  onClose,
+  rows,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  rows: { key: string; icon: typeof IcGear; label: string; testID?: string; onPress: () => void }[];
+}) {
+  return (
+    <BottomSheet visible={visible} onClose={onClose} testID="profile-manage-sheet">
+      <View style={hs.manageHead}>
+        <Text style={hs.manageTitle}>프로필 관리</Text>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" hitSlop={8}>
+          <Text style={hs.manageClose}>✕</Text>
+        </Pressable>
+      </View>
+      {rows.map((r) => (
+        <Pressable
+          key={r.key}
+          style={hs.manageRow}
+          testID={r.testID}
+          accessibilityRole="button"
+          accessibilityLabel={r.label}
+          onPress={() => {
+            onClose();
+            // 시트 해제 애니메이션과 다음 모달이 경합하지 않게 한 틱 뒤에 연다
+            setTimeout(r.onPress, 250);
+          }}
+        >
+          <r.icon width={22} height={22} color={colors.primaryDeep} />
+          <Text style={hs.manageLabel}>{r.label}</Text>
+          <IcChevronRight width={20} height={20} color={colors.textSecondary} />
+        </Pressable>
+      ))}
+    </BottomSheet>
+  );
+}
+
+function EmptyPosts({ text }: { text: string }) {
+  return (
+    <View style={hs.emptyCard}>
+      <IcPaw width={88} height={88} color={colors.primary} />
+      <Text style={hs.emptyText}>{text}</Text>
+    </View>
+  );
+}
+
+function FriendsList({ friends, loading }: { friends: PetPublicProfile[]; loading: boolean }) {
+  if (loading) return <Text style={hs.friendsHint}>불러오는 중…</Text>;
+  if (friends.length === 0) {
+    return <Text style={hs.friendsHint}>아직 팔로우한 친구가 없어요. 홈 돋보기에서 새 친구를 찾아보세요!</Text>;
+  }
+  return (
+    <View style={hs.friendsWrap}>
+      {friends.map((f) => (
+        <View key={f.id} style={hs.friendRow}>
+          {f.avatar_path ? (
+            <Image source={{ uri: MEDIA_BASE + f.avatar_path }} style={hs.friendAvatar} />
+          ) : (
+            <View style={[hs.friendAvatar, hs.friendAvatarFallback]}>
+              <IcPaw width={18} height={18} color={colors.coral} />
+            </View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={hs.friendName}>{f.name}</Text>
+            <Text style={hs.friendHandle}>@{f.handle}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// 길동물 프로필 헤더 — 펫 헤더와 같은 뼈대(아바타·이름·@handle·메타·카운트). XP·팔로워는
+// 펫 전용 축이라 없고, 대신 Contributors·기록 수가 선다. 아바타는 공용 카드에 사진 컬럼이
+// 없어(0026) 최신 게시물의 이미지로 대신한다.
 function AnimalHeader({
   animal,
   posts,
   onOpenCommunal,
-  onOpenSettings,
+  onOpenManage,
+  onOpenConsents,
 }: {
   animal: CaredAnimal;
   posts: AnimalPost[];
   onOpenCommunal: () => void;
-  onOpenSettings: () => void;
+  onOpenManage: () => void;
+  onOpenConsents: () => void;
 }) {
   const avatarPath =
-    posts.find((p) => p.post_media[0]?.media_type === 'image')?.post_media[0]?.storage_path ??
-    null;
+    posts.find((p) => p.post_media[0]?.media_type === 'image')?.post_media[0]?.storage_path ?? null;
   return (
-    <View style={styles.header}>
-      <View style={styles.identityRow}>
+    <View style={hs.header}>
+      <TopBar onBell={onOpenConsents} onGear={onOpenManage} />
+      <View style={[hs.avatarFrame, hs.avatarFrameAnimal]}>
         {avatarPath ? (
-          <Image source={{ uri: MEDIA_BASE + avatarPath }} style={styles.avatar} />
+          <Image source={{ uri: MEDIA_BASE + avatarPath }} style={hs.avatarImg} />
         ) : (
-          <View style={[styles.avatar, styles.animalAvatarFallback]}>
-            <Text style={styles.animalAvatarEmoji}>
-              {animal.species === 'cat' ? '🐈' : '🐕'}
-            </Text>
+          <View style={[hs.avatarImg, hs.avatarFallback]}>
+            <Text style={hs.avatarEmoji}>{animal.species === 'cat' ? '🐱' : '🐶'}</Text>
           </View>
         )}
-        <View style={{ flex: 1 }}>
-          <Text style={styles.petName} testID="profile-animal-name">
-            {animal.display_name}
-            {animal.is_verified ? ' ✔' : ''}
-          </Text>
-          <Text style={styles.petHandle}>@{animal.handle}</Text>
-          <Text style={styles.petMeta}>
-            {animal.species === 'cat' ? '길고양이' : '길강아지'}
-            {animal.area_label ? ` · ${animal.area_label}` : ''}
-            {/* 별명이 표기명일 때 공용 이름 병기 — 두 축이 다른 것임을 화면이 말한다 */}
-            {animal.alias ? ` · 공용 이름 ${animal.name}` : ''}
-          </Text>
+      </View>
+      <Text style={hs.name} testID="profile-animal-name">
+        {animal.display_name}
+        {animal.is_verified ? ' ✔' : ''}
+      </Text>
+      <Text style={hs.handle}>@{animal.handle}</Text>
+      <Text style={hs.meta}>
+        {animal.species === 'cat' ? '길고양이' : '길강아지'}
+        {animal.area_label ? ` · ${animal.area_label}` : ''}
+        {animal.alias ? ` · 공용 이름 ${animal.name}` : ''}
+      </Text>
+      <Text style={hs.statsLine}>
+        Contributors <Text style={hs.statsStrong}>{animal.contributor_count}</Text>
+        {'  ·  '}기록 <Text style={hs.statsStrong}>{animal.sighting_count}</Text>
+      </Text>
+      <View style={hs.cardsRow}>
+        <PillButton
+          title="공동 프로필 · 돌봄 기록"
+          onPress={onOpenCommunal}
+          testID="profile-open-communal"
+          style={{ flex: 1 }}
+        />
+      </View>
+      <View style={hs.tabs}>
+        <View style={[hs.tabItem, hs.tabItemOn]}>
+          <Text style={[hs.tabText, hs.tabTextOn]}>Post</Text>
         </View>
       </View>
-
-      <View style={styles.countRow}>
-        <View style={styles.countItem}>
-          <Text style={styles.countValue}>{animal.contributor_count}</Text>
-          <Text style={styles.countLabel}>Contributors</Text>
-        </View>
-        <View style={styles.countItem}>
-          <Text style={styles.countValue}>{animal.sighting_count}</Text>
-          <Text style={styles.countLabel}>기록</Text>
-        </View>
-      </View>
-
-      <Button
-        testID="profile-open-communal"
-        title="공동 프로필 · 돌봄 기록"
-        onPress={onOpenCommunal}
-      />
-      <Button testID="profile-guardian-settings" title="보호자 설정" onPress={onOpenSettings} />
-      <Text style={styles.sectionTitle}>게시물</Text>
     </View>
   );
 }
@@ -414,117 +543,111 @@ function ProfileHeader({
   level,
   streak,
   badges,
-  onOpenSettings,
-  onEditProfile,
+  tab,
+  onTabChange,
+  onOpenManage,
+  onOpenConsents,
 }: {
   activePet: Pet | null;
   level: { xp: number; level: number } | null;
   streak: number;
   badges: PetBadge[];
-  onOpenSettings: () => void;
-  onEditProfile: () => void;
+  tab: 'posts' | 'friends';
+  onTabChange: (t: 'posts' | 'friends') => void;
+  onOpenManage: () => void;
+  onOpenConsents: () => void;
 }) {
   const isMemorial = activePet?.status === 'memorial';
+  const xp = level?.xp ?? 0;
+  const prog = levelProgress(xp);
+  const firstBadge = badges[0];
   return (
-    <View style={styles.header}>
+    <View style={hs.header}>
+      <TopBar onBell={onOpenConsents} onGear={onOpenManage} />
       {activePet ? (
         <>
-          <View style={styles.identityRow}>
+          <View style={hs.avatarFrame}>
             {activePet.avatar_path ? (
-              <Image
-                source={{ uri: MEDIA_BASE + activePet.avatar_path }}
-                style={styles.avatar}
-              />
+              <Image source={{ uri: MEDIA_BASE + activePet.avatar_path }} style={hs.avatarImg} />
             ) : (
-              <View style={[styles.avatar, styles.avatarFallback]}>
-                <Text style={styles.avatarFace}>•ᴥ•</Text>
-              </View>
-            )}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.petName} testID="profile-pet-name">
-                {activePet.name} {isMemorial ? '🕊' : ''}
-              </Text>
-              <Text style={styles.petHandle} testID="profile-pet-handle">
-                @{activePet.handle}
-              </Text>
-              <Text style={styles.petMeta}>
-                {activePet.species === 'dog' ? '강아지' : '고양이'}
-                {activePet.breed ? ` · ${activePet.breed}` : ''}
-              </Text>
-            </View>
-          </View>
-
-          {activePet.bio != null && activePet.bio !== '' && (
-            <Text style={styles.bio}>{activePet.bio}</Text>
-          )}
-          {isMemorial && (
-            <Text style={styles.memorialNote}>
-              추모 프로필이에요. 기록과 추억은 그대로 보존돼요.
-            </Text>
-          )}
-
-          <View style={styles.countRow}>
-            <View style={styles.countItem}>
-              <Text style={styles.countValue} testID="profile-follower-count">
-                {activePet.follower_count}
-              </Text>
-              <Text style={styles.countLabel}>팔로워</Text>
-            </View>
-            <View style={styles.countItem}>
-              <Text style={styles.countValue}>{activePet.following_count}</Text>
-              <Text style={styles.countLabel}>팔로잉</Text>
-            </View>
-            <View style={styles.countItem}>
-              <Text style={styles.countValue} testID="profile-pet-level">
-                Lv.{level?.level ?? 1}
-              </Text>
-              <Text style={styles.countLabel}>{level?.xp ?? 0} XP</Text>
-            </View>
-            {!isMemorial && streak > 0 && (
-              <View style={styles.countItem}>
-                <Text style={styles.countValue}>🔥 {streak}</Text>
-                <Text style={styles.countLabel}>연속 활동</Text>
+              <View style={[hs.avatarImg, hs.avatarFallback]}>
+                <Text style={hs.avatarEmoji}>{activePet.species === 'cat' ? '🐱' : '🐶'}</Text>
               </View>
             )}
           </View>
+          <Text style={hs.name} testID="profile-pet-name">
+            {activePet.name} {isMemorial ? '🕊' : ''}
+          </Text>
+          <Text style={hs.handle} testID="profile-pet-handle">
+            @{activePet.handle}
+          </Text>
+          <Text style={hs.meta}>
+            {activePet.species === 'dog' ? '강아지' : '고양이'}
+            {activePet.breed ? ` · ${activePet.breed}` : ''}
+          </Text>
+          {activePet.bio != null && activePet.bio !== '' && <Text style={hs.bio}>{activePet.bio}</Text>}
+          {isMemorial && <Text style={hs.memorialNote}>추모 프로필이에요. 기록과 추억은 그대로 보존돼요.</Text>}
 
-          {badges.length > 0 && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {badges.map((b) => (
-                <View key={b.badge_code} style={styles.badgeChip}>
-                  <Text style={styles.badgeText}>🏅 {b.badges?.name ?? b.badge_code}</Text>
-                </View>
-              ))}
-            </ScrollView>
-          )}
+          <Text style={hs.statsLine}>
+            팔로워 <Text style={hs.statsStrong} testID="profile-follower-count">{activePet.follower_count}</Text>
+            {'  ·  '}팔로잉 <Text style={hs.statsStrong}>{activePet.following_count}</Text>
+            {'  ·  '}
+            <Text style={hs.statsStrong} testID="profile-pet-level">Lv.{level?.level ?? 1}</Text>
+            {!isMemorial && streak > 0 ? (
+              <>
+                {'  ·  '}🔥 <Text style={hs.statsStrong}>{streak}일</Text>
+              </>
+            ) : null}
+          </Text>
+
+          <View style={hs.cardsRow}>
+            <View style={hs.xpCard}>
+              <View style={hs.xpHead}>
+                <Text style={hs.xpLabel}>
+                  XP <Text style={hs.xpValue}>{xp}</Text>
+                  <Text style={hs.xpNext}>/{prog.next}</Text>
+                </Text>
+                <IcPaw width={18} height={18} color={colors.coral} />
+              </View>
+              <View style={hs.xpTrack}>
+                <View style={[hs.xpFill, { width: `${Math.round(prog.ratio * 100)}%` }]} />
+              </View>
+            </View>
+            <View style={hs.badgeCard}>
+              <IcPaw width={20} height={20} color="#ffffff" />
+              <Text style={hs.badgeText} numberOfLines={1}>
+                {firstBadge ? (firstBadge.badges?.name ?? firstBadge.badge_code) : '첫 배지를 모아보세요'}
+              </Text>
+            </View>
+          </View>
         </>
       ) : (
-        <Text style={styles.emptyPosts}>등록된 반려동물이 없어요.</Text>
+        <Text style={hs.friendsHint}>등록된 반려동물이 없어요.</Text>
       )}
 
-      {activePet && !isMemorial && (
-        <Button testID="profile-edit" title="프로필 편집" onPress={onEditProfile} />
-      )}
-      {activePet && !isMemorial && (
-        <Button
-          testID="profile-invite-friend"
-          title={`${activePet.name}의 친구 초대하기`}
-          onPress={() => void shareInvite(activePet)}
-        />
-      )}
-      <Button
-        testID="profile-guardian-settings"
-        title="보호자 설정"
-        onPress={onOpenSettings}
-      />
-      <Text style={styles.sectionTitle}>게시물</Text>
+      <View style={hs.tabs}>
+        {(
+          [
+            ['posts', 'Post'],
+            ['friends', '친구'],
+          ] as const
+        ).map(([key, label]) => (
+          <Pressable
+            key={key}
+            style={[hs.tabItem, tab === key && hs.tabItemOn]}
+            onPress={() => onTabChange(key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === key }}
+            testID={`profile-tab-${key}`}
+          >
+            <Text style={[hs.tabText, tab === key && hs.tabTextOn]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
 
-// ============================================================
-// 보호자 설정 시트 — 게이트 1 프로필 탭의 사람 계정 기능 전체 (코드 이전·재사용)
-// ============================================================
 function GuardianSettingsSheet({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const [newPetName, setNewPetName] = useState('');
@@ -892,4 +1015,97 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   footer: { marginTop: 8, gap: 8, paddingBottom: 48 },
+});
+
+// 리디자인 프로필 헤더 스타일 (2026-08-22) — 시안: Pawcket 워드마크·큰 라운드 아바타(코랄 테두리)·
+// 통계 한 줄·XP 카드(민트)·배지 카드(코랄)·Post/친구 탭·빈 상태 카드.
+const hs = StyleSheet.create({
+  listContent: { paddingBottom: 60 },
+  header: { paddingHorizontal: 20, paddingBottom: 8, alignItems: 'center' },
+  topBar: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginRight: 52, // 우상단 전역 펫 스위처 자리
+    marginTop: 4,
+    marginBottom: 14,
+  },
+  wordmark: { fontSize: 28, fontFamily: fonts.bold, color: colors.primaryDeep },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  bellDot: { position: 'absolute', right: -1, top: -1, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.coral },
+  avatarFrame: {
+    width: 132,
+    height: 132,
+    borderRadius: 34,
+    borderWidth: 3,
+    borderColor: colors.coral,
+    padding: 4,
+    backgroundColor: colors.card,
+    ...shadow.card,
+  },
+  avatarFrameAnimal: { borderStyle: 'dashed', borderColor: colors.primary },
+  avatarImg: { width: '100%', height: '100%', borderRadius: 26 },
+  avatarFallback: { backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  avatarEmoji: { fontSize: 62 },
+  name: { fontSize: 28, fontFamily: fonts.bold, color: colors.textPrimary, marginTop: 14 },
+  handle: { fontSize: 14, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
+  meta: { fontSize: 14, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
+  bio: { fontSize: 14, fontFamily: fonts.regular, color: colors.textPrimary, marginTop: 8, textAlign: 'center' },
+  memorialNote: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 6 },
+  statsLine: { fontSize: 14, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 12 },
+  statsStrong: { fontFamily: fonts.bold, color: colors.textPrimary },
+  cardsRow: { alignSelf: 'stretch', flexDirection: 'row', gap: 12, marginTop: 16 },
+  xpCard: { flex: 1.6, backgroundColor: colors.surfaceGreen, borderRadius: radius.cardLg, padding: 14, gap: 10 },
+  xpHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  xpLabel: { fontSize: 14, fontFamily: fonts.bold, color: colors.textPrimary },
+  xpValue: { color: colors.coral },
+  xpNext: { fontFamily: fonts.regular, color: colors.textSecondary },
+  xpTrack: { height: 8, borderRadius: 4, backgroundColor: colors.card, overflow: 'hidden' },
+  xpFill: { height: '100%', backgroundColor: colors.coral, borderRadius: 4 },
+  badgeCard: {
+    flex: 1,
+    backgroundColor: colors.coral,
+    borderRadius: radius.cardLg,
+    padding: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  badgeText: { color: '#ffffff', fontSize: 13, fontFamily: fonts.bold, textAlign: 'center' },
+  tabs: { alignSelf: 'stretch', flexDirection: 'row', marginTop: 20, borderBottomWidth: 1, borderColor: colors.cardBorder },
+  tabItem: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2.5, borderColor: 'transparent', marginBottom: -1 },
+  tabItemOn: { borderColor: colors.primary },
+  tabText: { fontSize: 16, fontFamily: fonts.medium, color: colors.textSecondary },
+  tabTextOn: { color: colors.primaryDeep, fontFamily: fonts.bold },
+  emptyCard: {
+    margin: 20,
+    padding: 36,
+    borderRadius: radius.cardLg,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    gap: 18,
+    ...shadow.card,
+  },
+  emptyText: { fontSize: 18, fontFamily: fonts.bold, color: colors.primaryDeep, textAlign: 'center', lineHeight: 26 },
+  friendsHint: { padding: 24, textAlign: 'center', fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },
+  friendsWrap: { paddingHorizontal: 20, paddingTop: 8 },
+  friendRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.cardBorder },
+  friendAvatar: { width: 44, height: 44, borderRadius: 22 },
+  friendAvatarFallback: { backgroundColor: colors.coralSoft, alignItems: 'center', justifyContent: 'center' },
+  friendName: { fontSize: 15, fontFamily: fonts.bold, color: colors.textPrimary },
+  friendHandle: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
+  manageHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  manageTitle: { fontSize: 20, fontFamily: fonts.bold, color: colors.textPrimary },
+  manageClose: { fontSize: 18, color: colors.textSecondary, paddingHorizontal: 6 },
+  manageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    borderRadius: radius.cardLg,
+    backgroundColor: colors.surfaceGreen,
+    marginBottom: 10,
+  },
+  manageLabel: { flex: 1, fontSize: 16, fontFamily: fonts.medium, color: colors.textPrimary },
 });

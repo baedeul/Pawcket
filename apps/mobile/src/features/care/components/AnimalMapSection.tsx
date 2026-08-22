@@ -20,6 +20,7 @@ import MapView, {
 
 import type { NearbyAnimal } from '../services/care-service';
 import { scatterInCircle, seedFraction } from '@/domain/pin-scatter';
+import { IcShield } from '@/components/icons';
 import { colors, fonts } from '@/theme';
 
 interface Props {
@@ -110,8 +111,11 @@ function WanderingMarker({
     >
       {/* 테두리 색으로도 종을 구분한다 — 이 시뮬레이터 런타임처럼 이모지 폰트가
           없는 환경에서도(실기기는 정상) 고양이/강아지가 갈리게. */}
-      <View style={[styles.pin, animal.species === 'dog' && styles.pinDog]}>
-        <Text style={styles.pinEmoji}>{animal.species === 'cat' ? '🐈' : '🐕'}</Text>
+      <View style={styles.pinWrap}>
+        <View style={[styles.pin, animal.species === 'dog' && styles.pinDog]}>
+          <Text style={styles.pinEmoji}>{animal.species === 'cat' ? '🐱' : '🐶'}</Text>
+        </View>
+        <View style={[styles.pinTail, animal.species === 'dog' && styles.pinTailDog]} />
       </View>
     </MarkerAnimated>
   );
@@ -175,6 +179,7 @@ export function AnimalMapSection({ animals, center, onAnimalPress }: Props) {
         ))}
       </MapView>
       <View style={styles.caption} pointerEvents="none">
+        <IcShield width={16} height={16} color="#ffffff" />
         <Text style={styles.captionText}>
           이 근처에서 자주 발견돼요 · 정확한 위치는 공개되지 않아요
         </Text>
@@ -188,31 +193,43 @@ const styles = StyleSheet.create({
   wrap: { flex: 1 },
   caption: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    paddingVertical: 6,
+    left: 12,
+    top: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 7,
     paddingHorizontal: 12,
-    backgroundColor: 'rgba(17,23,20,0.62)',
+    borderRadius: 999,
+    backgroundColor: 'rgba(47,111,89,0.92)',
   },
-  captionText: { color: colors.creamOverlay, fontFamily: fonts.regular, fontSize: 11 },
+  captionText: { color: '#ffffff', fontFamily: fonts.medium, fontSize: 11 },
+  // 얼굴형 핀 — 흰 원 + 아래 꼬리. 종별 테두리 색.
+  pinWrap: { alignItems: 'center' },
   pin: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: colors.card,
-    borderWidth: 2,
+    borderWidth: 2.5,
     borderColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    // 지도 위에서 떠 보이게 — 그림자 없으면 타일과 붙어 보인다
     shadowColor: '#000',
     shadowOpacity: 0.2,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
-  // 강아지는 따뜻한 갈색 — 테마에 없는 1회성 색이라 리터럴로 둔다(지도 원 rgba와 같은 취급)
   pinDog: { borderColor: '#b5803a' },
-  pinEmoji: { fontSize: 20 },
+  pinTail: {
+    width: 12,
+    height: 12,
+    marginTop: -7,
+    backgroundColor: colors.primary,
+    transform: [{ rotate: '45deg' }],
+    borderRadius: 2,
+  },
+  pinTailDog: { backgroundColor: '#b5803a' },
+  pinEmoji: { fontSize: 24 },
 });

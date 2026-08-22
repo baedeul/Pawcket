@@ -1,14 +1,11 @@
-// Presentation: 발견 탭 = 주변 길동물 지도 (PRD v2.1 §7.4, 2026-08-19 개정)
+// Presentation: 발견 탭 = 주변 길동물 지도 (PRD v2.1 §7.4, 2026-08-22 리디자인)
 //
-// 세그먼트를 걷어냈다 — 발견 탭은 이제 화면을 꽉 채운 지도 하나다. 주변 길동물이
-// 종별 핀(🐈/🐕)으로 뜨고, 핀을 누르면 공동 프로필이 열린다. 카드 리스트는 없다.
-//
-// 펫 검색·챌린지·Founding은 삭제된 게 아니라 PetChallengeSection으로 이주 대기 중이다
-// (다른 자리로 옮겨 다시 노출 예정). 이 화면은 그쪽을 아예 모른다.
+// 시안: 큰 제목 "발견" + 부제, 라운드 지도 카드(개인정보 배지·흐린 원·얼굴형 핀), 아래
+// "새 친구를 기록해요" 카드(사진 타일·종 선택·발견 기록하기). 핀을 누르면 공동 프로필.
 //
 // 위치 순서는 그대로다: 탭 최초 진입 → 사전 설명 → 법정 동의(consents.location) →
-// OS 권한 → 좌표 (PRD §12.1 — 순서가 뒤바뀌면 동의 없이 수집한 위치가 된다).
-// 동의 전에는 서버가 조회 자체를 거부하므로(0030) 지도는 빈 채로 안내만 띄운다.
+// OS 권한 → 좌표 (PRD §12.1). 동의 전에는 서버가 조회 자체를 거부하므로(0030) 지도는
+// 빈 채로 안내만 띄운다.
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,18 +16,21 @@ import type { NearbyAnimal } from '@/features/care/services/care-service';
 import { AnimalProfileScreen } from '@/features/care/screens/AnimalProfileScreen';
 import { RegisterAnimalScreen } from '@/features/care/screens/RegisterAnimalScreen';
 import { useCareLocation } from '@/features/care/use-care-location';
+import { pickPhoto } from '@/lib/pick-photo';
 import { Screen } from '@/components/Screen';
-import { colors, fonts, radius } from '@/theme';
+import { PillButton } from '@/components/ui';
+import { IcCamera, IcShield } from '@/components/icons';
+import { colors, fonts, radius, shadow } from '@/theme';
 
 export function DiscoverScreen() {
   const queryClient = useQueryClient();
   const [profileAnimal, setProfileAnimal] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
+  const [species, setSpecies] = useState<'cat' | 'dog'>('cat');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
   const { state: locationState, request: requestLocation } = useCareLocation();
   const myCoords = locationState.status === 'ready' ? locationState.coords : null;
 
-  // 탭은 lazy 마운트라 최초 진입이 곧 마운트다 — 세그먼트 시절의 "최초 진입 시 요청"과
-  // 같은 시점이다. 이미 동의·권한이 있으면 훅이 묻지 않고 좌표만 읽는다.
   useEffect(() => {
     if (locationState.status === 'idle') void requestLocation();
   }, []);
@@ -38,8 +38,6 @@ export function DiscoverScreen() {
   const nearbyQuery = useQuery({
     queryKey: ['care-nearby', myCoords?.lat, myCoords?.lng],
     queryFn: async () => {
-      // 위치 동의 전에는 서버가 조회를 거부한다(0030). 빈 배열만 돌려주면 화면이
-      // "근처에 아이가 없어요"라고 거짓말을 한다 — 사정을 구분해서 넘긴다.
       const result = await careService.listNearby(myCoords ?? { lat: 37.5665, lng: 126.978 });
       if (result.ok) return { items: result.value, needsConsent: false };
       return {
@@ -49,68 +47,106 @@ export function DiscoverScreen() {
     },
   });
 
-  return (
-    <Screen>
-      <Text style={styles.title}>발견</Text>
+  const openRegister = () => {
+    if (!myCoords) {
+      void requestLocation().then((s) => {
+        if (s.status === 'ready') setRegistering(true);
+      });
+      return;
+    }
+    setRegistering(true);
+  };
 
-      <View style={styles.mapArea}>
+  return (
+    <Screen backdrop>
+      <View style={styles.titleBlock}>
+        <Text style={styles.title}>발견</Text>
+        <Text style={styles.subtitle}>우리 동네의 새로운 친구들</Text>
+      </View>
+
+      {/* 지도 카드 — 라운드 모서리, 개인정보 배지는 지도 컴포넌트가 그린다 */}
+      <View style={styles.mapCard}>
         <AnimalMapSection
           animals={nearbyQuery.data?.items ?? []}
           center={myCoords}
           onAnimalPress={setProfileAnimal}
         />
-
-        {/* 동의 전 — 지도는 배경으로 두고 이유와 다음 행동을 그 위에 얹는다 */}
         {nearbyQuery.data?.needsConsent && (
           <View style={styles.consentOverlay} testID="care-nearby-empty">
             <Text style={styles.consentText}>주변 아이들을 보려면 위치 사용에 동의해 주세요.</Text>
-            <Pressable
-              style={styles.consentButton}
+            <PillButton
+              title="위치 사용 동의하기"
+              small
               onPress={() => {
                 void requestLocation().then((s) => {
-                  if (s.status === 'ready') {
-                    void queryClient.invalidateQueries({ queryKey: ['care-nearby'] });
-                  }
+                  if (s.status === 'ready') void queryClient.invalidateQueries({ queryKey: ['care-nearby'] });
                 });
               }}
-            >
-              <Text style={styles.consentButtonText}>위치 사용 동의하기</Text>
-            </Pressable>
+            />
           </View>
         )}
+      </View>
 
-        <Pressable
+      {/* 새 친구 기록 카드 */}
+      <View style={styles.sheet}>
+        <View style={styles.sheetHandle} />
+        <Text style={styles.sheetTitle}>새 친구를 기록해요</Text>
+        <View style={styles.sheetRow}>
+          <Pressable
+            style={styles.photoTile}
+            onPress={() => void pickPhoto().then((uri) => uri && setPhotoUri(uri))}
+            accessibilityRole="button"
+            accessibilityLabel="발견한 아이 사진 추가"
+          >
+            <IcCamera width={28} height={28} color={photoUri ? colors.primary : colors.textSecondary} />
+            {photoUri && <View style={styles.photoDot} />}
+          </Pressable>
+          <View style={styles.speciesBox}>
+            {(['cat', 'dog'] as const).map((s) => (
+              <Pressable
+                key={s}
+                style={[styles.speciesOpt, species === s && styles.speciesOptOn]}
+                onPress={() => setSpecies(s)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: species === s }}
+                accessibilityLabel={s === 'cat' ? '고양이' : '강아지'}
+              >
+                <Text style={[styles.speciesText, species === s && styles.speciesTextOn]}>
+                  {s === 'cat' ? '🐈 고양이' : '🐕 강아지'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+        <View style={styles.privacyRow}>
+          <IcShield width={18} height={18} color={colors.primary} />
+          <Text style={styles.privacyText}>내 정확한 위치는 공개되지 않아요</Text>
+        </View>
+        <PillButton
+          title="발견 기록하기"
+          onPress={openRegister}
           testID="care-register-entry"
-          style={styles.registerButton}
-          onPress={() => {
-            if (!myCoords) {
-              void requestLocation().then((s) => {
-                if (s.status === 'ready') setRegistering(true);
-              });
-              return;
-            }
-            setRegistering(true);
-          }}
-        >
-          <Text style={styles.registerText}>+ 새 동물 발견하기</Text>
-        </Pressable>
+          accessibilityLabel="새 동물 발견하기"
+        />
       </View>
 
       <AnimalProfileScreen animalId={profileAnimal} onClose={() => setProfileAnimal(null)} />
       <RegisterAnimalScreen
         visible={registering}
         coords={myCoords}
+        initialSpecies={species}
+        initialPhoto={photoUri}
         onClose={() => setRegistering(false)}
         onRegistered={(id) => {
           setRegistering(false);
+          setPhotoUri(null);
           queryClient.invalidateQueries({ queryKey: ['care-nearby'] });
           setProfileAnimal(id);
         }}
         onSameAnimal={(id) => {
-          // "같은 동물이에요" — 새 프로필을 만들지 않고 그 아이의 기록에 이어간다.
-          // 지금 눈앞에서 보고 있으니 목격 자체가 사실이다: 프로필만 열고 끝내면
-          // 사용자가 방금 확인해준 정보가 버려진다 (PRD v2.1 §10.1).
+          // "같은 동물이에요" — 새 프로필을 만들지 않고 그 아이의 기록에 이어간다 (PRD v2.1 §10.1)
           setRegistering(false);
+          setPhotoUri(null);
           setProfileAnimal(id);
           if (!myCoords) return;
           void careService
@@ -131,62 +167,67 @@ export function DiscoverScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: {
-    fontSize: 22,
-    fontFamily: fonts.bold,
-    color: colors.textPrimary,
-    marginTop: 8,
-    marginBottom: 10,
-    paddingHorizontal: 16,
-  },
-  // 제목 아래 전부가 지도다. 오버레이(동의·등록 버튼)는 이 영역 기준으로 띄운다.
-  mapArea: { flex: 1 },
-  registerButton: {
-    position: 'absolute',
-    left: 24,
-    right: 24,
-    bottom: 20,
-    paddingVertical: 13,
-    borderRadius: radius.pill,
+  titleBlock: { alignItems: 'center', paddingTop: 6, paddingBottom: 12, marginHorizontal: 64 },
+  title: { fontSize: 34, fontFamily: fonts.bold, color: colors.textPrimary },
+  subtitle: { fontSize: 15, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
+  mapCard: {
+    flex: 1,
+    marginHorizontal: 16,
+    borderRadius: 28,
+    overflow: 'hidden',
     backgroundColor: colors.card,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.primary,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
+    ...shadow.card,
   },
-  registerText: { fontFamily: fonts.medium, fontSize: 14, color: colors.primary },
   consentOverlay: {
     position: 'absolute',
-    left: 24,
-    right: 24,
+    left: 20,
+    right: 20,
     top: '35%',
     backgroundColor: colors.card,
-    borderRadius: radius.card,
+    borderRadius: radius.cardLg,
     padding: 20,
     alignItems: 'center',
     gap: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    ...shadow.float,
   },
-  consentText: {
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  consentButton: {
-    paddingVertical: 10,
+  consentText: { fontSize: 14, fontFamily: fonts.regular, color: colors.textPrimary, textAlign: 'center' },
+  sheet: {
+    marginTop: -24,
+    backgroundColor: colors.cardSoft,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     paddingHorizontal: 20,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
+    paddingTop: 8,
+    paddingBottom: 16,
+    gap: 12,
+    ...shadow.float,
   },
-  consentButtonText: { fontSize: 14, fontFamily: fonts.bold, color: colors.creamOverlay },
+  sheetHandle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.cardBorder },
+  sheetTitle: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary, textAlign: 'center' },
+  sheetRow: { flexDirection: 'row', gap: 12 },
+  photoTile: {
+    width: 76,
+    height: 76,
+    borderRadius: radius.card,
+    backgroundColor: colors.checkIdle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoDot: { position: 'absolute', right: 8, top: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
+  speciesBox: {
+    flex: 1,
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    borderRadius: radius.card,
+    backgroundColor: colors.card,
+    padding: 6,
+    gap: 6,
+  },
+  speciesOpt: { flex: 1, borderRadius: radius.card - 4, alignItems: 'center', justifyContent: 'center' },
+  speciesOptOn: { backgroundColor: colors.surfaceGreen },
+  speciesText: { fontSize: 15, fontFamily: fonts.medium, color: colors.textSecondary },
+  speciesTextOn: { color: colors.primaryDeep, fontFamily: fonts.bold },
+  privacyRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  privacyText: { fontSize: 14, fontFamily: fonts.regular, color: colors.textPrimary },
 });
