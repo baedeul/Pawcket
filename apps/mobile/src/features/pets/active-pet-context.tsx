@@ -19,12 +19,19 @@ import { authStorage } from '@/lib/auth-storage';
 import { setAnalyticsPetId, track } from '@/services/analytics';
 
 const STORAGE_KEY = 'pawcket-active-pet-id';
+// 길동물 선택은 별도 축이다 — activePetId는 ~10개 소비자가 pets.id로 서버에 그대로
+// 넘기므로(게시·좋아요·미션·팔로우) 길동물 id를 담을 수 없다. 프로필 표시/FAB만
+// 이 축을 따르고, 행위 주체는 여전히 마지막 활성 펫이다 (V1.1 2차 개정).
+const ANIMAL_STORAGE_KEY = 'pawcket-active-animal-id';
 
 interface ActivePetContextValue {
   /** null = 아직 미선택(펫 없음 포함). 화면은 소셜 행동 전에 null 가드를 한다. */
   activePetId: string | null;
-  /** 저장 완료를 기다리지 않는다 — UI는 즉시 전환 */
+  /** 우상단 스위처에서 고른 길동물. null = 펫 프로필 모드. */
+  activeAnimalId: string | null;
+  /** 저장 완료를 기다리지 않는다 — UI는 즉시 전환. 길동물 선택도 함께 해제한다. */
   setActivePetId: (petId: string | null) => void;
+  setActiveAnimalId: (animalId: string | null) => void;
   /** persist 로드 전 false — 이 동안 화면은 첫 펫 fallback을 쓰지 않는다 */
   hydrated: boolean;
 }
@@ -33,17 +40,21 @@ const ActivePetContext = createContext<ActivePetContextValue | null>(null);
 
 export function ActivePetProvider({ children }: { children: ReactNode }) {
   const [activePetId, setActivePetIdState] = useState<string | null>(null);
+  const [activeAnimalId, setActiveAnimalIdState] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    authStorage
-      .getItem(STORAGE_KEY)
-      .then((stored) => {
-        if (mounted && stored) {
-          setActivePetIdState(stored);
-          setAnalyticsPetId(stored); // 복원 세션도 공통 속성 pet_id를 갖는다 (Design §10)
+    // 두 키가 모두 로드된 뒤에만 hydrated — 한 키만 먼저 반영되면 프로필 탭이
+    // 펫 → 길동물로 깜빡인다.
+    Promise.all([authStorage.getItem(STORAGE_KEY), authStorage.getItem(ANIMAL_STORAGE_KEY)])
+      .then(([storedPet, storedAnimal]) => {
+        if (!mounted) return;
+        if (storedPet) {
+          setActivePetIdState(storedPet);
+          setAnalyticsPetId(storedPet); // 복원 세션도 공통 속성 pet_id를 갖는다 (Design §10)
         }
+        if (storedAnimal) setActiveAnimalIdState(storedAnimal);
       })
       .catch(() => {
         // KV를 못 읽어도 앱은 동작한다 — 첫 펫으로 fallback (화면 계층)
@@ -59,6 +70,9 @@ export function ActivePetProvider({ children }: { children: ReactNode }) {
   const setActivePetId = useCallback((petId: string | null) => {
     setActivePetIdState(petId);
     setAnalyticsPetId(petId);
+    // 명시적 펫 선택 = 프로필도 그 펫이다 — 길동물 선택 해제
+    setActiveAnimalIdState(null);
+    void authStorage.removeItem(ANIMAL_STORAGE_KEY).catch(() => {});
     if (petId) {
       track('active_pet_switched');
       void authStorage.setItem(STORAGE_KEY, petId).catch(() => {});
@@ -67,8 +81,20 @@ export function ActivePetProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const setActiveAnimalId = useCallback((animalId: string | null) => {
+    setActiveAnimalIdState(animalId);
+    if (animalId) {
+      track('active_animal_switched');
+      void authStorage.setItem(ANIMAL_STORAGE_KEY, animalId).catch(() => {});
+    } else {
+      void authStorage.removeItem(ANIMAL_STORAGE_KEY).catch(() => {});
+    }
+  }, []);
+
   return (
-    <ActivePetContext.Provider value={{ activePetId, setActivePetId, hydrated }}>
+    <ActivePetContext.Provider
+      value={{ activePetId, activeAnimalId, setActivePetId, setActiveAnimalId, hydrated }}
+    >
       {children}
     </ActivePetContext.Provider>
   );

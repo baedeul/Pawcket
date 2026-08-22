@@ -91,6 +91,21 @@ export interface CaredAnimal extends AnimalCard {
   tier: 'contributor' | 'trusted';
 }
 
+/** 길동물 주체 게시물 — 공동 프로필 일상 탭·프로필 탭 그리드가 함께 쓴다 */
+export interface AnimalPost {
+  id: string;
+  body: string | null;
+  like_count: number;
+  comment_count: number;
+  created_at: string;
+  post_media: {
+    storage_path: string;
+    width: number | null;
+    height: number | null;
+    media_type: 'image' | 'video';
+  }[];
+}
+
 /** log_care 결과 — 기록됐거나, 최근 기록이 있어 확인을 요구하거나 */
 export type CareOutcome =
   | { logged: true; offline: boolean }
@@ -376,18 +391,20 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
       return ok((data ?? []) as CareLogEntry[]);
     },
 
-    /** 프로필 "일상" 탭 — posts에 저장된 길동물 주체 게시물 */
-    async listAnimalPosts(animalIdValue: string, limit = 20): Promise<Result<unknown[]>> {
+    /** 공동 프로필 "일상" 탭 + 프로필 탭 그리드 — posts에 저장된 길동물 주체 게시물.
+     * media_type은 그리드가 영상 글에 <Image> 대신 재생 표식을 그리는 데 필요하다. */
+    async listAnimalPosts(animalIdValue: string, limit = 20): Promise<Result<AnimalPost[]>> {
       const { data, error } = await supabase
         .from('posts')
-        .select('*, post_media(storage_path, width, height)')
+        .select('*, post_media(storage_path, width, height, media_type)')
         .eq('subject_type', 'community_animal')
         .eq('subject_id', animalIdValue)
         .eq('status', 'published')
         .order('created_at', { ascending: false })
         .limit(limit);
       if (error) return reported(err('NETWORK', error.message, { cause: error }));
-      return ok(data ?? []);
+      // post_media를 []로 정규화 — 모달·그리드 양쪽이 널 가드 없이 쓴다
+      return ok(((data ?? []) as AnimalPost[]).map((p) => ({ ...p, post_media: p.post_media ?? [] })));
     },
 
     async createAnimalPost(

@@ -78,7 +78,7 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
     enabled: animalId != null,
     queryFn: async () => {
       const r = await careService.listAnimalPosts(animalId!);
-      return r.ok ? (r.value as AnimalPost[]) : [];
+      return r.ok ? r.value : [];
     },
   });
   // 내 별명 (V1.1) — 나에게만 보인다. 공용 이름(Wiki)과 다른 축.
@@ -566,14 +566,6 @@ function AnimalComposer({
       </View>
     </View>
   );
-}
-
-interface AnimalPost {
-  id: string;
-  body: string | null;
-  like_count: number;
-  comment_count: number;
-  post_media: { storage_path: string }[] | null;
 }
 
 const styles = StyleSheet.create({

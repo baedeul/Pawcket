@@ -21,6 +21,7 @@ export type AnalyticsEvent =
   | 'post_deleted'
   | 'post_edited'
   | 'routine_proof_posted'
+  | 'active_animal_switched'
   | 'care_schedule_created'
   | 'report_submitted'
   | 'account_delete_started'

@@ -73,8 +73,9 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible: '.*삼색이.*'
 - tapOn: '닫기'
 
-# ③ 우상단 "누구로 활동할까요?" 시트 — 길동물이 내 펫 아래 "돌보는 길동물"로 선다.
-#    표기명은 별명, 공용 이름은 접근성 라벨에 병기. 탭하면 공동 프로필이 열린다.
+# ③ 우상단 "누구로 활동할까요?" 시트 — 길동물도 펫처럼 **전환**된다 (2026-08-22 개정).
+#    행을 탭하면 시트가 닫히고 프로필 탭이 그 아이를 펫과 같은 레이아웃으로 보여준다.
+#    표기명은 별명, 공용 이름은 라벨에 병기. 돌봄·정보는 "공동 프로필" 버튼으로.
 - tapOn:
     id: 'tab-profile'
 - tapOn:
@@ -84,9 +85,18 @@ appId: ${MAESTRO_APP_ID}
       id: 'cared-animal-samsek_seed'
     timeout: 20000
 # 커스텀 accessibilityLabel이 자식 텍스트 병합을 덮어쓴다(iOS) — 라벨 전체로 확인
-- assertVisible: '치즈 (공용 이름 삼색이) 프로필 보기'
+- assertVisible: '치즈 (공용 이름 삼색이)(으)로 전환'
 - tapOn:
     id: 'cared-animal-samsek_seed'
+# 프로필 탭이 길동물 프로필로 전환된다 — 별명이 표기명
+- extendedWaitUntil:
+    visible:
+      id: 'profile-animal-name'
+    timeout: 20000
+- assertVisible: '.*치즈.*'
+# 공동 프로필(돌봄·정보) 진입점은 버튼으로 남는다
+- tapOn:
+    id: 'profile-open-communal'
 - extendedWaitUntil:
     visible:
       id: 'animal-profile'

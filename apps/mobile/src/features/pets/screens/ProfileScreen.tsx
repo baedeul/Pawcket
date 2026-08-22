@@ -26,6 +26,9 @@ import { isValidHandle } from '@/domain/pet-handle';
 import { authService } from '@/features/auth/services/auth-service';
 import { feedService } from '@/features/feed/services/feed-service';
 import { PostGridCell } from '@/features/feed/components/PostGridCell';
+import { careService } from '@/features/care/care-singleton';
+import type { AnimalPost, CaredAnimal } from '@/features/care/services/care-service';
+import { AnimalProfileScreen } from '@/features/care/screens/AnimalProfileScreen';
 import { pointService } from '@/features/points/services/point-service';
 import { xpService, type PetBadge } from '@/features/xp/services/xp-service';
 import { ConsentSettingsScreen } from '@/features/settings/screens/ConsentSettingsScreen';
@@ -50,9 +53,10 @@ async function shareInvite(pet: Pet) {
 
 export function ProfileScreen() {
   const queryClient = useQueryClient();
-  const { activePetId, setActivePetId, hydrated } = useActivePet();
+  const { activePetId, activeAnimalId, setActivePetId, hydrated } = useActivePet();
   const [showSettings, setShowSettings] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const [showCommunal, setShowCommunal] = useState(false);
 
   const petsQuery = useQuery({
     queryKey: ['pets'],
@@ -111,7 +115,68 @@ export function ProfileScreen() {
     },
   });
 
+  // 우상단 스위처에서 길동물을 골랐으면 프로필 탭이 그 아이를 보여준다 (2026-08-22
+  // 사용자 결정 — 펫과 같은 레이아웃). 조회가 못 잡으면(로딩·돌봄 목록 이탈) 펫으로 폴백.
+  const caredQuery = useQuery({
+    queryKey: ['my-cared-animals'],
+    queryFn: async () => {
+      const result = await careService.listMyCaredAnimals();
+      return result.ok ? result.value : [];
+    },
+  });
+  const activeAnimal = activeAnimalId
+    ? ((caredQuery.data ?? []).find((a) => a.id === activeAnimalId) ?? null)
+    : null;
+
+  const animalPostsQuery = useQuery({
+    // 공동 프로필 모달과 같은 키 — 그쪽 작성창의 게시가 이 그리드도 갱신한다
+    queryKey: ['care-posts', activeAnimal?.id],
+    enabled: activeAnimal != null,
+    queryFn: async () => {
+      const result = await careService.listAnimalPosts(activeAnimal!.id);
+      return result.ok ? result.value : [];
+    },
+  });
+
   if (petsQuery.isLoading) return <Center text="불러오는 중…" />;
+
+  if (activeAnimal) {
+    return (
+      <Screen style={styles.container}>
+        <FlatList
+          data={animalPostsQuery.data ?? []}
+          keyExtractor={(p) => p.id}
+          numColumns={GRID_COLUMNS}
+          ListHeaderComponent={
+            <AnimalHeader
+              animal={activeAnimal}
+              posts={animalPostsQuery.data ?? []}
+              onOpenCommunal={() => setShowCommunal(true)}
+              onOpenSettings={() => setShowSettings(true)}
+            />
+          }
+          renderItem={({ item }) => <PostGridCell post={item} columns={GRID_COLUMNS} />}
+          ListEmptyComponent={
+            <Text style={styles.emptyPosts}>
+              아직 기록이 없어요. 공동 프로필에서 {activeAnimal.display_name}의 일상을
+              남겨보세요!
+            </Text>
+          }
+        />
+        <AnimalProfileScreen
+          animalId={showCommunal ? activeAnimal.id : null}
+          onClose={() => setShowCommunal(false)}
+        />
+        <Modal
+          visible={showSettings}
+          animationType="slide"
+          onRequestClose={() => setShowSettings(false)}
+        >
+          <GuardianSettingsSheet onClose={() => setShowSettings(false)} />
+        </Modal>
+      </Screen>
+    );
+  }
 
   return (
     <Screen style={styles.container}>
@@ -273,6 +338,72 @@ function EditProfileSheet({
         </View>
       </ScrollView>
     </Screen>
+  );
+}
+
+// 길동물 프로필 헤더 — 펫 헤더와 같은 뼈대(아바타·이름·@handle·메타·카운트·버튼).
+// XP·팔로워는 펫 전용 축이라 없고, 대신 Contributors·기록 수가 선다. 아바타는
+// 공용 카드에 사진 컬럼이 없어(0026) 최신 게시물의 이미지로 대신한다.
+function AnimalHeader({
+  animal,
+  posts,
+  onOpenCommunal,
+  onOpenSettings,
+}: {
+  animal: CaredAnimal;
+  posts: AnimalPost[];
+  onOpenCommunal: () => void;
+  onOpenSettings: () => void;
+}) {
+  const avatarPath =
+    posts.find((p) => p.post_media[0]?.media_type === 'image')?.post_media[0]?.storage_path ??
+    null;
+  return (
+    <View style={styles.header}>
+      <View style={styles.identityRow}>
+        {avatarPath ? (
+          <Image source={{ uri: MEDIA_BASE + avatarPath }} style={styles.avatar} />
+        ) : (
+          <View style={[styles.avatar, styles.animalAvatarFallback]}>
+            <Text style={styles.animalAvatarEmoji}>
+              {animal.species === 'cat' ? '🐈' : '🐕'}
+            </Text>
+          </View>
+        )}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.petName} testID="profile-animal-name">
+            {animal.display_name}
+            {animal.is_verified ? ' ✔' : ''}
+          </Text>
+          <Text style={styles.petHandle}>@{animal.handle}</Text>
+          <Text style={styles.petMeta}>
+            {animal.species === 'cat' ? '길고양이' : '길강아지'}
+            {animal.area_label ? ` · ${animal.area_label}` : ''}
+            {/* 별명이 표기명일 때 공용 이름 병기 — 두 축이 다른 것임을 화면이 말한다 */}
+            {animal.alias ? ` · 공용 이름 ${animal.name}` : ''}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.countRow}>
+        <View style={styles.countItem}>
+          <Text style={styles.countValue}>{animal.contributor_count}</Text>
+          <Text style={styles.countLabel}>Contributors</Text>
+        </View>
+        <View style={styles.countItem}>
+          <Text style={styles.countValue}>{animal.sighting_count}</Text>
+          <Text style={styles.countLabel}>기록</Text>
+        </View>
+      </View>
+
+      <Button
+        testID="profile-open-communal"
+        title="공동 프로필 · 돌봄 기록"
+        onPress={onOpenCommunal}
+      />
+      <Button testID="profile-guardian-settings" title="보호자 설정" onPress={onOpenSettings} />
+      <Text style={styles.sectionTitle}>게시물</Text>
+    </View>
   );
 }
 
@@ -665,6 +796,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarFace: { color: colors.creamOverlay, fontSize: 20 },
+  // 길동물 아바타 폴백 — 점선 테두리(돌봄 관계 표시, 스위처와 같은 문법)
+  animalAvatarFallback: {
+    backgroundColor: colors.card,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  animalAvatarEmoji: { fontSize: 30 },
   petName: { fontSize: 20, fontFamily: fonts.bold, color: colors.textPrimary },
   petHandle: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },
   petMeta: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },

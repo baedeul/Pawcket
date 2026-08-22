@@ -2,10 +2,13 @@
 // 모든 탭 위에 떠 있는 활성 펫 아바타. 탭하면 내 펫 목록이 열리고 즉시 전환된다.
 // 헤더 없는 탭 구조(headerShown: false)라 우상단 플로팅으로 구현한다.
 //
-// V1.1(2026-08-20 사용자 결정): 내가 돌보는 길동물도 이 시트에 선다 — 프로필 탭에
-// 나열식 칩을 두지 않고, "누구로 활동할까요?"가 내 동물들의 단일 목록이 된다.
-// 단 길동물은 "전환"이 아니라 공동 프로필 열기다 — 내 소유가 아니라서 활성 펫이
-// 될 수 없고, 게시는 공동 프로필 안에서 한다.
+// V1.1(2026-08-20): 내가 돌보는 길동물도 이 시트에 선다 — "누구로 활동할까요?"가
+// 내 동물들의 단일 목록이다.
+// 2차 개정(2026-08-22 사용자 결정): 길동물도 펫처럼 **전환**된다 — ✓ 표시, FAB
+// 아바타 교체, 프로필 탭이 그 아이를 펫과 같은 레이아웃으로 보여준다. 단 전환되는
+// 것은 "보이는 프로필"뿐이다: 행위 주체(게시·좋아요·미션)는 여전히 마지막 활성
+// 펫이다 — 길동물은 내 소유가 아니라 activePetId에 담을 수 없고(모든 소비자가
+// pets.id로 서버에 넘긴다), 공동 기록은 공동 프로필의 작성창으로 한다.
 import { useState } from 'react';
 import { FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,16 +17,15 @@ import { useQuery } from '@tanstack/react-query';
 import { petService } from '../services/pet-service';
 import { useActivePet } from '../active-pet-context';
 import { careService } from '@/features/care/care-singleton';
-import { AnimalProfileScreen } from '@/features/care/screens/AnimalProfileScreen';
 import { colors, fonts, radius } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
 
 export function GlobalPetSwitcher() {
   const insets = useSafeAreaInsets();
-  const { activePetId, setActivePetId, hydrated } = useActivePet();
+  const { activePetId, activeAnimalId, setActivePetId, setActiveAnimalId, hydrated } =
+    useActivePet();
   const [open, setOpen] = useState(false);
-  const [caredAnimal, setCaredAnimal] = useState<string | null>(null);
 
   const petsQuery = useQuery({
     queryKey: ['pets'],
@@ -43,6 +45,10 @@ export function GlobalPetSwitcher() {
   const cared = caredQuery.data ?? [];
   const pets = (petsQuery.data ?? []).filter((p) => p.status === 'active');
   const active = pets.find((p) => p.id === activePetId) ?? pets[0] ?? null;
+  // 길동물 선택 중이면 FAB가 그 아이를 보여준다. cared 로딩 중엔 null → 펫으로 폴백.
+  const activeAnimal = activeAnimalId
+    ? (cared.find((a) => a.id === activeAnimalId) ?? null)
+    : null;
 
   // 펫이 없거나 컨텍스트 복원 전이면 그리지 않는다 (온보딩·로딩 중 오버레이 방지)
   if (!hydrated || !active) return null;
@@ -51,11 +57,13 @@ export function GlobalPetSwitcher() {
     <>
       <Pressable
         testID="global-pet-switcher"
-        accessibilityLabel={`활성 펫 전환 — 지금은 ${active.name}`}
+        accessibilityLabel={`활성 펫 전환 — 지금은 ${activeAnimal?.display_name ?? active.name}`}
         onPress={() => setOpen(true)}
-        style={[styles.fab, { top: insets.top + 8 }]}
+        style={[styles.fab, { top: insets.top + 8 }, activeAnimal != null && styles.fabAnimal]}
       >
-        {active.avatar_path ? (
+        {activeAnimal ? (
+          <Text style={styles.caredEmoji}>{activeAnimal.species === 'cat' ? '🐈' : '🐕'}</Text>
+        ) : active.avatar_path ? (
           <Image source={{ uri: MEDIA_BASE + active.avatar_path }} style={styles.avatar} />
         ) : (
           <Text style={styles.avatarInitial}>{active.name.slice(0, 1)}</Text>
@@ -89,7 +97,10 @@ export function GlobalPetSwitcher() {
                     </View>
                   )}
                   <Text style={styles.rowName}>{item.name}</Text>
-                  {item.id === active.id ? <Text style={styles.rowCheck}>✓</Text> : null}
+                  {/* ✓는 항상 하나 — 길동물 선택 중이면 펫 쪽엔 표시하지 않는다 */}
+                  {activeAnimalId == null && item.id === active.id ? (
+                    <Text style={styles.rowCheck}>✓</Text>
+                  ) : null}
                 </Pressable>
               )}
               ListFooterComponent={
@@ -102,13 +113,13 @@ export function GlobalPetSwitcher() {
                         testID={`cared-animal-${a.handle}`}
                         accessibilityLabel={
                           a.alias
-                            ? `${a.alias} (공용 이름 ${a.name}) 프로필 보기`
-                            : `${a.name} 프로필 보기`
+                            ? `${a.alias} (공용 이름 ${a.name})(으)로 전환`
+                            : `${a.name}(으)로 전환`
                         }
                         style={styles.row}
                         onPress={() => {
+                          setActiveAnimalId(a.id);
                           setOpen(false);
-                          setCaredAnimal(a.id);
                         }}
                       >
                         {/* 점선 테두리 — 내 소유가 아니라 내가 돌보는 아이라는 표시 */}
@@ -118,6 +129,7 @@ export function GlobalPetSwitcher() {
                           </Text>
                         </View>
                         <Text style={styles.rowName}>{a.display_name}</Text>
+                        {a.id === activeAnimalId ? <Text style={styles.rowCheck}>✓</Text> : null}
                       </Pressable>
                     ))}
                   </>
@@ -127,7 +139,6 @@ export function GlobalPetSwitcher() {
           </View>
         </Pressable>
       </Modal>
-      <AnimalProfileScreen animalId={caredAnimal} onClose={() => setCaredAnimal(null)} />
     </>
   );
 }
@@ -149,6 +160,12 @@ const styles = StyleSheet.create({
   },
   avatar: { width: '100%', height: '100%' },
   avatarInitial: { color: '#ffffff', fontFamily: fonts.bold, fontSize: 16 },
+  // 길동물 선택 중 — 점선 테두리(돌봄 관계 표시)를 FAB에도 그대로 쓴다
+  fabAnimal: {
+    backgroundColor: colors.card,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+  },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: {
     marginHorizontal: 16,

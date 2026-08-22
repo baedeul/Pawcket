@@ -5,12 +5,17 @@
 // (실기로 확인) 영상은 재생 표식 셀로 그린다.
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import type { Post } from '../services/feed-service';
 import { colors, fonts } from '@/theme';
 
 const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/`;
 
-export function PostGridCell({ post, columns }: { post: Post; columns: number }) {
+/** 셀이 실제로 읽는 최소 형태 — 펫 Post와 길동물 AnimalPost가 모두 구조적으로 맞는다 */
+export interface GridPost {
+  body: string | null;
+  post_media: { storage_path: string; media_type: 'image' | 'video' }[];
+}
+
+export function PostGridCell({ post, columns }: { post: GridPost; columns: number }) {
   const media = post.post_media[0];
   return (
     <View style={[styles.gridCell, { flex: 1 / columns }]}>
