@@ -6,7 +6,9 @@ import {
   Alert,
   FlatList,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -69,6 +71,9 @@ export function CommentsModal({ postId, post, onClose, onChanged }: Props) {
   return (
     <Modal visible={postId != null} animationType="slide" onRequestClose={onClose}>
       <Screen withBottom>
+        {/* 입력 바가 키보드 위로 올라와야 한다 — 가려지면 전송 탭이 키보드(받아쓰기 키)에
+            떨어져 iOS 시스템 대화상자가 뜬다(E2E 흐름 09로 확인). */}
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScreenHeader
           title={post ? '게시물' : '댓글'}
           onBack={onClose}
@@ -129,7 +134,7 @@ export function CommentsModal({ postId, post, onClose, onChanged }: Props) {
         <View style={styles.composer}>
           <TextInput
             style={styles.input}
-            placeholder="따뜻한 댓글을 남겨보세요"
+            placeholder="따뜻한 댓글을 남겨주세요"
             placeholderTextColor={colors.textDisabled}
             value={body}
             onChangeText={setBody}
@@ -146,6 +151,7 @@ export function CommentsModal({ postId, post, onClose, onChanged }: Props) {
             <IcSend width={20} height={20} color="#ffffff" />
           </Pressable>
         </View>
+        </KeyboardAvoidingView>
       </Screen>
     </Modal>
   );

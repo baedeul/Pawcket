@@ -288,7 +288,14 @@ function ShortItem({
       )}
 
       <View style={styles.overlay}>
-        <Text style={styles.author}>{post.author_pet ? post.author_pet.name : '삭제된 프로필'}</Text>
+        {/* 라벨 — 이름·핸들을 두 줄로 나눴지만 E2E(흐름 09)는 "이름 @핸들" 한 문자열로 찾는다.
+            컨테이너가 아니라 이 Text에만 건다 — 컨테이너에 걸면 본문 Text가 계층에서 사라진다. */}
+        <Text
+          style={styles.author}
+          accessibilityLabel={post.author_pet ? `${post.author_pet.name} @${post.author_pet.handle}` : '삭제된 프로필'}
+        >
+          {post.author_pet ? post.author_pet.name : '삭제된 프로필'}
+        </Text>
         {post.author_pet && <Text style={styles.handle}>@{post.author_pet.handle}</Text>}
         {post.challenge && <Text style={styles.challengeTag}>🏆 {post.challenge.title}</Text>}
         {post.body != null && (

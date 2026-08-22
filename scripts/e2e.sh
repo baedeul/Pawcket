@@ -46,6 +46,11 @@ case "$PLATFORM" in
     ;;
 esac
 
+# 부분 실행: E2E_FLOWS="01-onboarding-signup 02-routine-complete-undo" ./scripts/e2e.sh ios
+if [ -n "${E2E_FLOWS:-}" ]; then
+  read -r -a FLOWS <<< "$E2E_FLOWS"
+fi
+
 # ── DB 초기화 ────────────────────────────────────────────────────────────────
 # psql이 있으면 DATABASE_URL로, 없으면 로컬 스택 컨테이너로 붙는다.
 # CI는 프로젝트마다 컨테이너 이름이 달라 docker exec에 기댈 수 없다.

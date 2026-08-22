@@ -1,8 +1,13 @@
 // 화면 루트 래퍼 — 상단 안전영역(노치·상태바) 확보 + 크림 배경 + (선택) 발자국 워터마크.
 // 탭 내비게이션이 headerShown:false라 각 화면이 직접 top inset을 처리해야 한다.
+//
+// SafeAreaView(네이티브)가 아니라 useSafeAreaInsets 값으로 패딩을 준다 — RN Modal 안에서는
+// SafeAreaView가 인셋을 못 받아 헤더가 상태바 밑에 깔렸다(실기 "노치 겹침" + E2E 흐름 08·09의
+// 헤더 탭이 상태바에 떨어져 무효). 인셋 숫자는 루트 SafeAreaProvider에서 컨텍스트로 내려와
+// 모달 서브트리에서도 유효하다.
 import type { ReactNode } from 'react';
-import { StyleSheet, type ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PawBackdrop } from '@/components/PawBackdrop';
 import { colors } from '@/theme';
@@ -19,20 +24,23 @@ interface Props {
 }
 
 export function Screen({ children, style, withBottom = false, backdrop = true, testID }: Props) {
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView
-      edges={withBottom ? ['top', 'bottom'] : ['top']}
-      style={[styles.root, style]}
+    <View
+      style={[
+        styles.root,
+        // +6 — 안전영역 경계에 콘텐츠가 딱 붙으면 노치·다이내믹 아일랜드에 걸려 보인다(실기 QA)
+        { paddingTop: insets.top + 6, paddingBottom: withBottom ? insets.bottom : 0 },
+        style,
+      ]}
       testID={testID}
     >
       {backdrop && <PawBackdrop />}
       {children}
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // paddingTop — 안전영역 경계에 콘텐츠가 딱 붙으면 실기기에서 노치·다이내믹
-  // 아일랜드에 걸려 보인다(실기 QA 2026-08-21). 전 화면 공통의 숨 쉴 여백.
-  root: { flex: 1, backgroundColor: colors.bg, paddingTop: 6 },
+  root: { flex: 1, backgroundColor: colors.bg },
 });

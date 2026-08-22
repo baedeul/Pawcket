@@ -25,6 +25,10 @@ if [ "$PLATFORM" = "android" ]; then
   exit 0
 fi
 
+# 앱이 떠 있으면 세션 파일을 지워도 프로세스가 쥔 DB가 되살아난다(2026-08-22 스위트 적색 원인:
+# 사용자 확인용으로 띄워 둔 앱이 세션을 유지 → 흐름 01 OTP '인증 실패' 연쇄). 먼저 내린다.
+xcrun simctl terminate booted "$BUNDLE_ID" 2>/dev/null || true
+sleep 1
 container=$(xcrun simctl get_app_container booted "$BUNDLE_ID" data 2>/dev/null || true)
 if [ -z "$container" ]; then
   echo "앱이 부팅된 시뮬레이터에 설치돼 있지 않습니다: $BUNDLE_ID" >&2

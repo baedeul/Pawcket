@@ -57,3 +57,16 @@ appId: ${MAESTRO_APP_ID}
             visible: 'Close'
           commands:
             - tapOn: 'Close'
+# 루틴 알림 프롬프트가 이미 떠 있으면 닫는다 — 직전 흐름이 실패해 push_prompt_seen이
+# 기록되지 않은 채 남으면 다음 흐름의 첫 탭을 가로챈다(2026-08-22 적색 분석). 대기 없음.
+- runFlow:
+    when:
+      visible: '루틴 알림을 켤까요?'
+    commands:
+      - tapOn: '나중에'
+# iOS 받아쓰기 시스템 대화상자 — 키보드 영역을 잘못 탭한 흐름이 남기면 모든 탭을 가로챈다
+- runFlow:
+    when:
+      visible: '받아쓰기를 활성화하겠습니까?'
+    commands:
+      - tapOn: '지금 안 함'

@@ -361,10 +361,14 @@ export function TodayScreen() {
                   <Text style={styles.avatarFace}>{pet.species === 'cat' ? '🐱' : '🐶'}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.petName}>
-                    <Text testID="today-pet-name">{pet.name}</Text>
+                  {/* testID가 붙는 Text는 중첩하지 않는다 — iOS는 중첩 Text를 하나의 라벨로
+                      합쳐 안쪽 testID가 접근성 트리에서 사라진다(E2E 흐름 01·02로 확인) */}
+                  <View style={styles.petNameRow}>
+                    <Text style={styles.petName} testID="today-pet-name">
+                      {pet.name}
+                    </Text>
                     <Text style={styles.petMeta}> · {pet.species === 'dog' ? '강아지' : '고양이'}</Text>
-                  </Text>
+                  </View>
                   <View style={styles.segmentRow}>
                     {routines.map((r, i) => (
                       <View
@@ -379,13 +383,13 @@ export function TodayScreen() {
                       <Text style={styles.segmentCheckText}>✓</Text>
                     </View>
                   </View>
-                  <Text style={styles.progressLine}>
-                    오늘 미션{' '}
+                  <View style={styles.progressRow}>
+                    <Text style={styles.progressLine}>오늘 미션 </Text>
                     <Text style={styles.progressText} testID="today-progress">
                       {done} / {total} 완료
                     </Text>
-                    {activePets.length > 1 ? ' · 탭해서 전환' : ''}
-                  </Text>
+                    {activePets.length > 1 && <Text style={styles.progressLine}> · 탭해서 전환</Text>}
+                  </View>
                 </View>
               </View>
             </Pressable>
@@ -509,6 +513,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarFace: { fontSize: 38 },
+  petNameRow: { flexDirection: 'row', alignItems: 'baseline' },
   petName: { fontSize: 18, fontFamily: fonts.bold, color: colors.textPrimary },
   petMeta: { fontSize: 15, fontFamily: fonts.regular, color: colors.textSecondary },
   segmentRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 },
@@ -526,8 +531,9 @@ const styles = StyleSheet.create({
   },
   segmentCheckDone: { backgroundColor: colors.coral },
   segmentCheckText: { color: '#ffffff', fontSize: 13, fontFamily: fonts.bold },
-  progressLine: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 8 },
-  progressText: { fontFamily: fonts.medium, color: colors.textPrimary },
+  progressRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  progressLine: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
+  progressText: { fontSize: 12, fontFamily: fonts.medium, color: colors.textPrimary },
   sectionTitle: { fontSize: 22, fontFamily: fonts.bold, color: colors.textPrimary, marginBottom: 14 },
   upcomingSection: { marginTop: 12, backgroundColor: colors.card, borderRadius: radius.cardLg, padding: 16, ...shadow.card },
   upcomingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },

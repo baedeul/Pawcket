@@ -143,6 +143,23 @@ maestro test --platform ios .maestro/flows/02-routine-complete-undo.yaml \
 maestro --platform ios hierarchy
 ```
 
+### 부분 실행
+
+```bash
+E2E_FLOWS="01-onboarding-signup 02-routine-complete-undo 09-shorts" ./scripts/e2e.sh ios
+```
+
+흐름 이름(확장자 없이)을 공백으로 나열하면 그 흐름만 순서대로 돈다. 초기화·OTP 서버는 그대로 한다.
+흐름 02~14는 01의 세션을 이어 쓰므로 01을 빼면 안 된다.
+
+### 앱이 떠 있으면 세션 초기화가 무효다 (2026-08-22)
+
+`reset-app-session.sh`는 세션 DB 파일을 지우는데, 앱 프로세스가 살아 있으면 그 프로세스가 쥔
+DB가 되살아난다 — 사용자 확인용으로 시뮬레이터에 앱을 띄워 둔 채 스위트를 돌렸더니 흐름 01의
+OTP 로그인이 "인증 실패"로 어긋나고 02~08이 연쇄 실패했다. 지금은 스크립트가 먼저
+`simctl terminate`를 한다. 스위트 전에 앱을 수동으로 내릴 필요는 없지만, 스위트 **중**에 앱을
+조작하면 안 된다(Metro 리로드도 마찬가지 — 소스 저장이 흐름을 끊는다).
+
 ## CI
 
 `.github/workflows/e2e.yml`이 Android 에뮬레이터에서 `npm run e2e:android`를 돌린다.
