@@ -35,7 +35,7 @@
   "primaryFeature": "pawcket",
   "features": {
     "pawcket": {
-      "phase": "report",
+      "phase": "design",
       "startedAt": "2026-08-06T13:00:00.000Z",
       "documents": {
         "plan": "docs/01-plan/features/pawcket.plan.md",
@@ -48,16 +48,19 @@
       "phaseNumber": 3,
       "lastFile": "/Volumes/DevSSD/dev/lobit/vitest.config.ts",
       "timestamps": {
-        "lastUpdated": "2026-08-23T02:40:00.000Z",
-        "reportAt": "2026-08-23T02:40:00.000Z"
+        "lastUpdated": "2026-08-23T03:05:00.000Z",
+        "reportAt": "2026-08-23T02:40:00.000Z",
+        "designAt": "2026-08-23T03:05:00.000Z"
       },
-      "previousPhase": "act",
+      "previousPhase": "report",
       "autoAdvanced": true,
       "matchRate": 82.5,
       "iterationCount": 5,
       "lastAnalysis": "2026-08-13",
       "reportVersion": "0.2",
-      "reportNote": "Match Rate 82.5% (<90% 게이트) — Design v2.x 갱신 후 재산정 필요; 보고서는 현황 결산"
+      "reportNote": "Match Rate 82.5% (<90% 게이트) — Design v2.x 갱신 후 재산정 필요; 보고서는 현황 결산",
+      "designVersion": "2.1",
+      "nextStep": "/pdca analyze pawcket — Design v2.1 기준 재산정"
     },
     "mobile": {
       "phase": "do",
@@ -3956,6 +3959,12 @@
       "at": "2026-08-23T02:40:00.000Z",
       "matchRate": 82.5,
       "note": "report v0.2 — 분석 이후 77커밋 반영(리디자인·care V1.1·0032), 90% 미달 명시"
+    },
+    {
+      "feature": "pawcket",
+      "phase": "design",
+      "at": "2026-08-23T03:05:00.000Z",
+      "note": "Design v2.1 — 리디자인 P0~P6·길동물 1급 프로필·0031/0032 이름 규약·E2E testID 계약·테스트 자산 반영(+298줄)"
     }
   ]
 }

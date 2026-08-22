@@ -1,6 +1,6 @@
 # Pawcket Gate 1 PDCA Cycle Report
 
-> **Summary**: 게이트 1(계정·루틴·가족 공유·소셜·챌린지) 전환 및 확대 중간 결산. Match Rate 82.5%(v2.5.0, 2026-08-16)로 90% 출시 게이트 미달. 최근 전면 리디자인(P0~P6), 길동물 프로필 1급(pawcket-care V1.1), 동물 이름 규약화(0032 마이그레이션) 병렬 진행. 검증 상태 양호(Maestro 13/13 green, pgTAP 102 ok, vitest 113 passed)이나 Design 갱신 후 재산정 필수.
+> **Summary**: 게이트 1(계정·루틴·가족 공유·소셜·챌린지) 전환 및 확대 중간 결산. Match Rate 82.5%(v2.5.0, 2026-08-16)로 90% 출시 게이트 미달. 최근 전면 리디자인(P0~P6), 길동물 프로필 1급(pawcket-care V1.1), 동물 이름 규약화(0032 마이그레이션) 병렬 진행. 검증 상태 양호(Maestro 13/13 green, pgTAP 17~21 102 ok, vitest 113 passed)이나 Design 갱신 후 재산정 필수.
 >
 > **Project**: Pawcket (pawcket-PRD-v2.0.md 기준, v2.4 확인)
 > **Report Version**: 0.2.0 (Check Phase Act-5 반영, 2026-08-16 분석 + 분석 이후 작업 정리)
@@ -133,7 +133,7 @@ CREATE TABLE animal_aliases (
 | 계층 | 결과 | 상세 |
 |---|---|---|
 | **Maestro E2E** | ✅ 13/13 green | 01~05, 07~14 모두 통과. 08/12는 로컬 DB 과부하 시 statement timeout (환경 이슈, 재시작으로 해소) |
-| **pgTAP** | ✅ 102 ok / 0 fail | 17 파일 전수 통과 (RLS·동시성·상태머신·신고·챌린지·XP 포함) |
+| **pgTAP** | ✅ 17~21 102 ok / 0 fail (2026-08-23 실행) | 길동물·돌봄·알림·유출 감사·별명 5파일. 전체 21파일(plan 합계 224)은 이번 세션 미실행 — `supabase test db`가 docker mount 오류로 막혀 psql 직접 실행만 수행 |
 | **vitest** | ✅ 113 passed | 분석 후 추가 테스트(태소노미·계측 환경)반영 |
 | **TypeScript** | ✅ clean | tsc 전수 검증 완료 |
 | **ESLint** | ✅ clean | eslint.config.js 강제(CI 게이트) |
@@ -285,7 +285,7 @@ Design v2.0을 v2.1로 개정:
 
 ### 7.2 검증 방법론
 
-- **pgTAP**: 17 파일, 102 assertion green (RLS·동시성·상태머신·신고)
+- **pgTAP**: 17~21 5파일 102 assertion green (2026-08-23 실행); 전체 21파일 재실행은 docker mount 복구 후 필요
 - **Maestro**: 13 흐름 iOS 시뮬 (01~05, 07~14) — 08/12는 환경 이슈 시 timeout
 - **vitest**: 113 테스트 (계측·에러·오프라인 큐)
 - **TypeScript + ESLint**: CI 게이트(강제)

@@ -3,12 +3,15 @@
 > **Summary**: 게이트 1′(Animal SNS V1) 기술 설계 — pet↔pet 소셜 그래프 전환, 펫 프로필 승격, For You 휴리스틱, XP·챌린지·스트릭, 숏폼 파이프라인. 게이트 1 구현(멱등 미션 엔진·오프라인 큐·EXIF 파이프라인) 위에 증축한다
 >
 > **Project**: Pawcket
-> **Version**: 0.1.0 (pre-release)
+> **Version**: 0.2.0
 > **Author**: baedeul
-> **Date**: 2026-08-13
-> **Status**: Active (v2.0 — Animal SNS 전환)
+> **Date**: 2026-08-23
+> **Status**: Active (v2.1 — 리디자인·길동물 1급 프로필·이름 규약 반영)
 > **Planning Doc**: [pawcket.plan.md](../../01-plan/features/pawcket.plan.md) (v2.0)
-> **Baseline PRD**: [pawcket-PRD-v2.0.md](../../pawcket-PRD-v2.0.md)
+> **Baseline PRD**: [pawcket-PRD-v2.0.md](../../pawcket-PRD-v2.0.md) (v2.4 — 리디자인 v2.3·이름 규약 v2.4 포함)
+> **Sibling Design**: [pawcket-care.design.md](pawcket-care.design.md) (길동물 스키마·RPC 정본 — 본 문서는 펫 앱 쪽 표기·컨텍스트 계약만 기술)
+>
+> **v2.1 개정 범위**: v2.0 내용은 전부 보존한다. 2026-08-16 분석 이후 구현된 것(리디자인 P0~P6·후속, 길동물 1급 프로필·0031/0032 이름 규약, 게시물 수정·삭제·미션 인증 게시물, 조회 실패 규약, E2E 13흐름·pgTAP 17~21)을 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4·§11.4로 **추가**해 이후 갭 분석의 기준선으로 삼는다. 모든 명세는 코드 경로를 병기한다.
 
 ### Pipeline References
 
@@ -376,6 +379,62 @@ memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알�
 | pet_public_profiles(뷰) | authenticated 전체 | — (읽기 전용) |
 | 기존(guardians·routines·logs·points·consents 등) | v0.1 승계 — 변경 없음 | 〃 |
 
+### 3.5 길동물 1급 프로필 — 개인 별명·공용 이름 규약 (v2.1, 마이그레이션 0031·0032)
+
+길동물(`community_animals`) 스키마·RPC 본체는 [pawcket-care.design.md](pawcket-care.design.md) §1~§3이 정본이다. 본 절은 **펫 앱이 지켜야 하는 이름 축 분리·표기·캐시 계약**만 고정한다 (중복 기술 금지). 제품 결정(PRD v2.4): 공용 이름은 자동 ID(handle)이고 Wiki 제안으로만 바뀐다 / 발견자가 적은 이름은 그 사람만 보는 개인 별명이다.
+
+#### 3.5.1 0031_animal_aliases — 개인 별명 (`supabase/migrations/00000000000031_animal_aliases.sql`)
+
+```sql
+create table public.animal_aliases (
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  animal_id  uuid not null references public.community_animals(id) on delete cascade,
+  alias      text not null check (char_length(alias) between 1 and 30),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, animal_id)
+);
+-- RLS animal_aliases_own (for all): using user_id = auth.uid()
+--   with check user_id = auth.uid() and is_caretaker(animal_id)   -- 쓰기는 기록한 적 있는 아이에게만
+--   using에는 is_caretaker를 걸지 않는다 — 자격을 잃어도 내 별명 행은 내 것(삭제 가능)
+-- grant select,insert,update,delete to authenticated / revoke all from anon
+-- 같은 파일: posts_animal_feed_lock BEFORE UPDATE 트리거 — community_animal 주체 게시물의
+--   body·kind·challenge_id·featured는 작성자 본인도 불변(FORBIDDEN). status 전이(soft delete)·service_role은 통과
+```
+
+- contributors에 컬럼을 얹지 않는 이유: contributors select 정책이 "서클 안 공개"라 별명이 같은 서클에 샌다. 별명은 개인 데이터 — 행 격리 테이블이 맞다.
+
+#### 3.5.2 0032_animal_name_is_handle — 공용 이름 = 자동 ID (`…/00000000000032_animal_name_is_handle.sql`)
+
+| 함수 | 변경(재정의는 교체 — 0026·0029 본문을 옮기고 해당 줄만 수정) |
+|---|---|
+| `register_community_animal(p_name, p_species, p_lat, p_lng, p_idempotency_key, p_reviewed_ids, p_dog_report_ack, p_handle, p_sex, p_neutered, p_features_text, p_area_label, p_note, p_media_paths)` | ① `v_handle` = 지정 handle(형식 `^[a-z0-9_.]{3,30}$`, pets·community_animals 이중 검사 — `HANDLE_TAKEN`) 또는 `'animal_' + uuid 10자` ② **`insert … (handle, name, …) values (v_handle, v_handle, …)`** — 공용 이름 := handle ③ 첫 목격·원좌표·미디어·different 라벨은 기존 그대로 ④ **`v_alias := left(trim(coalesce(p_name,'')), 30)`; 비어 있지 않고 `lower(v_alias) <> v_handle`이면 등록자의 `animal_aliases` upsert**(충돌 시 alias·updated_at 갱신). 시그니처·멱등키·rate limit(`animal_register` 5/24h)·`DUPLICATE_REVIEW_REQUIRED`·dog `CONSENT_REQUIRED` 불변 |
+| `due_notifications(p_window_minutes)` | `pet_name = coalesce(p.name, al.alias, a.name)` — `animal_aliases al on al.animal_id = a.id and al.user_id = ns.user_id` (수신자 본인의 별명 우선, 없으면 공용 이름). service_role 전용 grant 유지 |
+
+환경 적용 상태: 로컬·preview(`yuowtahjkfzqhcgqluoi`)·production(`obvptavokimkssaxdmdf`) 모두 0032 적용 완료 (보고서 §2.2, 2026-08-23).
+
+#### 3.5.3 표기 규칙 — 발견자는 어디서나 별명으로 본다
+
+| 면 | 표기 | 코드 |
+|---|---|---|
+| 등록 폼 이름 칸 | placeholder `내가 부를 이름 (예: 삼색이) — 나만 보여요` → `p_name` → 내 별명 | `features/care/screens/RegisterAnimalScreen.tsx` (`register-name`) |
+| 발견 탭 지도 핀 | 마커 title·접근성 라벨 `{display_name} 프로필 보기` — `display_name = 내 별명 ?? 공용 이름` | `features/care/components/AnimalMapSection.tsx` (`animal-pin-{handle}`) |
+| 공동 프로필 헤더 | `{🐈/🐕} {별명 ?? 공용 이름}` + 별명이 있고 공용 이름과 다르면 ` · 공용 이름 {name}` 병기. 돌봄 탭 제목 `오늘의 {별명 ?? 이름}`. 정보 탭 "내 별명" 행(`animal-info-alias`, 시트 부제 "나에게만 보이는 이름이에요. 바로 반영되고, 공용 이름은 바뀌지 않아요.") | `features/care/screens/AnimalProfileScreen.tsx` |
+| 우상단 스위처 길동물 행 | 표시명 `display_name`, 라벨 `${alias} (공용 이름 ${name})(으)로 전환` / 별명 없으면 `${name}(으)로 전환` | `features/pets/components/GlobalPetSwitcher.tsx` (`cared-animal-{handle}`) |
+| 프로필 탭 길동물 변형 | 이름 `display_name`(+` ✔` is_verified), `@handle`, 메타 `길고양이/길강아지 · {area_label} · 공용 이름 {name}`(별명 있을 때만 마지막 항) | `features/pets/screens/ProfileScreen.tsx` `AnimalHeader` (`profile-animal-name`) |
+| 돌봄 알림 | `due_notifications.pet_name` = 펫 이름 → 내 별명 → 공용 이름 | 0032 |
+| 공용 이름 변경 | Wiki 제안 `propose_animal_info_edit('name', …)`만 — 개인 축과 공용 축을 섞지 않는다 | pawcket-care.design §2 |
+
+#### 3.5.4 조회 API·캐시 무효화 규칙 (`features/care/services/care-service.ts`)
+
+| 항목 | 계약 |
+|---|---|
+| `listAliasMap()` (내부) | `animal_aliases.select('animal_id, alias')` — RLS가 내 행만 돌려준다. 실패 시 빈 맵(표기는 공용 이름 폴백) |
+| `listNearby(coords, radiusM=1500)` → `NearbyAnimal[]` | `find_nearby_animal_candidates` RPC(원좌표는 서버 셀 스냅) + `community_animal_cards` + 별명 맵 → `display_name: aliases.get(id) ?? card.name`, `approx_distance_m` |
+| `listMyCaredAnimals()` → `CaredAnimal[]` | `animal_contributors`(내 행 명시 필터) → `community_animal_cards` + `animal_aliases`(내 행) → `{…card, alias, display_name: alias ?? name, tier}` |
+| `getAlias(animalId)` / `setAlias(subjectRef, alias)` / `clearAlias(animalId)` | 1~30자 trim, upsert `(user_id, animal_id)`, 계측 `animal_alias_set` |
+| react-query 키 | `['my-cared-animals']`(스위처·프로필 탭, `retry: 2`) / `['care-nearby', lat, lng]`(발견, `retry: 3`) / `['animal-alias', animalId]` |
+| 무효화 | **등록 완료(`onRegistered`)·"같은 동물이에요" 목격 확인(`confirmSighting`)·돌봄 기록(`logCare` 성공)·별명 설정/삭제 → `my-cared-animals`** (등록자·기록자는 contributor가 되므로 스위처에 바로 별명으로 떠야 한다 — 무효화 없이는 앱 재시작까지 안 보였다) / 등록·목격·돌봄 기록·위치 동의 완료 → `care-nearby` / 별명 변경 → `animal-alias` |
+
 ---
 
 ## 4. API Specification (v2.0 변경·신규분)
@@ -397,6 +456,22 @@ memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알�
 | 유지 | `signup_complete`, `invite_guardian`, `accept_invite`, `transfer_pet`, `point_balance`, `delete_sole_guardian_pets`, `due_notifications`, media-ingest, account-delete, push-dispatch | 변경 없음 | account-delete는 펫 소셜 자산 처리(§22.3) 동작 점검만 |
 
 **에러 규약**: v0.1 승계(`raise exception ... hint = 'CODE'` → 클라 `result.ts` SERVER_CODES 매핑). 신규 코드는 §6.1.
+
+### 4.1 v2.1 보강 — 게시물 수정·삭제(soft delete)·미션 인증 게시물·오류 문구·길동물 RPC 재정의
+
+클라이언트 정본은 `apps/mobile/src/features/feed/services/feed-service.ts`(펫 게시물)와 `features/care/services/care-service.ts`(길동물). 별도 RPC 없이 PostgREST + 0015 정책으로 동작한다.
+
+| 유형 | 이름 | 역할 | 비고 |
+|------|------|------|------|
+| PostgREST | `posts` UPDATE `status='deleted'` — `feedService.deletePost(postId)` | **소유자 soft delete**. 0015 `posts_update_own`: `using actor_user_id = auth.uid()` / `with check actor_user_id = auth.uid() and status in ('published','deleted')`. posts에 DELETE 정책이 없어 하드 삭제 경로 자체가 없다. 클라가 `.eq('actor_user_id', uid)`를 병기해 남의 글이면 RLS 에러 대신 0행 no-op | 진입점: `PostCard` 소유자 메뉴(`post-menu`, MenuAlt03 아이콘 → Alert "내 게시물" → 수정/삭제 → 2차 확인 "게시물을 삭제할까요? 피드에서 사라져요.") / `ShortsScreen` `short-menu`("내 영상"). 성공 시 `['feed']`·`['pet-posts']`·`['shorts']` 무효화. 계측 `post_deleted{post_id}`. Maestro 08 마지막 단계가 인증 게시물을 이 경로로 지운다(멱등 정리) |
+| PostgREST | `posts` UPDATE `body` — `feedService.updatePostBody(postId, body)` | 소유자 본문 수정(펫 게시물만). 길동물 공동 피드 게시물은 0031 `posts_animal_feed_lock` 트리거가 서버에서 거부(`FORBIDDEN`)하고 UI 진입점도 없다 | `EditPostModal`(`edit-post-sheet`·`edit-post-input`·`edit-post-save`·`edit-post-cancel`). 계측 `post_edited` |
+| PostgREST | `posts` INSERT `kind='routine_proof'` — `feedService.createPost({ kind:'routine_proof', petId, body, photo?, challengeId? })` | **미션 완료 인증 게시물**. `posts.kind` check는 0003 `('photo','routine_proof')` → 0019 재작성 `('photo','routine_proof','short')`. 오늘 탭 완료 시트 "오늘 기록하기" → `PostEditorScreen`(인증 모드: 제목 "미션 인증하기", 본문 프리필 `오늘의 미션 완료! 📸 ({미션명})`, 사진 안내 "인증샷을 추가해 주세요") → 게시 → `PublishSuccessScreen`(칩 "미션 인증샷 🐾") | 사진은 media-ingest 경유(EXIF 소거) — 기존 파이프라인. 계측 `post_created{kind, has_media, is_challenge_proof}` + `routine_proof_posted{routine_label}`(TodayScreen) |
+| 오류 문구 | `createPost` `MEDIA_REJECTED` 한국어화 | 사진 읽기 실패 → `'사진을 읽지 못했어요.'` / media-ingest 실패 → `'사진을 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.'` — SDK 원문("Edge Function returned a non-2xx status code")이 사용자에게 그대로 뜨던 결함 수정(care-service `uploadPhoto`와 동일 처리) | `reported()`로 Sentry 보고는 유지. 이외 PostgREST 오류는 `NETWORK` + 서버 message |
+| RPC v2 | `register_community_animal(…)` | 0032 재정의 — 공용 이름 := handle, `p_name` → 등록자 별명 (§3.5.2) | 시그니처 불변 — 클라 `registerAnimal` 무수정 |
+| RPC v2 | `due_notifications(p_window_minutes)` | 0032 — `pet_name` 수신자 별명 우선 (§3.5.2) | service_role 전용 |
+| 서비스 | `careService.listNearby` / `listMyCaredAnimals` / `getAlias` / `setAlias` / `clearAlias` / `listAnimalPosts` | 길동물 표기·프로필 탭 데이터 (§3.5.4) | Result 규약·subjectRef 시그니처 유지 |
+| 서비스 | `feedService.listFollowing(activePetId, before?)` 개정 | **내 글 포함**(`author_pet_id in (활성 펫, 팔로잉…)` + `featured`), `kind <> 'short'`, `subject_type = 'pet'`(길동물 게시물은 발견 탭 전용 — featured 분기로 새는 것 차단), keyset `created_at`, PAGE_SIZE 20. 팔로잉 0이면 featured만(빈 화면 금지) | 단일 피드(§5.6 홈) 전반부 |
+| 서비스 | `feedService.listForYou(activePetId, offset)` | 0023 오프셋 페이징 `for_you_feed(p_pet_id, p_before:null, p_limit:20, p_offset)` — 점수 정렬엔 created_at 커서가 성립하지 않아(pgTAP 14) 오프셋 + 화면 id dedupe | 단일 피드 후반부 |
 
 ---
 
@@ -423,6 +498,29 @@ memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알�
 - 좋아요는 계정당 1회(스키마 강제) — 펫 전환 후 재탭 시 "이미 좋아요한 게시물이에요" 안내.
 - 미션 체크(오늘 탭)는 활성 펫과 독립 — 기존 펫 전환 UI 유지.
 
+#### 5.2.1 v2.1 보강 — 행위 주체(activePetId)와 표시 축(activeAnimalId) 분리 + 전역 스위처
+
+`features/pets/active-pet-context.tsx` 계약 (2026-08-22 사용자 결정 — 길동물도 펫처럼 "전환"되지만 전환되는 것은 **보이는 프로필**뿐이다):
+
+| 필드 | 의미 | persist 키 (expo-sqlite KV `authStorage` 재사용 — AsyncStorage 미도입, dev-client 네이티브 의존성 보호) | 소비자 |
+|---|---|---|---|
+| `activePetId` | **서버 행위 주체** — `pets.id`로 게시·좋아요·댓글·팔로우·챌린지·미션에 그대로 전달된다. 길동물 id를 담을 수 없다 | `pawcket-active-pet-id` | 약 10개 화면·서비스 호출부 |
+| `activeAnimalId` | 우상단 스위처에서 고른 길동물 — **프로필 탭 표시·스위처 FAB 아바타만** 이 축을 따른다. 행위 주체는 여전히 마지막 활성 펫(공동 기록은 공동 프로필의 작성창) | `pawcket-active-animal-id` | `ProfileScreen`, `GlobalPetSwitcher` |
+| `hydrated` | 두 키를 **모두** 로드한 뒤 true — 한 키만 먼저 반영되면 프로필 탭이 펫→길동물로 깜빡인다 | — | 화면은 hydrated 전 첫 펫 fallback을 쓰지 않는다 |
+
+규칙: `setActivePetId(id)`는 `activeAnimalId`를 null로 지우고 animal 키를 삭제한다(명시적 펫 선택 = 프로필도 그 펫) + `active_pet_switched` 계측·`setAnalyticsPetId`. `setActiveAnimalId(id)`는 `active_animal_switched` 계측. 저장 완료를 기다리지 않는다(UI 즉시 전환).
+
+`GlobalPetSwitcher` (`features/pets/components/GlobalPetSwitcher.tsx`, `app/navigation.tsx` `MainTabs`가 탭 네비게이터 **위** 루트에 배치):
+
+| 요소 | 명세 |
+|---|---|
+| FAB | `testID="global-pet-switcher"`, `accessibilityLabel` = `` `활성 펫 전환 — 지금은 ${activeAnimal?.display_name ?? active.name}` ``, `top: insets.top + 8`, `right: 16`, 40×40. 길동물 선택 중이면 점선 primary 테두리 + 종 이모지(🐈/🐕), 아니면 펫 아바타(없으면 이름 첫 글자) |
+| 시트 | **Modal이 아니라 절대 배치 오버레이**(`testID="pet-switcher-overlay"`, zIndex 30) — Modal을 닫은 직후 다른 Modal(공동 프로필 등)을 열면 iOS가 화면엔 그리지만 접근성 트리가 비는 UIKit 문제(E2E 흐름 14 + 수동 재현). 백드롭 Pressable은 `accessible={false}`(행 병합 방지). 제목 "누구로 활동할까요?" |
+| 펫 행 | `testID="pet-switch-{id}"`, 라벨 `${name}(으)로 전환`, ✓는 `activeAnimalId == null && id === active.id`일 때만(✓는 항상 하나) |
+| 길동물 행 | 푸터 "돌보는 길동물" 아래, `testID="cared-animal-{handle}"`, 라벨 alias ? `${alias} (공용 이름 ${name})(으)로 전환` : `${name}(으)로 전환`, 표시명 `display_name`, 점선 아바타(내 소유가 아니라 돌보는 아이 표시), ✓는 `id === activeAnimalId` |
+| 데이터 | `['pets']`(active만) + `['my-cared-animals']`(`retry: 2`, 실패 throw → 직전 데이터 유지 §6.4). cared 로딩 중엔 activeAnimal null → 펫으로 폴백 |
+| 렌더 조건 | `hydrated && active` — 온보딩·로딩 중 오버레이 금지 |
+
 ### 5.3 온보딩 v2
 
 3단계 구조·연령 게이트·동의 4종·세션 처리 유지. **2단계(Pet Setup) 확장**:
@@ -439,6 +537,114 @@ memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알�
 - For You 무한 스크롤: keyset 커서. 당겨서 새로고침 시 커서 리셋.
 - 숏폼: 화면 이탈 시 일시정지, 음소거 기본 시작(탭으로 해제).
 - 추모 펫: 프로필에 추모 배지, 게시·챌린지 진입점 숨김, 타임라인 열람 유지.
+
+### 5.5 리디자인 v2.3 (2026-08-22, P0~P6) — 토큰·프리미티브·화면 골격
+
+PRD v2.3 전면 리디자인(시안 15장: 크림 배경·딥그린·코랄·민트 서피스·라운드 24 카드·부드러운 그림자)의 구현 명세. 이전 Figma "PawCare MVP" 토큰 **이름은 유지**하고 값만 교체했다 — 디자인 변경은 `apps/mobile/src/theme.ts` 한 파일만 수정한다.
+
+#### 5.5.1 디자인 토큰 (`apps/mobile/src/theme.ts`)
+
+| 그룹 | 토큰 | 값 |
+|---|---|---|
+| 라이트 서피스 | `bg` / `card` / `cardSoft` / `cardBorder` / `cardDone` / `cardDoneBorder` / `surfaceGreen` / `checkIdle` | `#f8f2e7`(크림) / `#ffffff` / `#fdf9f2`(시트·헤더 카드) / `#eadfcf` / `#e3ede4`(완료 미션) / `#cfe0d2` / `#e3ede4` / `#f1ebe0` |
+| 텍스트 | `textPrimary` / `textSecondary` / `textDisabled` | `#22302a` / `#7b776d` / `#a7a399` |
+| 브랜드 그린 | `primary` / `primaryDeep` / `primarySoft` / `progressTrack` | `#2f6f59` / `#245a47` / `#d9e8de` / `#e6e0d4` |
+| 코랄 액센트 | `coral` / `coralDeep` / `coralSoft` / `coralText` / `streakBg` / `streakText` | `#ef7e69` / `#d9654f` / `#fbe1d9`(칩·아이콘 배경·선택 테두리) / `#c9553f` / `#fff1d2` / `#8c641a` |
+| 다크(숏폼 오버레이) | `dark` / `darkCard` / `darkTextSub` / `reelSubtext` / `reelMusic` / `creamOverlay` | `#111714` / `#1d2521` / `#cfd5d1` / `#d2d8d4` / `#eee9df` / `rgba(247,244,238,0.96)` |
+| 탭바 | `tabBar` / `tabActiveBg` / `tabInactive` / `tabBorder` | `#fbf7ef` / `#e3ede4` / `#8c8a82` / `#eadfcf` |
+| `radius` | `card` 20 · `cardLg` 24 · `pill` 999 · `check` 15 · `tab` 18 | |
+| `shadow` | `card`(색 `#5b4630`, opacity .08, radius 14, y 6, elevation 3) · `float`(.18, 16, y 8, elevation 6) | |
+| `fonts` | `NotoSansKR_400Regular` / `NotoSansKR_500Medium` / `NotoSansKR_700Bold` — `@expo-google-fonts/noto-sans-kr`, `App.tsx` `useFonts` 로드. **Android는 `fontWeight` 대신 weight별 `fontFamily`** — 반드시 토큰 사용 | |
+
+#### 5.5.2 UI 프리미티브·공통 래퍼·제스처·아이콘
+
+`components/ui.tsx`:
+
+| 컴포넌트 | 규칙 |
+|---|---|
+| `Card` | 흰 라운드(`cardLg`) + padding 16 + `shadow.card`; `soft`면 크림 톤(`cardSoft`); `testID` |
+| `PillButton` | `tone` primary/coral(흰 글자)·outline(primary 테두리 1.5)·soft(`surfaceGreen`), `small`, `icon`(SvgProps FC 18px), `disabled` opacity .55, `accessibilityRole="button"`, `accessibilityLabel`, `testID` |
+| `Chip` | `tone` coral(`coralSoft`/글자 `coralText`)·green(`surfaceGreen`/`primaryDeep`); `selected`면 primary 배경+흰 글자 + `accessibilityState.selected`; `onPress` 없으면 비활성 |
+| `SectionTitle` | 20 bold |
+| `IconCircle` | 틴트 원(coral/green/neutral) 안 SVG, 기본 44, 아이콘 = size×0.5 |
+| `BottomSheet` | RN `Modal transparent animationType="slide"` · 백드롭 `rgba(34,48,42,0.35)` Pressable **`accessible={false}`**(시트 내용이 하나의 접근성 요소로 병합되지 않게) · 시트 `cardSoft`, 상단 라운드 28, 핸들 44×5, `paddingBottom = insets.bottom + 16` |
+| `ScreenHeader` | ←(`IcArrowLeft` 24, 라벨 "뒤로", `backTestID`, hitSlop 10) · 중앙 제목 18 bold 1줄 · 우측 `right` 액션, 양측 폭 64 |
+
+- **`Screen`** (`components/Screen.tsx`): 화면 루트. 네이티브 SafeAreaView가 아니라 **`useSafeAreaInsets`** 값으로 `paddingTop = insets.top + 6`(경계에 딱 붙으면 노치·다이내믹 아일랜드에 걸림 — 실기 QA) — RN Modal 안에서는 SafeAreaView가 인셋을 못 받아 헤더가 상태바 밑에 깔렸다(실기 "노치 겹침" + E2E 흐름 08·09의 헤더 탭이 상태바에 떨어져 무효). `withBottom`(모달)·`backdrop`(기본 on — 지도·영상은 off)·`testID`. 배경 `colors.bg`.
+- **`PawBackdrop`** (`components/PawBackdrop.tsx`): 발자국 워터마크 4개(`IcPaw`, opacity .045, `pointerEvents="none"`).
+- **`SwipeBack`** (`components/SwipeBack.tsx`): native-stack이 없어 iOS 뒤로 스와이프가 없다. 자식 ScrollView/FlatList가 터치를 먼저 가져가므로 **왼쪽 가장자리 20pt 스트립**(absolute, zIndex 50)을 위에 얹어 거기서 시작한 터치를 선점(`onStartShouldSetPanResponder`·`onMoveShouldSetPanResponder` true, `onPanResponderTerminationRequest` false). 릴리스 시 `dx > 80 && |dy| < 80` → `onBack`. 적용: `CommentsModal`·`PetPublicProfileModal`·`PostEditorScreen`·`ChallengeListScreen`·`ChallengeDetailModal`·`AnimalProfileScreen`·홈 검색 모달·프로필 편집/보호자 설정/알림 설정 모달.
+- **아이콘 배럴** (`components/icons.ts`): `react-native-svg` 렌더, `currentColor` 틴팅. 탭바·레일 구세트(Figma 20:21) + `MenuIcon`(MenuAlt03 — 소유자 메뉴)·`SearchIcon` + 2026-08-22 리디자인 세트 `Ic*` 33종(`assets/icons/ic-*.svg`, 아웃라인 1.8: Home·Calendar·Play·Person·Bookmark·Bell·Gear·Camera·Video·Pencil·ChevronRight·ChevronDown·ArrowLeft·Hash·Trophy·PinOff·Send·Flag·Plus·Check·Close·Filter·Shield·Link·Users·Image·Heart·HeartFilled·Comment·Share·Paw·Fire·Xp).
+- **탭바** (`app/navigation.tsx`): 아이콘 홈 `IcHome`·오늘 `IcCalendar`·숏폼 `IcPlay`·발견 `SearchIcon`·프로필 `IcPerson`; `tabBarStyle` 배경 `tabBar`, 상단 보더 `tabBorder`, 높이 84, paddingTop 8; 활성 아이콘은 44×30 필(`tabActiveBg`) + `primary`, 비활성 `tabInactive`; 라벨 11 medium. `TAB_TEST_IDS`(`tab-home`·`tab-today`·`tab-shorts`·`tab-discover`·`tab-profile`)·`headerShown:false`·초기 탭 홈(온보딩 Ready "첫 미션" 분기는 오늘) 불변. `GlobalPetSwitcher`가 네비게이터 위에 선다.
+
+### 5.6 화면별 명세 (리디자인 후 — 코드가 정본)
+
+#### 5.6.1 홈 `FeedScreen` (`features/feed/screens/FeedScreen.tsx`)
+
+- **단일 피드**: `useInfiniteQuery(['feed', activePetId])` — 1단계 `following`(`listFollowing`, keyset `before`, 페이지가 20 미만이면 종료) → 2단계 `foryou`(`listForYou`, offset 누적) → 화면이 `id`로 dedupe(페이지 사이 새 글 유입 중복). 당겨서 새로고침은 `resetQueries(['feed'])` + likes·saves 무효화. 세그먼트 UI 없음(v2.0 §5.1의 "For You/팔로잉 세그먼트"는 단일 피드로 대체 — c5886a7).
+- **헤더**: 돋보기 `home-search`(라벨 "펫·챌린지 검색") → 검색 Modal(`PetChallengeSection`, `ScreenHeader` "검색" back `home-search-close`; 추천 검색어 칩 산책·강아지·고양이·챌린지, 필터 칩 전체/챌린지/펫, `discover-search-input`, Founding 섹션 `discover-founding`, 펫 행 라벨 `{name} 프로필 보기`) · 인사말 `home-greeting` `안녕, {활성 펫}!`(펫 없으면 "안녕하세요!") · "진행 중인 챌린지" + `home-challenges-all` "모두 보기 ›" → `ChallengeListScreen`(`challenge-list`, back `challenge-list-back`, 세로 FlatList `ChallengeCard`, 빈 문구 "진행 중인 챌린지가 없어요. 곧 열려요!") · 가로 캐러셀 `ChallengeCard compact`(`challenge-join-{slug}` "참가하기"/"참가 중 ✓", 카드 탭 → `ChallengeDetailModal`).
+- **`PostCard`**: 작성자 탭 → `PetPublicProfileModal`; 좋아요(라벨 `좋아요 N`)·댓글(`댓글 N`)·저장·`post-share` → `ShareSheet`·`post-report` → `ReportSheet`·소유자 `post-menu`(isOwn = `actor_user_id === authUid`) → Alert "내 게시물" → 수정(`EditPostModal`)/삭제(2차 확인). 본문 탭 → `CommentsModal`(게시물 상세형). 펫 없음 가드 `requirePet()` Alert "반려동물을 먼저 등록해 주세요".
+- **작성 플로우**: `compose-fab`(코랄 64×64, 우하단, 라벨 "새 게시물") → `MediaSourceSheet`(`compose-sheet` "오늘의 순간을 남겨보세요", 타일 `compose-photo` 사진 선택 / `compose-video` 동영상 선택 / `compose-text` 기록만 남기기, 힌트 "사진·영상의 위치 정보는 올릴 때 지워져요", `compose-close`) → 사진: `pickPhoto` → `PostEditorScreen` / 동영상: `ImagePicker` videos ≤60s → `ShortUploadSheet`(§5.6.3) / 글만: `PostEditorScreen` 사진 없이.
+- **`PostEditorScreen`** (`features/feed/compose/PostEditorScreen.tsx`, Modal+SwipeBack+`Screen withBottom testID="post-editor"`): `ScreenHeader` 제목 "게시물 만들기"(인증 모드 "미션 인증하기"), 우측 `composer-submit` "게시"/"게시 중…"; `composer-add-photo`("사진 추가 (선택)"/"인증샷을 추가해 주세요"); `composer-body-input`(placeholder "오늘의 순간을 공유해 보세요"/"오늘의 미션을 한 줄로 남겨보세요"); `composer-challenge-open` → `ChallengeSelectSheet`(`challenge-select-sheet` "챌린지에 연결하기", `challenge-select-search`, 행 `composer-challenge-{slug}`, `challenge-select-confirm`); `initial: ComposeInitial {kind, photoUri, body, challengeId}` → `createPost` → `onPosted({postId, kind, challengeTitle})`.
+- **`PublishSuccessScreen`** (`publish-success`, Modal fade): "게시물이 등록되었어요!" + `{펫}의 오늘을 친구들과 나눴어요` + 칩 "게시 완료 🐾"/"미션 인증샷 🐾" (+ `{챌린지} 인증 완료`) + `publish-home` "홈으로"(outline) / `publish-view` "게시물 보기".
+- **`ShareSheet`** (`share-sheet`): `share-send` 친구에게 보내기 · `share-link` 링크 복사(OS Share에 `https://pawcketapp.com/p/{id}`만 — 클립보드 네이티브 의존성 미추가) · `share-challenge` 챌린지에 공유 · `share-report` 신고하기(→ `ReportSheet`) + `share-save` "게시물 저장"/"저장 취소".
+- **`ChallengeDetailModal`** (`challenge-detail`, back `challenge-detail-back`): 미참가 `challenge-detail-join` "참가하기" / 참가 후 `challenge-checkin` "오늘의 인증하기" + 타일 `challenge-checkin-photo`(사진으로 인증)·`challenge-checkin-text`(기록으로 인증) → `PostEditorScreen(challengeId 프리셋)`. 참가 성공 Alert "참가 완료! + 버튼으로 글을 쓸 때 '챌린지 연결'로 인증해 보세요."
+
+#### 5.6.2 오늘 `TodayScreen` (`features/routines/screens/TodayScreen.tsx`, `components/RoutineCard.tsx`)
+
+- **헤더**: 시간대 인사(`늦은 밤이에요`/`좋은 아침이에요`/`좋은 오후예요`/`좋은 저녁이에요`) + 스트릭 배지 `today-streak` `🔥 N일`(`get_streak` > 0일 때) + 오프라인 배지 `today-offline-badge` "오프라인 기록 N건 — 연결되면 자동 전송돼요"(큐 적재 시). 우상단 스위처 자리(`marginRight`) 비움.
+- **펫 카드**(Pressable — 다두면 탭해서 펫 전환): 그린 띠 + 아바타 + `today-pet-name` + **세그먼트 진행바**(루틴 수만큼 7px 바 — 완료 `primary`, 다음 `coral`, 나머지 `progressTrack`; 끝 ✓ 원은 전부 완료 시 `coral`) + `오늘 미션 ` `today-progress` `{done} / {total} 완료`(다두 ` · 탭해서 전환`). testID가 붙는 Text는 중첩하지 않는다(iOS 라벨 병합으로 안쪽 testID 소실 — 흐름 01·02).
+- **미션 그리드**: `FlatList numColumns={2}` `RoutineCard`(`routine-card-{index}`, `accessibilityRole="checkbox"`, `accessibilityState.checked`, 라벨 = 미션명): 완료 = 민트 카드(`cardDone`) + 그린 체크 원 / 미완료 = 흰 카드 + 코랄 테두리 1.5 + 코랄 링 + "+10"; 하단 "완료 · 탭해서 취소" / 시간 라벨 / "탭해서 완료". 낙관적 UI·오프라인 큐·가족 동시성·undo(24h)는 v0.1 엔진 그대로.
+- **완료 시트** `proof-modal`(RN Modal, 하단 카드 — 완료마다 "오늘 기록하기/건너뛰기"를 묻는다, 2026-08-21 결정): 🎉 + 종 이모지 + `{미션} 미션 완료!` + `today-xp-toast`(+10 XP) "획득" — **별도 XP 토스트 없음**(게임화 실행 근거 assert가 여기 실린다) + `proof-confirm` "오늘 기록하기" → `PostEditorScreen`(`kind:'routine_proof'`, 본문 프리필) → `PublishSuccessScreen(isProof)` / `proof-skip` "건너뛰기". 표시 조건 `result.isNew && !result.offline` — **오프라인 큐 완료에는 팝업을 띄우지 않는다**(사진 업로드가 어차피 안 되고 기내 모드 연타를 팝업이 가로막는다). 신규 완료 후 `['streak']` 무효화 + `claimBadges` → 신규 배지 시 Alert "🏅 배지 획득!". 가족 선완료는 Alert "이미 완료됐어요".
+- 인증 게시 후 `routine_proof_posted{routine_label}` 계측, `['feed']`·`['pet-posts', petId]` 무효화.
+
+#### 5.6.3 숏폼 `ShortsScreen` + `ShortUploadSheet` (`features/shorts/`)
+
+- 검은 컨테이너(`backdrop` 없음) `FlatList pagingEnabled snapToInterval={높이} decelerationRate="fast"`, `itemVisiblePercentThreshold 60` → `activeIndex`만 재생. `expo-video` `useVideoPlayer`(기본 `muted=true`) · `short-video` 탭 → 음소거 토글(라벨 "소리 켜기/끄기"). 헤더 오버레이 "숏폼" + `short-upload` "영상 올리기"(ImagePicker videos, 우상단 스위처 자리 비움). 빈 상태 "아직 숏폼이 없어요. 우리 아이의 첫 순간을 영상으로 올려보세요!"
+- **액션 레일**: `short-like`(라벨 `좋아요 N` — 카운트 포함, iOS 라벨 병합 규약) · `short-comments`(→ `CommentsModal` post 없이 댓글만) · `short-share`("이 영상 공유") · `short-report`("이 영상 신고") · 소유자 `short-menu`("내 영상 관리" → Alert "내 영상" → 삭제 = `feedService.deletePost`). 작성자 라벨 `{name} @{handle}`/"삭제된 프로필".
+- **`ShortUploadSheet`**(`BottomSheet` `short-upload-sheet`): `short-upload-body`(placeholder "영상에 한 줄을 더해보세요", `coralSoft`) · 참가 중 챌린지 `Chip` green `short-upload-challenge-{slug}`(없으면 "참가 중인 챌린지가 없어요") · "공개 설정 ▾" 표시(정적) · `short-upload-submit` "공유하기"/"업로드 중…" → `shortsService.upload({uri, petId, body, challengeId})`(클라 재인코딩 `transcodeForShorts` → `video-ingest` → `posts kind='short'`) → 완료 시 `['shorts']`·`['pet-posts']` 무효화(홈 FAB 경로는 Alert "업로드 완료! 숏폼 탭에서 볼 수 있어요.").
+
+#### 5.6.4 발견 `DiscoverScreen` (`features/discover/screens/DiscoverScreen.tsx` + `features/care/`)
+
+- 제목 "발견" / 부제 "우리 동네의 새로운 친구들". 위치 순서 불변: 탭 최초 진입(lazy) → `useCareLocation`(사전 설명 → 법정 동의 `consents.location` → OS 권한 → 좌표). 동의 전엔 서버가 조회 거부(0030).
+- **지도 카드**(라운드 28, `shadow.card`) `AnimalMapSection`(`care-map`, `rn-maps` `PROVIDER_DEFAULT`): 셀마다 `Circle`(중심 `cell_lat/lng`, `radiusMeters(radius_bucket)`, 그린 stroke .45 / fill .14) + **`WanderingMarker`**(`MarkerAnimated` + `AnimatedRegion` — 원 안을 배회: 경유점은 `scatterInCircle(`${animal.id}#${걸음}`)` 해시 파생 **결정적 경로**(모든 관찰자가 같은 좌표), WALK/PAUSE 리듬, 시작 위상 `seedFraction(id)`; `useNativeDriver:false`) — `title = display_name`, `testID="animal-pin-{handle}"`, 라벨 `{display_name} 프로필 보기` → `AnimalProfileScreen`. 캡션(IcShield) "이 근처에서 자주 발견돼요 · 정확한 위치는 공개되지 않아요". 원좌표는 화면에 도달하지 않는다.
+- **조회** `['care-nearby', lat, lng]`(`retry: 3`, 좌표 없으면 서울시청 기본): `CONSENT_REQUIRED` → `needsConsent` 오버레이 `care-nearby-empty` "주변 아이들을 보려면 위치 사용에 동의해 주세요." + "위치 사용 동의하기"(동의 완료 시 `care-nearby` 무효화) / 그 외 실패 → throw → 재시도 소진 후 `isError && !isFetching` → 오버레이 **`care-nearby-error`** "주변 아이들을 불러오지 못했어요." + "다시 시도"(`refetch`).
+- **하단 카드 "새 친구를 기록해요"**(크림 시트, 핸들): 사진 타일(`pickPhoto`, 라벨 "발견한 아이 사진 추가", 선택 시 그린 점) · 종 선택 `🐈 고양이`/`🐕 강아지`(`accessibilityState.selected`) · 프라이버시 행 "내 정확한 위치는 공개되지 않아요" · **`care-register-entry` "발견 기록하기"**(라벨 "새 동물 발견하기"; 좌표 없으면 `requestLocation` 후 열기) → `RegisterAnimalScreen`(`register-animal`; **`initialSpecies`·`initialPhoto`를 카드 상태로 전달**; `register-photo`·`register-species-{s}`·`register-name`·`register-features`·`register-next`·`register-retry`·후보 `candidate-{handle}`/`candidate-same-{handle}`/`candidate-diff-{handle}`·`register-dog-ack`·`register-cancel`).
+- 등록 완료 `onRegistered(id)`: `care-nearby`·`my-cared-animals` 무효화 + 공동 프로필 열기 / "같은 동물이에요" `onSameAnimal(id)`: 프로필 열기 + `confirmSighting({community_animal,id}, ['sighted'], coords)` → `care-nearby`·`care-log`·`care-animal`·`my-cared-animals` 무효화(실패 Alert "목격을 기록하지 못했어요").
+
+#### 5.6.5 프로필 `ProfileScreen` (`features/pets/screens/ProfileScreen.tsx`)
+
+- **TopBar**: 워드마크 "Pawcket" + `profile-bell`(IcBell, 라벨 "알림 설정" → `ConsentSettingsScreen` Modal) + `profile-manage`(IcGear, "프로필 관리" → `ManageSheet`). 우상단 FAB 자리 비움.
+- **`ManageSheet`**(`BottomSheet` `profile-manage-sheet` "프로필 관리" + ✕): 행 `profile-edit` 프로필 편집·`profile-invite-friend` 친구 초대하기(memorial 펫은 둘 다 숨김)·`profile-guardian-settings` 보호자 설정·`profile-consents` 알림 설정. **행 탭 → `onClose()` 후 `setTimeout(onPress, 250)`** — 시트 해제 애니메이션과 다음 Modal 경합 방지. 보호자 설정(`GuardianSettingsSheet`, Modal+SwipeBack): 포인트 `profile-point-balance`, 펫 추가 `profile-new-pet-name-input`·`profile-add-dog`/`profile-add-cat`, 초대 코드 `profile-invite-code-input`·`profile-invite-accept`, 펫 행 `pet-row-{i}(-name/-invite/-memorial/-undo-memorial)`, `profile-open-consents`·`profile-signout`·`profile-delete-account`·`profile-settings-close`. 프로필 편집(Modal+SwipeBack): `edit-profile-avatar`·`-handle`·`-breed`·`-bio`·`-save`·`-close`.
+- **펫 헤더**(`ProfileHeader`): 큰 아바타 프레임 → `profile-pet-name`(+🕊 memorial) · `profile-pet-handle` `@handle` · 메타 종·품종 · bio · 추모 안내 "추모 프로필이에요. 기록과 추억은 그대로 보존돼요." · 통계 줄 `팔로워 {profile-follower-count} · 팔로잉 N · {profile-pet-level} Lv.N · 🔥 N일`(memorial·0은 숨김) · **XP 카드** `XP {xp}/{next}` + 진행바(`domain/xp-level.ts` `levelProgress` — 서버 `level_for_xp`와 같은 식 `floor((1+sqrt(1+xp/12.5))/2)`, 역함수 `xpForLevel(L)=((2L-1)²-1)·12.5`) · **배지 카드**(첫 배지 이름 또는 "첫 배지를 모아보세요") · 탭 `profile-tab-posts` "Post" / `profile-tab-friends` "친구"(`accessibilityRole="tab"`). 전환 UI는 헤더에 두지 않는다(전부 `GlobalPetSwitcher`).
+- **그리드**: 3열 `PostGridCell`(`profile-post-{id}`, 라벨 "게시물 크게 보기"; `media_type='video'`면 ▶ "숏폼" 표식, 미디어 없으면 본문 4줄) → **`CommentsModal` 게시물 상세**(`viewPost`). `listPetPosts`는 숏폼 포함(2026-08-21 결정 — 프로필에 게시글·숏폼 전부). 친구 탭 = 팔로잉 펫 공개 프로필 목록.
+- **길동물 변형**(`activeAnimalId`가 `my-cared-animals`에 있을 때): `AnimalHeader` — 아바타 = 최신 이미지 게시물(공용 카드에 사진 컬럼이 없음, 0026) 또는 종 이모지 · `profile-animal-name` `display_name`(+` ✔`) · `@handle` · 메타(§3.5.3) · `Contributors N · 기록 N` · **`profile-open-communal` "공동 프로필 · 돌봄 기록"** → `AnimalProfileScreen` · 탭 "Post" 단일 · 그리드(`listAnimalPosts`) 셀 탭도 공동 프로필 · 빈 문구 `{display_name}의 첫 순간을 공동 프로필에서 기록해보세요` · `ManageSheet`는 보호자 설정·알림 설정만. XP·팔로워 축 없음(펫 전용).
+
+#### 5.6.6 모달 공통 — 공개 프로필·게시물 상세·챌린지 상세
+
+| 모달 | 명세 |
+|---|---|
+| `PetPublicProfileModal` (`features/pets/components/`) | Modal + `SwipeBack` + `ScreenHeader(title=펫 이름, back testID="public-profile-close")` — 닫기 버튼 대신 **좌상단 뒤로 화살표**(2026-08-22, testID는 E2E 호환 유지). `public-profile-name`·`public-profile-follow`·`public-profile-report`, 3열 그리드 → `CommentsModal` |
+| `CommentsModal` (`features/feed/components/`) — **게시물 상세형** | Modal slide → `SwipeBack` → `Screen withBottom` → `KeyboardAvoidingView`(iOS `padding` — 입력 바가 키보드에 가려져 전송 탭이 받아쓰기 키에 떨어지던 흐름 09 결함) → `ScreenHeader` 제목 "게시물"(post 있음)/"댓글" + 우측 "닫기". `post`를 주면 상단에 게시물 카드(작성자 아바타·이름·@handle, 이미지(image만), 본문, `♥ N · 💬 N`), "댓글 N", 입력 `comment-input`(placeholder "따뜻한 댓글을 남겨주세요") + `comment-submit`(코랄 `IcSend`). 숏폼은 `post` 없이 연다. 펫 없으면 Alert "반려동물을 먼저 등록해 주세요 — 댓글은 내 펫 명의로 남아요." |
+| `ChallengeDetailModal` | §5.6.1 |
+| `ChallengeListScreen` | §5.6.1 — 홈 "모두 보기" |
+| `AnimalProfileScreen` (`features/care/screens/`) | `animal-profile`, back `animal-profile-close`, `SwipeBack`; 헤더 표기 §3.5.3; 탭 일상/돌봄(`animal-tab-care`, `care-log-fed`·`care-log-watered`)/정보(`animal-tab-info`, `animal-info-*`, `info-edit-sheet/submit/clear`, `animal-edit-mine-*`/`animal-edit-approve-*`); 작성창 `animal-composer(-body/-submit)` — 본체는 pawcket-care.design §4 |
+
+### 5.7 E2E testID 계약 표
+
+코드가 고정한 선택자 목록. **★ = 현재 `.maestro/flows/*.yaml`이 `id:`로 단언하는 것**(변경 시 흐름 동시 수정), 무표시 = 코드에 있으나 흐름이 아직 쓰지 않는 것(placeholder·라벨 텍스트로 탭하거나 미검증 — 예: 댓글 입력은 placeholder "따뜻한 댓글을 남겨주세요"로 탭). 흐름 03은 `SWITCH_ID`, 02·06은 `CARD_ID` 변수로 같은 id를 주입한다.
+
+| 영역 | testID | 단언 흐름 |
+|---|---|---|
+| 탭바 | ★`tab-home` · ★`tab-today` · ★`tab-shorts` · ★`tab-discover` · ★`tab-profile` | 01~14 |
+| 온보딩 | ★`onboarding-title` · ★`-email-input` · ★`-otp-input` · ★`-login-submit` · ★`-profile-title` · ★`-displayname-input` · ★`-birthdate-input` · ★`-consent-tos`/★`-consent-privacy` · ★`-profile-submit` · ★`-pet-title` · ★`-pet-name-input` · ★`-handle-input` · ★`-species-dog` · ★`-pet-submit` · ★`-ready` · ★`-ready-start` | 01 |
+| 오늘 | ★`routine-card-{0..4}` · ★`today-progress` · ★`today-xp-toast` · ★`today-streak` · ★`today-pet-name` · ★`today-offline-badge` · ★`proof-modal` · ★`proof-skip` · `proof-confirm` | 01·02·06·08 |
+| 홈·작성 | `home-greeting` · ★`home-search` · ★`home-search-close` · `home-challenges-all` · ★`compose-fab` · `compose-sheet` · `compose-photo`/`compose-video`/★`compose-text` · `compose-close` · ★`post-editor` · ★`composer-body-input` · `composer-add-photo` · ★`composer-challenge-open` · ★`challenge-select-sheet` · `challenge-select-search` · ★`composer-challenge-{slug}` · `challenge-select-confirm` · ★`composer-submit` · ★`publish-success` · ★`publish-home` · `publish-view` · ★`post-menu` · `post-share` · `post-report` · `share-sheet`/`share-{send,link,challenge,report,save}` · `edit-post-sheet`/`-input`/`-save`/`-cancel` | 08 |
+| 챌린지 | ★`challenge-join-{slug}` · `challenge-list(-back)` · `challenge-detail(-back/-join)` · `challenge-checkin(-photo/-text)` | 08 |
+| 검색 | `discover-search-input` · ★`discover-founding` | 08 |
+| 공개 프로필·댓글 | ★`public-profile-name` · ★`public-profile-follow` · `public-profile-report` · ★`public-profile-close` · `comment-input` · `comment-submit` | 07·09 |
+| 숏폼 | `short-upload` · ★`short-video` · ★`short-like` · ★`short-comments` · `short-share` · ★`short-report` · ★`short-menu` · `short-upload-sheet(-body/-challenge-{slug}/-submit)` · ★`report-sheet` · ★`report-reason-{code}` · ★`report-cancel` | 09 |
+| 프로필 | ★`global-pet-switcher` · `pet-switcher-overlay` · `pet-switch-{id}` · ★`cared-animal-{handle}` · ★`profile-manage` · `profile-manage-sheet` · `profile-bell` · `profile-edit` · `profile-invite-friend` · ★`profile-guardian-settings` · `profile-consents` · ★`profile-point-balance` · ★`profile-open-consents` · ★`profile-signout` · ★`profile-delete-account` · ★`pet-row-0(-invite)` · ★`profile-animal-name` · ★`profile-open-communal` · `profile-pet-name`/`-handle`/`-level`/`-follower-count` · `profile-tab-{posts,friends}` · `profile-post-{id}` · `edit-profile-*` · ★`consent-settings` · ★`consent-switch-{tos/privacy/marketing}` · ★`consent-close` | 03·04·05·14 |
+| 발견(길동물) | `care-map` · ★`animal-pin-{handle}` · `care-nearby-empty` · `care-nearby-error` · ★`care-register-entry` · `register-animal` · `register-photo` · ★`register-name` · ★`register-features` · ★`register-species-{dog/cat}` · ★`register-next` · `register-retry` · ★`register-dog-ack` · `register-cancel` · ★`candidate-same-{handle}` · ★`candidate-diff-{handle}` · ★`animal-profile(-close)` · ★`animal-tab-care`/★`animal-tab-info` · ★`care-log-fed`/★`care-log-watered` · ★`animal-info-alias` · ★`animal-info-{field}` · ★`info-edit-sheet/-submit/-clear` · ★`animal-edit-mine-{field}` · ★`animal-edit-approve-{field}` · ★`animal-composer(-body/-submit)` | 10~14 |
 
 ---
 
@@ -465,6 +671,22 @@ memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알�
 | 펫 삭제 시 posts | `author_pet_id` set null — "삭제된 프로필" 표시. 보존/삭제는 보호자 선택 |
 | 펫 삭제 시 follows·likes·challenge_participants·xp·badges | cascade 삭제 |
 | 계정 삭제 시 공동 보호자 잔존 펫 | 펫·타임라인 승계 보존 (기존 `delete_sole_guardian_pets` 동작 유지) |
+
+### 6.4 v2.1 보강 — 조회 실패·모달·문구 규약
+
+| 규칙 | 내용 | 근거 코드 |
+|---|---|---|
+| **조회 쿼리는 실패를 삼키지 않는다** | `useQuery` queryFn에서 Result 실패 시 `throw new Error(result.error.message)` — react-query가 **직전 데이터를 유지**하고 `retry`를 탄다. `[]`로 삼키면 방금 보이던 행이 사라진다(E2E 흐름 14로 확인). 서비스 계층의 `Result` 규약(throw 금지)은 그대로 — throw는 화면의 queryFn에서만 | `GlobalPetSwitcher`·`ProfileScreen` `['my-cared-animals']` **retry 2** / `DiscoverScreen` `['care-nearby']` **retry 3** / `FeedScreen` `['feed']` / `CommentsModal` `['comments']` / `GuardianSettingsSheet` `['pets']` |
+| 끝내 실패 시 재시도 오버레이 | `isError && !isFetching` → `care-nearby-error` "주변 아이들을 불러오지 못했어요." + "다시 시도"(`refetch`). `CONSENT_REQUIRED`는 오류가 아니라 `needsConsent` 상태(`care-nearby-empty`) | `DiscoverScreen` |
+| Modal-in-Modal 인셋 | `Screen`이 `useSafeAreaInsets`로 `paddingTop = insets.top + 6`(+`withBottom`) — RN Modal 서브트리에서도 루트 `SafeAreaProvider` 컨텍스트 값이 유효. `BottomSheet`·`PublishSuccessScreen`·홈 검색 모달도 insets 직접 적용 | `components/Screen.tsx`, `components/ui.tsx`, `PublishSuccessScreen.tsx`, `FeedScreen.tsx` |
+| 시트 닫힘 → 다음 Modal 250ms | `ManageSheet` 행 탭: `onClose()` 후 `setTimeout(onPress, 250)` — 해제 애니메이션과 다음 Modal 경합 방지 | `ProfileScreen` `ManageSheet` |
+| Modal 연속 열기 금지(iOS 접근성) | 스위처 시트는 Modal이 아닌 절대 배치 오버레이 — Modal을 닫은 직후 다른 Modal을 열면 iOS가 화면엔 그리지만 접근성 트리가 빈다(흐름 14·수동 재현) | `GlobalPetSwitcher` |
+| 백드롭 접근성 | 시트 백드롭 Pressable은 `accessible={false}` — 시트 내용이 하나의 접근성 요소로 병합돼 개별 행이 보조기술·Maestro에서 사라지는 것을 막는다 | `ui.tsx` `BottomSheet`, `GlobalPetSwitcher` |
+| testID Text 중첩 금지 | iOS는 중첩 Text를 하나의 라벨로 합쳐 안쪽 testID가 트리에서 사라진다 — testID Text는 형제로 둔다 | `TodayScreen` 펫 카드 |
+| 키보드 위 입력 바 | 댓글 입력은 `KeyboardAvoidingView(padding)` — 가려지면 전송 탭이 키보드(받아쓰기 키)에 떨어져 iOS 시스템 대화상자가 뜬다(흐름 09) | `CommentsModal` |
+| 서비스 오류 문구 한국어 | `createPost` `MEDIA_REJECTED` 2종 한국어 고정(§4.1). 이외 `NETWORK`는 서버 message를 Alert로 노출 | `feed-service.ts` |
+| 오프라인 완료 팝업 생략 | `complete` 결과 `offline=true`면 `proof-modal` 미표시(큐 적재는 그대로) | `TodayScreen` |
+| 길동물 표기 폴백 | 별명 맵 조회 실패 시 빈 맵 → 공용 이름으로 표기(기능 저하 없이 폴백) | `care-service.ts` `listAliasMap` |
 
 ---
 
@@ -515,6 +737,53 @@ memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알�
 | 09 숏폼 업로드·재생 ★ | 신규 (실기기 QA 병행) |
 
 전환 기간 CI: P2 완료까지 구 flow 스킵 태그, P2에서 01~06 갱신 후 재활성.
+
+### 8.4 v2.1 실측 테스트 자산 (2026-08-23 기준 — §8.3 개정 계획의 결과물)
+
+#### 8.4.1 Maestro 흐름 (`.maestro/flows/*.yaml`, `scripts/e2e.sh`)
+
+iOS 스위트 13흐름 = 01~05·07~14 (`e2e.sh ios` FLOWS), Android 스위트 = 01~06 (`e2e.sh android`). 2026-08-23 실측 13/13 green(iOS 시뮬 + 로컬 Supabase).
+
+| 흐름 | 목적(한 줄) | 비고 |
+|---|---|---|
+| 01 `onboarding-signup` | 신규 가입(OTP) → 프로필·동의 → 펫 등록(handle) → Ready → 탭 진입 | 세션 생성 — 02~14의 전제 |
+| 02 `routine-complete-undo` | 미션 완료(낙관적 UI·`complete_routine`) → `today-xp-toast`/`proof-skip` → 완료 취소(`undo_routine`) | 반복 실행 가능 |
+| 03 `consent-toggle` | 선택 동의(마케팅) 철회·재동의 → 이력 트리거, 필수 동의 잠금 | |
+| 04 `account-delete-guard` | 계정 삭제 진입 가드 — 게시물 처리 선택지 2개·취소 가능(스토어 심사) | 실제 삭제·`AUTH_REVERIFY`는 수동 QA |
+| 05 `family-invite` | 가족 초대 코드 발급(`invite_guardian`, 1일 5회 제한) | |
+| 06 `offline-resync-android` | 기내 모드 미션 기록 → 큐 배지 → 재연결 flush | Android 전용(`setAirplaneMode`) |
+| 07 `follow` | For You 콜드스타트(공식 시드) → 작성자 탭 → 공개 프로필 → 활성 펫 명의 팔로우 버튼 전환 | |
+| 08 `challenge` | 캐러셀 `join_challenge` 멱등 → "참가 중 ✓" → 돋보기 모달 Founding → FAB 작성 플로우(챌린지 연결·게시·완료 화면) → 피드 최상단 인증 라벨 → **소유자 삭제**(멱등 정리) | 리디자인 개정판 |
+| 09 `shorts` | 숏폼 레일 실탭 — 좋아요 토글(카운트 라벨) · 댓글 작성 반영 · 업로드 진입(시스템 피커) · 신고 시트 T1 | 재생·업로드 완주는 실기 QA(storage 제약) |
+| 10 `care-discover` | 발견 탭 지도 원·캡션·핀 → 공동 프로필 3탭 → 돌봄 기록 | simctl 위치 서울시청 + 위치 권한 사전 부여 |
+| 11 `care-register` | 등록 → 사전 중복 비교 → "같은 동물이에요" 합류(새 프로필 미생성·기록 +1) | |
+| 12 `care-register-new` | 등록 완주 — "전부 다른 아이" → 강아지 지자체 안내(필수) → 프로필 생성 | 사진 없음(로컬 storage 부재) |
+| 13 `care-wiki` | Wiki 제안 → 다른 발견자 승인 → 반영 / 자기 제안엔 승인 버튼 없음 | |
+| 14 `care-alias` | 개인 별명 즉시 반영 · 공용 이름 불변 · 스위처에 길동물 행(별명 표기) | 10 선행(contributor 자격) |
+| `qa-switcher` | 전역 스위처 전환 동작 일회성 QA(둘째 펫 픽스처) — **스위트 목록 밖** | |
+
+**실행 규약** (`scripts/e2e.sh <ios|android>`, `.maestro/README.md`):
+1. `reset-test-data.sql`(psql `DATABASE_URL` 또는 `docker exec supabase_db_pawcket`) — 계정·길동물 3마리·제안 시드·`walk-7days` active 강제
+2. `reset-app-session.sh` — 인증 SQLite(`pawcket-auth.db*`)만 삭제(`clearState`는 dev-client 서버 주소까지 지워 런처가 뜬다). **앱 프로세스가 살아 있으면 무효**라 스크립트가 먼저 `simctl terminate`한다(스위트 중 앱을 수동으로 띄우지 말 것)
+3. 시뮬레이터 위치 `37.5665,126.9780` + `simctl privacy grant location`(흐름 10~14)
+4. OTP 서버(`E2E_OTP_PORT` 8474, `otp-server.py`) → 흐름 순차 실행
+5. **부분 실행** `E2E_FLOWS="01-onboarding-signup 09-shorts" ./scripts/e2e.sh ios` — **01을 맨 앞에**(02~14는 01 세션 의존; 빼면 전부 로그인 화면에서 `tab-*` 단언 실패)
+6. 로컬 스택에 storage-api·edge-runtime이 없어(colima x86_64) 사진·영상 업로드 완주는 preview 빌드 실기 QA. 08·12는 로컬 DB 과부하 시 statement timeout(환경 이슈 — 재시작으로 해소)
+
+#### 8.4.2 pgTAP (`supabase/tests/` — 21파일, `select plan()` 합계 224)
+
+| 파일 | plan | 고정하는 계약 |
+|---|---|---|
+| 17 `community_animals` | 39 | 원좌표 차단 3계층(일반 권한 거부·본인·trusted)·스냅 서버 계산·register 멱등·후보 미검토 거부·dog ack·confirm 멱등·is_guardian 비간섭 |
+| 18 `care_log_wiki` | 25 | log_care 임계 soft 에러·force / Wiki 자기 승인 금지·pending 유니크·반영 / suspended 마스킹·기록 차단 / trusted 승격 조건·미성년 제외 |
+| 19 `care_task_reminders` | 14 | 돌봄 알림 — Contributor만·길동물에만·살아 있는 아이에만, 펫 루틴 알림 무회귀 |
+| 20 `location_leak_audit` | 12 | 읽을 수 있는 면 전체를 허용목록과 대조 — 뷰·RPC에 좌표 컬럼이 추가되면 여기서 터진다 |
+| 21 `animal_aliases` | 12 | 0031(별명은 나만 본다·caretaker 게이트·anon 0권한·피드 내용 잠금) + **0032 규약**: 등록 때 적은 이름은 등록자의 별명으로 들어간다, 별명을 바꿔도 공용 이름(= handle)은 그대로, `create_pet`과 namespace 공존 |
+| 01~16 | — | v2.0 §8.2 승계(RLS·동시성·상태머신·신고·XP·챌린지·For You·페이지네이션·초대·first_reaction) |
+
+#### 8.4.3 vitest
+
+루트 `npm test`(vitest 2.x) — **113 passed / 8 skipped (121)**, 2026-08-23 실행. 테스트 파일 18개: 도메인 10(`animal-distance`·`deep-link`·`pet-handle`·`pet-lifecycle`·`pin-scatter`·`report-tiers`·`result`·`routine-slots`·`xp-level`·`xp-levels`) · 서비스 4(`auth-service.social`·`care-service`·`routine-service`·`session`) · lib 4(`offline-queue`·`uuid`·`media-ingest-exif.integration`·`video-og.integration`).
 
 ---
 
@@ -595,11 +864,36 @@ pawcket_landing_web/   # +AASA, assetlinks.json, /p/·/@ 라우팅(og-card 연�
 - 숏폼 음소거 기본 시작, 영상 서버 재인코딩 없음(검증만)
 - For You 가중치는 함수 내 상수로 시작 — 튜닝은 마이그레이션 단위
 
+### 11.4 v2.1 선행 구현 완료 표 (2026-08-20 ~ 08-23, main 브랜치)
+
+§11.2의 P1~P6(전환 Phase)은 analysis v2.5.0(2026-08-16) 시점에 구현 완료로 측정됐다. 그 이후 반영된 것:
+
+| 구분 | 커밋 | 내용 | 본 문서 |
+|---|---|---|---|
+| 리디자인 P0·P1 | `e9a61fb` | 토큰(`theme.ts`)·SVG 탭바·홈 단일 피드(팔로잉→추천)·작성 플로우(FAB → 소스 시트 → 편집 → 완료) | §5.5·§5.6.1 |
+| 리디자인 P2 | `8b20ffd` | 오늘 탭 — 미션 2열 타일·펫 카드 세그먼트 진행바·완료 시트(오늘 기록하기/건너뛰기) | §5.6.2 |
+| 리디자인 P3~P6 | `4bd7fea` | 숏폼·발견·프로필·검색·게시물 상세·챌린지 상세 | §5.6.3~§5.6.6 |
+| E2E 안정화 | `7424d72` | 13흐름 green — `Screen` 인셋(useSafeAreaInsets)·댓글 키보드·테스트 계약 정리·`reset-app-session` 선종료 | §6.4·§8.4 |
+| 후속 ① | `9135487` | 챌린지 모두 보기(`ChallengeListScreen`)·`SwipeBack`·게시물 크게 보기(`PostGridCell` → 상세)·공개 프로필 뒤로 화살표(`ScreenHeader`) | §5.5.2·§5.6 |
+| 후속 ② | `a25e6e2` | `SwipeBack` 가장자리 스트립이 터치를 선점(리스트 위에서도 동작) | §5.5.2 |
+| 후속 ③ | `61acd39` | 길동물도 우상단 스위처에서 전환되는 1급 프로필(`activeAnimalId`·`AnimalHeader`) | §5.2.1·§5.6.5 |
+| care V1.1 P1 | `827b27e` | 0031 `animal_aliases` + 공동 피드 내용 잠금 + pgTAP 21 | §3.5.1 |
+| care V1.1 P2~P4 | `537a219` | 개인 별명·"내가 돌보는 아이들"·피드 내용 잠금 완주·Maestro 14 | §3.5·§8.4 |
+| 0032 | `b01c309` | 길동물 공용 이름 = 자동 ID, 발견자 이름은 개인 별명, `due_notifications` 별명 우선 (로컬·preview·production 적용) | §3.5.2 |
+| 후속 ④ | `af01e4e` | 등록·목격·돌봄 기록 직후 `my-cared-animals` 무효화 — 스위처에 새 아이가 바로 별명으로 | §3.5.4 |
+| (그 사이) | `87986a3`·`c8278ac`·`2b4bab8`·`29bc966`·`c5886a7` | 게시물·숏폼 소유자 삭제(soft delete)·게시물 수정·프로필 그리드 통합·미션 완료 인증 팝업/routine_proof·createPost 한국어화·단일 피드 | §4.1·§5.6 |
+
+**미구현·제약 (v2.1 시점)**:
+- EAS Free plan iOS 빌드 쿼터 소진 — preview 바이너리 갱신은 2026-09-01 리셋(또는 플랜 업그레이드) 후 가능. 위 커밋은 main에만 있고 preview 바이너리엔 미반영.
+- 로컬 스택 media-ingest·storage-api·edge-runtime 미실행(colima x86_64) — 사진·영상 업로드 완주는 preview 실기 QA 범위(Maestro 09·12 주석).
+- v2.0 항목의 잔여 ⚠️/❌(화면 완성도·FR 일부·실기 QA 항목)은 [analysis v2.5.0](../../03-analysis/pawcket.analysis.md) 참조 — 본 v2.1은 다음 `/pdca analyze pawcket` 재산정의 기준선이다.
+
 ---
 
 ## Version History
 
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
+| 2.1 | 2026-08-23 | **리디자인·길동물 1급 프로필·이름 규약 반영(구현 기준선 갱신)** — §3.5 길동물 개인 별명·공용 이름 규약(0031 `animal_aliases`·0032 `animal_name_is_handle`: 공용 이름 := handle, `p_name` → 별명, `due_notifications` 별명 우선, 표기 규칙·캐시 무효화 규칙) / §4.1 게시물 소유자 soft delete·본문 수정·`routine_proof` 인증 게시물·`createPost` 오류 한국어화·`listFollowing` 내 글 포함·`listForYou` 오프셋 / §5.2.1 `activePetId`(행위 주체) vs `activeAnimalId`(표시 축) 계약 + `GlobalPetSwitcher`(절대 배치 오버레이·라벨 템플릿) / §5.5 디자인 토큰·UI 프리미티브·`Screen`·`SwipeBack`·아이콘·탭바 / §5.6 홈·오늘·숏폼·발견·프로필·모달 화면별 명세(단일 피드, FAB 작성 플로우, 완료 시트, 세그먼트 진행바, 배회 핀, ManageSheet, 길동물 변형) / §5.7 testID 계약 표(★ 흐름 단언) / §6.4 조회 실패 throw·retry·재시도 오버레이·Modal 인셋·250ms·접근성 규약 / §8.4 Maestro 13흐름·실행 규약·pgTAP 17~21(plan 224)·vitest 113 / §11.4 선행 구현 커밋 표·제약(EAS 쿼터·로컬 media-ingest). v2.0 본문은 전량 보존 | baedeul + Claude (메인 세션) |
 | 2.0 | 2026-08-13 | **Animal SNS 전환 설계** — 전환 마이그레이션 0013~0020 DDL(펫 프로필 승격·follows pet↔pet·콘텐츠 주체 전환·XP/배지/스트릭·챌린지·For You·숏폼·시드), RPC v2·신규 7종+EF 2종, 5탭 화면·재사용 매핑, 활성 펫 컨텍스트 규칙, 에러 코드 3종 추가, pgTAP·Maestro 개정 계획, 태소노미 v2(관계 형성 퍼널). v0.1의 게이트 1 설계(§3 원 DDL·상태 머신·EXIF 파이프라인)는 구현 완료 상태로 승계 | baedeul + Claude (메인 세션) |
 | 0.1 | 2026-08-06 | Initial draft — 게이트 1 스키마·상태 머신·파이프라인 설계 | baedeul |
