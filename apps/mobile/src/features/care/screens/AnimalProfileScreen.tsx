@@ -153,6 +153,8 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
       return;
     }
     queryClient.invalidateQueries({ queryKey: ['care-log', animalId] });
+    // 돌봄 기록으로 contributor가 된다 — 스위처·프로필 탭 "돌보는 길동물" 반영
+    queryClient.invalidateQueries({ queryKey: ['my-cared-animals'] });
     queryClient.invalidateQueries({ queryKey: ['care-animal', animalId] });
     queryClient.invalidateQueries({ queryKey: ['care-nearby'] });
   };

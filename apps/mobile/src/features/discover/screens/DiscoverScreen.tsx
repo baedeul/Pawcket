@@ -150,6 +150,9 @@ export function DiscoverScreen() {
           setRegistering(false);
           setPhotoUri(null);
           queryClient.invalidateQueries({ queryKey: ['care-nearby'] });
+          // 등록자는 첫 contributor다 — 우상단 스위처·프로필 탭의 "돌보는 길동물"에
+          // 바로 별명으로 떠야 한다(시뮬레이터로 확인: 무효화 없이는 다음 앱 재시작까지 안 보였다).
+          queryClient.invalidateQueries({ queryKey: ['my-cared-animals'] });
           setProfileAnimal(id);
         }}
         onSameAnimal={(id) => {
@@ -168,6 +171,8 @@ export function DiscoverScreen() {
               queryClient.invalidateQueries({ queryKey: ['care-nearby'] });
               queryClient.invalidateQueries({ queryKey: ['care-log', id] });
               queryClient.invalidateQueries({ queryKey: ['care-animal', id] });
+              // 목격 기록으로 contributor가 된다 — 스위처 목록에도 반영
+              queryClient.invalidateQueries({ queryKey: ['my-cared-animals'] });
             });
         }}
       />
