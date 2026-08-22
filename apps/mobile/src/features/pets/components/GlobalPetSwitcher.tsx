@@ -39,8 +39,12 @@ export function GlobalPetSwitcher() {
     queryKey: ['my-cared-animals'],
     queryFn: async () => {
       const result = await careService.listMyCaredAnimals();
-      return result.ok ? result.value : [];
+      // 일시 오류를 []로 삼키면 방금 보이던 길동물 행이 사라진다(E2E 흐름 14로 확인) —
+      // 던져서 직전 데이터를 유지하고 react-query 재시도를 탄다.
+      if (!result.ok) throw new Error(result.error.message);
+      return result.value;
     },
+    retry: 2,
   });
   const cared = caredQuery.data ?? [];
   const pets = (petsQuery.data ?? []).filter((p) => p.status === 'active');
