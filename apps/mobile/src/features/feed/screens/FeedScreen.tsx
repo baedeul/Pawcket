@@ -335,7 +335,25 @@ export function FeedScreen() {
         onJoin={(c) => void joinChallenge(c.id)}
         onOpen={(c) => setDetailChallenge(c)}
         onClose={() => setAllChallenges(false)}
-      />
+      >
+        {/* 목록이 떠 있을 때는 상세를 목록 Modal 안에 중첩한다 — 형제 Modal은 안 뜬다(iOS) */}
+        {allChallenges && (
+          <ChallengeDetailModal
+            challenge={detailChallenge}
+            joined={detailChallenge ? (participationsQuery.data?.has(detailChallenge.id) ?? false) : false}
+            onJoin={(c) => void joinChallenge(c.id)}
+            onClose={() => setDetailChallenge(null)}
+            onCheckIn={(c, mode) => {
+              setDetailChallenge(null);
+              if (mode === 'photo') {
+                void pickPhoto().then((uri) => setCompose({ kind: 'photo', photoUri: uri ?? null, challengeId: c.id }));
+              } else {
+                setCompose({ kind: 'photo', challengeId: c.id });
+              }
+            }}
+          />
+        )}
+      </ChallengeListScreen>
       <EditPostModal
         post={editPost}
         onClose={() => setEditPost(null)}
@@ -360,20 +378,22 @@ export function FeedScreen() {
         }}
       />
       <CommentsModal postId={commentsPost?.id ?? null} post={commentsPost} onClose={() => setCommentsPost(null)} onChanged={refresh} />
-      <ChallengeDetailModal
-        challenge={detailChallenge}
-        joined={detailChallenge ? (participationsQuery.data?.has(detailChallenge.id) ?? false) : false}
-        onJoin={(c) => void joinChallenge(c.id)}
-        onClose={() => setDetailChallenge(null)}
-        onCheckIn={(c, mode) => {
-          setDetailChallenge(null);
-          if (mode === 'photo') {
-            void pickPhoto().then((uri) => setCompose({ kind: 'photo', photoUri: uri ?? null, challengeId: c.id }));
-          } else {
-            setCompose({ kind: 'photo', challengeId: c.id });
-          }
-        }}
-      />
+      {!allChallenges && (
+        <ChallengeDetailModal
+          challenge={detailChallenge}
+          joined={detailChallenge ? (participationsQuery.data?.has(detailChallenge.id) ?? false) : false}
+          onJoin={(c) => void joinChallenge(c.id)}
+          onClose={() => setDetailChallenge(null)}
+          onCheckIn={(c, mode) => {
+            setDetailChallenge(null);
+            if (mode === 'photo') {
+              void pickPhoto().then((uri) => setCompose({ kind: 'photo', photoUri: uri ?? null, challengeId: c.id }));
+            } else {
+              setCompose({ kind: 'photo', challengeId: c.id });
+            }
+          }}
+        />
+      )}
       <PetPublicProfileModal petId={profilePet} onClose={() => setProfilePet(null)} />
       <ReportSheet
         post={reportPost}

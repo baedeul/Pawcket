@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-08-22T03:30:34.932Z",
+  "lastUpdated": "2026-08-23T13:28:18.856Z",
   "activeFeatures": [
     "pawcket",
     "mobile",
@@ -30,7 +30,8 @@
     "main",
     "api",
     "care",
-    "pawcket-care"
+    "pawcket-care",
+    "lobit"
   ],
   "primaryFeature": "pawcket",
   "features": {
@@ -86,7 +87,7 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:16:58.461Z",
-        "lastUpdated": "2026-08-21T17:50:16.696Z"
+        "lastUpdated": "2026-08-23T13:21:28.715Z"
       },
       "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/routines/screens/TodayScreen.tsx"
     },
@@ -138,7 +139,7 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:29:06.967Z",
-        "lastUpdated": "2026-08-13T01:43:18.076Z"
+        "lastUpdated": "2026-08-23T13:28:18.856Z"
       },
       "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/auth/screens/OnboardingScreen.tsx"
     },
@@ -151,9 +152,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:29:23.871Z",
-        "lastUpdated": "2026-08-22T03:30:34.932Z"
+        "lastUpdated": "2026-08-23T13:21:20.898Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/pets/screens/ProfileScreen.tsx"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/pets/components/GlobalPetSwitcher.tsx"
     },
     "feed": {
       "phase": "do",
@@ -164,9 +165,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-06T13:29:42.510Z",
-        "lastUpdated": "2026-08-22T03:28:51.523Z"
+        "lastUpdated": "2026-08-23T13:27:27.502Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/feed/components/PostGridCell.tsx"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/feed/services/feed-service.ts"
     },
     "points": {
       "phase": "do",
@@ -427,9 +428,22 @@
       "documents": {},
       "timestamps": {
         "started": "2026-08-17T02:15:02.925Z",
-        "lastUpdated": "2026-08-22T03:28:43.592Z"
+        "lastUpdated": "2026-08-23T13:27:43.308Z"
       },
-      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/care/screens/AnimalProfileScreen.tsx"
+      "lastFile": "/Volumes/DevSSD/dev/lobit/apps/mobile/src/features/care/services/care-service.ts"
+    },
+    "lobit": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-08-23T13:26:13.202Z",
+        "lastUpdated": "2026-08-23T13:26:19.029Z"
+      },
+      "lastFile": "/Volumes/DevSSD/dev/lobit/eslint.config.js"
     }
   },
   "pipeline": {
@@ -440,7 +454,7 @@
   "session": {
     "startedAt": "2026-08-06T11:39:02.062Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-08-22T03:30:34.932Z"
+    "lastActivity": "2026-08-23T13:28:18.856Z"
   },
   "history": [
     {
@@ -3950,6 +3964,102 @@
     {
       "timestamp": "2026-08-22T03:30:34.932Z",
       "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-22T21:20:06.465Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:21:20.898Z",
+      "feature": "pets",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:21:25.270Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:21:27.454Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:21:28.715Z",
+      "feature": "routines",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:21:38.824Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:21:45.583Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:21:55.449Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:21:58.299Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:26:13.202Z",
+      "feature": "lobit",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:26:19.029Z",
+      "feature": "lobit",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:27:27.502Z",
+      "feature": "feed",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:27:43.308Z",
+      "feature": "care",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:28:06.492Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:28:13.026Z",
+      "feature": "auth",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-23T13:28:18.856Z",
+      "feature": "auth",
       "phase": "do",
       "action": "updated"
     }

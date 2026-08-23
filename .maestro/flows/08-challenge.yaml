@@ -38,6 +38,49 @@ appId: ${MAESTRO_APP_ID}
     visible: '#7일산책챌린지 참가 중'
     timeout: 15000
 
+# ── 챌린지 목록·상세 모달 스모크 (H-37) — 지금까지 캐러셀 참가만 실행됐고
+# ChallengeListScreen·ChallengeDetailModal의 testID 계약은 단언된 적이 없었다.
+# "모두 보기"로 목록에 들어가 방금 참가한 카드를 열어 상세 화면을 확인한다.
+- tapOn:
+    id: 'home-challenges-all'
+- extendedWaitUntil:
+    visible:
+      id: 'challenge-list'
+    timeout: 15000
+- assertVisible:
+    id: 'challenge-list-back'
+- tapOn:
+    text: '#7일산책챌린지'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'challenge-detail'
+    timeout: 15000
+- assertVisible:
+    id: 'challenge-detail-back'
+# 이미 참가한 상태라 인증 타일 + "오늘의 인증하기"가 뜬다 (미참가 경로는 challenge-detail-join)
+- assertVisible:
+    id: 'challenge-checkin-photo'
+- assertVisible:
+    id: 'challenge-checkin-text'
+- assertVisible:
+    id: 'challenge-checkin'
+# SwipeBack 제스처 실행 근거(H-25) — 왼쪽 가장자리(20pt 캡처 스트립)에서 시작해
+# 뒤로가기 트리거(dx>80pt)를 넘도록 끈다. 뒤로가기 버튼 탭으로는 이 경로가 검증되지 않는다.
+- swipe:
+    start: 2%, 50%
+    end: 70%, 50%
+- extendedWaitUntil:
+    notVisible:
+      id: 'challenge-detail'
+    timeout: 10000
+- tapOn:
+    id: 'challenge-list-back'
+- extendedWaitUntil:
+    notVisible:
+      id: 'challenge-list'
+    timeout: 10000
+
 # ── 돋보기 모달 스모크 — Founding 노출
 - tapOn:
     id: 'home-search'

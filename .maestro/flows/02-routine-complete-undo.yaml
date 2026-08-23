@@ -46,6 +46,10 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible:
     id: 'today-xp-toast'
     text: '+10 XP'
+# "오늘 기록하기" 버튼도 이 시트에 함께 뜬다 — 지금까지 건너뛰기만 단언해서
+# proof-confirm 자체는 화면에 실제로 존재하는지 실행 근거가 없었다 (H-37).
+- assertVisible:
+    id: 'proof-confirm'
 - tapOn:
     id: 'proof-skip'
 - assertVisible:

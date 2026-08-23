@@ -31,8 +31,12 @@ export function GlobalPetSwitcher() {
     queryKey: ['pets'],
     queryFn: async () => {
       const result = await petService.listMyPets();
-      return result.ok ? result.value : [];
+      // 일시 오류를 []로 삼키면 다두 사용자가 스위처에서 펫이 통째로 사라진 것처럼
+      // 보인다(§6.4 위반) — 던져서 직전 데이터를 유지하고 react-query 재시도를 탄다.
+      if (!result.ok) throw new Error(result.error.message);
+      return result.value;
     },
+    retry: 2,
   });
   // 내가 돌보는 길동물 (V1.1) — 별명이 있으면 별명이 표기명이다
   const caredQuery = useQuery({

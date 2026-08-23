@@ -172,7 +172,9 @@ export const feedService = {
       try {
         file = await fetch(input.photo.uri).then((r) => r.arrayBuffer());
       } catch (cause) {
-        return err('MEDIA_REJECTED', '사진을 읽지 못했어요.', { cause });
+        // MEDIA_REJECTED는 USER_FACING(§6.4)이라 기본은 미보고지만, 설계(§4.1·§6.1)는
+        // 이 경로를 Sentry 보고 대상으로 명시한다 — report:true로 명시해 동기화한다.
+        return reported(err('MEDIA_REJECTED', '사진을 읽지 못했어요.', { cause, report: true }));
       }
       const { data, error } = await supabase.functions.invoke('media-ingest', { body: file });
       // SDK 원문("Edge Function returned a non-2xx status code")이 사용자에게 그대로
@@ -181,6 +183,7 @@ export const feedService = {
         return reported(
           err('MEDIA_REJECTED', '사진을 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.', {
             cause: error,
+            report: true,
           }),
         );
       }

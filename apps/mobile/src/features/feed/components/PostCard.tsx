@@ -126,7 +126,7 @@ export function PostCard({
             <IcBookmark width={22} height={22} color={saved ? colors.primary : colors.textSecondary} />
           </Pressable>
         )}
-        {onShare ? (
+        {onShare && (
           <Pressable
             style={styles.actionButton}
             onPress={onShare}
@@ -136,17 +136,19 @@ export function PostCard({
           >
             <IcShare width={22} height={22} color={colors.textSecondary} />
           </Pressable>
-        ) : (
-          <Pressable
-            style={styles.actionButton}
-            onPress={onReport}
-            testID="post-report"
-            accessibilityRole="button"
-            accessibilityLabel="이 게시물 신고"
-          >
-            <Text style={styles.actionText}>신고</Text>
-          </Pressable>
         )}
+        {/* 신고 진입점 — 공유 시트가 있어도 항상 노출한다. 시안은 신고를 공유 시트 안에
+            넣었지만, 그 경로만으로는 onShare가 항상 주어지는 피드에서 신고 진입점이
+            사실상 사라진다(C-22·FR-11) — 카드 액션 행에도 남겨 이중 진입을 보장한다. */}
+        <Pressable
+          style={styles.actionButton}
+          onPress={onReport}
+          testID="post-report"
+          accessibilityRole="button"
+          accessibilityLabel="이 게시물 신고"
+        >
+          <Text style={styles.actionText}>신고</Text>
+        </Pressable>
         {/* 소유자 메뉴 — 제일 오른쪽. 수정은 내용만 바꾸고, 삭제는 soft delete */}
         {isOwn && onDelete && (
           <Pressable

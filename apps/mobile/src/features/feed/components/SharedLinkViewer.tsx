@@ -8,21 +8,26 @@
 // 탭 이동 대신 모달로 띄운다. 공유받은 사람은 "그 게시물"을 보러 온 것이지 남의 홈
 // 피드를 보러 온 게 아니고, 닫으면 원래 있던 자리로 돌아가는 편이 덜 놀랍다.
 import { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 
 import { PostCard } from './PostCard';
-import { feedService } from '../services/feed-service';
+import { ReportSheet } from './ReportSheet';
+import { feedService, type Post } from '../services/feed-service';
 import { PetPublicProfileModal } from '@/features/pets/components/PetPublicProfileModal';
 import { petService } from '@/features/pets/services/pet-service';
 import { parseDeepLink, type DeepLinkTarget } from '@/domain/deep-link';
+import { type ReportReason } from '@/domain/report-tiers';
 import { Center } from '@/components/Center';
 import { colors, fonts } from '@/theme';
 
 export function SharedLinkViewer() {
   const insets = useSafeAreaInsets();
   const [target, setTarget] = useState<DeepLinkTarget | null>(null);
+  // 공유 링크로 들어온 단일 게시물은 피드 목록 밖이라 FeedScreen의 신고 상태를 못 쓴다 —
+  // 이 뷰어 안에서 독립적으로 시트를 띄우고 제출한다 (신고 진입점 부재 — C-22·FR-11).
+  const [reportPost, setReportPost] = useState<Post | null>(null);
 
   // 콜드 스타트(getInitialURL)와 실행 중 수신(url 이벤트) 모두 받는다 —
   // 초대 코드 처리(PendingInviteClaimer)와 같은 구조다. 두 관심사가 한 링크에 함께
@@ -90,7 +95,7 @@ export function SharedLinkViewer() {
             saved={false}
             onLike={() => {}}
             onComments={() => {}}
-            onReport={() => {}}
+            onReport={() => setReportPost(post)}
             onAuthorPress={() => {}}
             onChanged={() => void postQuery.refetch()}
           />
@@ -102,8 +107,22 @@ export function SharedLinkViewer() {
           <Text style={styles.closeText}>닫기</Text>
         </Pressable>
       </ScrollView>
+      <ReportSheet
+        post={reportPost}
+        onClose={() => setReportPost(null)}
+        onSelect={(reason: ReportReason) => {
+          const target = reportPost;
+          setReportPost(null);
+          if (target) void submitReport(target, reason);
+        }}
+      />
     </Modal>
   );
+}
+
+async function submitReport(post: Post, reason: ReportReason) {
+  const result = await feedService.report('post', post.id, reason);
+  Alert.alert(result.ok ? '신고가 접수됐어요' : '신고 실패', result.ok ? undefined : result.error.message);
 }
 
 const styles = StyleSheet.create({

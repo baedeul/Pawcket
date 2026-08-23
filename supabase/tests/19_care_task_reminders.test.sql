@@ -7,7 +7,7 @@
 -- 0002의 펫 루틴 알림이 그대로인지도 같은 파일에서 본다(정책 재정의는 교체다).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'a@test.local'),
@@ -129,6 +129,33 @@ select is(
 select is(
   (select count(*)::int from due_notifications(5) where category = 'routine'),
   1, '⑫ 펫 루틴 알림도 함께 잡힌다 (무회귀)');
+
+-- ============================================================
+-- ⑤-1 별명 우선 분기 (0031/0032) — "수신자 별명 > 공용 이름"
+-- ============================================================
+-- 등록자 본인(user 1)이 이 길동물의 caretaker이므로 자기 별명을 남길 수 있다.
+-- register_community_animal(0032)이 등록 시 p_name으로 이미 별명 행을 심어 두므로
+-- 여기서는 "다른 별명으로 갱신"해 공용 이름과 값이 갈리게 만든다 — upsert.
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';
+insert into public.animal_aliases (user_id, animal_id, alias)
+values ('00000000-0000-0000-0000-000000000001', (select id from an), '알림이별명')
+on conflict (user_id, animal_id) do update set alias = excluded.alias;
+
+reset role;
+set local request.jwt.claims to '{"role":"service_role"}';
+select is(
+  (select pet_name from due_notifications(5) where category = 'care_task'),
+  '알림이별명', '⑫-1 별명이 있으면 due_notifications가 공용 이름 대신 별명을 채운다');
+
+delete from public.animal_aliases
+ where user_id = '00000000-0000-0000-0000-000000000001' and animal_id = (select id from an);
+
+-- 0032부터 community_animals.name은 handle과 같다(공용 이름 = handle) —
+-- 별명이 사라지면 그 값으로 되돌아간다.
+select is(
+  (select pet_name from due_notifications(5) where category = 'care_task'),
+  'noti_qa', '⑫-2 별명을 지우면 공용 이름(handle)으로 되돌아간다 (coalesce 폴백)');
 
 -- ============================================================
 -- ⑥ 상태 전환 — 정지·종결된 아이에게 "밥 줄 시간"을 보내지 않는다

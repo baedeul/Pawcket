@@ -602,6 +602,7 @@ function Field({
 function ProfileStep({ onDone }: { onDone: () => void }) {
   const [birthdate, setBirthdate] = useState(''); // YYYY-MM-DD
   const [handle, setHandle] = useState('');
+  const [handleHint, setHandleHint] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [agreeTos, setAgreeTos] = useState(false);
   const [agreePrivacy, setAgreePrivacy] = useState(false);
@@ -615,6 +616,23 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
     setAgreePrivacy(v);
     setConsentMediaAi(v);
     setConsentMarketing(v);
+  };
+
+  // 프로필 handle 실시간 가용성 힌트 (Design §5.3 / gap C-25) — pets·community_animals와
+  // 같은 네임스페이스를 check_handle이 이미 양방향으로 본다(PetStep과 동일 함수 재사용).
+  // onEndEditing에서만 조회한다 — 매 키 입력마다 부르면 rate limit(30/시간)에 쉽게 닿는다.
+  const checkHandleAvailability = async () => {
+    const value = handle.trim();
+    if (!value) {
+      setHandleHint(null);
+      return;
+    }
+    if (!isValidHandle(value)) {
+      setHandleHint('소문자·숫자·_.만, 3~30자예요');
+      return;
+    }
+    const result = await petService.checkHandle(value);
+    if (result.ok) setHandleHint(result.value ? '사용할 수 있어요' : '이미 사용 중이에요');
   };
 
   const submit = async () => {
@@ -725,11 +743,16 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
             autoCapitalize="none"
             autoCorrect={false}
             value={handle}
-            onChangeText={setHandle}
+            onChangeText={(next) => {
+              setHandle(next);
+              setHandleHint(null);
+            }}
+            onEndEditing={() => void checkHandleAvailability()}
             testID="onboarding-handle-input"
             accessibilityLabel="핸들"
           />
         </Field>
+        {handleHint && <Text style={styles.hint}>{handleHint}</Text>}
         <Field label="표시 이름">
           <TextInput
             style={styles.fieldInput}

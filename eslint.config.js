@@ -35,7 +35,13 @@ module.exports = tseslint.config(
   },
   {
     // Presentation은 lib/supabase 직접 접근 금지 — 서비스 계층 경유 (conventions.md)
-    files: ['apps/mobile/src/features/**/screens/**/*.tsx', 'apps/mobile/src/components/**/*.tsx'],
+    // components/**도 screens/**와 같은 Presentation 층이라 같은 경계를 받는다 —
+    // 화면 대신 컴포넌트에서 lib/supabase를 바로 부르는 우회를 막는다.
+    files: [
+      'apps/mobile/src/features/**/screens/**/*.tsx',
+      'apps/mobile/src/features/**/components/**/*.tsx',
+      'apps/mobile/src/components/**/*.tsx',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -61,6 +67,15 @@ module.exports = tseslint.config(
     ignores: ['apps/mobile/src/**/__tests__/**'],
     rules: {
       '@typescript-eslint/no-non-null-assertion': 'error',
+      // throw는 Result 규약을 우회하는 조용한 탈출구다 — 호출부가 result.ok를 확인하는
+      // 대신 try/catch를 잊으면 그대로 크래시가 된다. 서비스 계층은 항상 err()로 반환한다.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ThrowStatement',
+          message: '서비스 계층은 throw하지 않는다 — Result로 반환하세요 (Design §6.2)',
+        },
+      ],
     },
   },
 );

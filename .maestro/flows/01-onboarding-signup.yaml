@@ -103,6 +103,12 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: 'onboarding-profile-title'
 
+# 핸들 가용성 힌트가 붙으면 표시 이름 칸이 화면 아래로 밀린다 — 보일 때까지 스크롤
+- scrollUntilVisible:
+    element:
+      id: 'onboarding-displayname-input'
+    direction: DOWN
+    timeout: 20000
 - retry:
     maxRetries: 3
     commands:
@@ -113,8 +119,8 @@ appId: ${MAESTRO_APP_ID}
       - assertVisible:
           id: 'onboarding-displayname-input'
           text: ${E2E_HANDLE}
-- tapOn:
-    id: 'onboarding-profile-title'
+# 스크롤된 뒤라 제목이 화면 밖이다 — 키보드만 내린다
+- hideKeyboard
 
 # 필수 동의 2건만 켠다 — 선택 동의는 흐름 3에서 다룬다.
 # 꺼져 있을 때만 탭해 멱등하게 만든다. retry로 감싸면 성공한 탭을 다시 눌러 꺼버릴 수 있다.

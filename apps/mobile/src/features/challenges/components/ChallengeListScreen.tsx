@@ -1,5 +1,6 @@
 // Presentation: 챌린지 모아 보기 — 홈 "모두 보기"에서 연다 (2026-08-22 요청)
 // 캐러셀은 쌓이면 가로 스크롤이 버겁다. 전체 목록을 세로로, 카드 탭 → 상세.
+import type { ReactNode } from 'react';
 import { FlatList, Modal, StyleSheet, Text, View } from 'react-native';
 
 import type { Challenge } from '../services/challenge-service';
@@ -16,9 +17,12 @@ interface Props {
   onJoin: (challenge: Challenge) => void;
   onOpen: (challenge: Challenge) => void;
   onClose: () => void;
+  /** 목록 Modal 안에 중첩 렌더할 요소(상세 Modal). iOS에서 형제 Modal은 목록이 떠 있는 동안
+   *  표시되지 않는다(실기·시뮬레이터로 확인) — 자식으로 넣어야 그 위에 뜬다. */
+  children?: ReactNode;
 }
 
-export function ChallengeListScreen({ visible, challenges, joinedIds, onJoin, onOpen, onClose }: Props) {
+export function ChallengeListScreen({ visible, challenges, joinedIds, onJoin, onOpen, onClose, children }: Props) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SwipeBack onBack={onClose}>
@@ -42,6 +46,7 @@ export function ChallengeListScreen({ visible, challenges, joinedIds, onJoin, on
           />
         </Screen>
       </SwipeBack>
+      {children}
     </Modal>
   );
 }

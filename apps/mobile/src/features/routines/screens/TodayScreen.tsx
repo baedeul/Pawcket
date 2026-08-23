@@ -57,6 +57,9 @@ export function TodayScreen() {
   // 미션 완료 팝업 (2026-08-21 사용자 결정: 완료마다 인증하기/건너뛰기를 묻는다).
   // 값 = 방금 완료한 미션 이름. XP 안내도 이 팝업이 겸한다(별도 토스트 없음).
   const [proofRoutine, setProofRoutine] = useState<string | null>(null);
+  // postProof()가 proofRoutine을 곧장 null로 비우므로, 인증 게시가 비동기로 끝날 때까지
+  // 계측용으로 미션 라벨을 별도 보관한다 (routine_proof_posted 페이로드가 항상 null이던 결함).
+  const [postingMissionLabel, setPostingMissionLabel] = useState<string | null>(null);
   // "오늘 기록하기" → 편집 화면(인증 모드) → 등록 완료 화면
   const [compose, setCompose] = useState<ComposeInitial | null>(null);
   const [posted, setPosted] = useState<PostedInfo | null>(null);
@@ -246,6 +249,7 @@ export function TodayScreen() {
   const postProof = () => {
     const mission = proofRoutine;
     setProofRoutine(null);
+    setPostingMissionLabel(mission);
     setCompose({
       kind: 'routine_proof',
       body: `오늘의 미션 완료! 📸${mission ? ` (${mission})` : ''}`,
@@ -449,7 +453,8 @@ export function TodayScreen() {
         onClose={() => setCompose(null)}
         onPosted={(info) => {
           setCompose(null);
-          track('routine_proof_posted', { routine_label: info.challengeTitle });
+          track('routine_proof_posted', { routine_label: postingMissionLabel });
+          setPostingMissionLabel(null);
           queryClient.invalidateQueries({ queryKey: ['feed'] });
           queryClient.invalidateQueries({ queryKey: ['pet-posts', pet.id] });
           setPosted(info);

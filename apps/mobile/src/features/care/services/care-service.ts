@@ -219,7 +219,9 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
       try {
         file = await fetch(uri).then((r) => r.arrayBuffer());
       } catch (cause) {
-        return err('MEDIA_REJECTED', '사진을 읽지 못했어요.', { cause });
+        // MEDIA_REJECTED는 USER_FACING(§6.4)이라 기본은 미보고지만, 설계(§4.1·§6.1)는
+        // 이 경로를 Sentry 보고 대상으로 명시한다 — report:true로 명시해 동기화한다.
+        return reported(err('MEDIA_REJECTED', '사진을 읽지 못했어요.', { cause, report: true }));
       }
       const { data, error } = await supabase.functions.invoke('media-ingest', { body: file });
       // SDK 원문("Edge Function returned a non-2xx status code")이 그대로 사용자에게
@@ -229,11 +231,12 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
         return reported(
           err('MEDIA_REJECTED', '사진을 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.', {
             cause: error,
+            report: true,
           }),
         );
       }
       const path = (data as { data: { storage_path: string } | null }).data?.storage_path;
-      if (!path) return err('MEDIA_REJECTED', '사진을 저장하지 못했어요.');
+      if (!path) return reported(err('MEDIA_REJECTED', '사진을 저장하지 못했어요.', { report: true }));
       return ok(path);
     },
 
