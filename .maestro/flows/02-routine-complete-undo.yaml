@@ -25,6 +25,11 @@ appId: ${MAESTRO_APP_ID}
     id: 'tab-today'
 - runFlow: ../subflows/dismiss-push-prompt.yaml
 
+# testID 커버리지(H-37) — today-pet-name은 흐름 01에서만 단언됐다. 오늘 탭에 재진입할
+# 때마다 존재하는 계약이라는 근거를 여기서도 남긴다.
+- assertVisible:
+    id: 'today-pet-name'
+
 # 완료 여부는 today-progress의 "n / 5 완료"로 판정한다. 앱이 직접 렌더하는 값이라
 # 서버 왕복 결과를 그대로 보여주고, 양쪽 플랫폼에서 동일하며, 취소까지 되돌아왔는지도
 # 한 번에 드러난다. 카드 단위 상태는 assert-routine-done subflow가 본다.
@@ -46,12 +51,41 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible:
     id: 'today-xp-toast'
     text: '+10 XP'
-# "오늘 기록하기" 버튼도 이 시트에 함께 뜬다 — 지금까지 건너뛰기만 단언해서
-# proof-confirm 자체는 화면에 실제로 존재하는지 실행 근거가 없었다 (H-37).
+# "오늘 기록하기" 버튼을 실제로 탭해 인증 게시 왕복을 완주한다 (H-14 — 지금까지는
+# 존재만 단언하고 건너뛰기로 빠졌다). 편집 화면은 routine_proof 모드로 열리고
+# 본문은 "오늘의 미션 완료! 📸 (라벨)"로 미리 채워진다 — 사진 업로드는 로컬 스택에서
+# 동작하지 않으므로(storage-api 부재) 텍스트만으로 게시한다.
 - assertVisible:
     id: 'proof-confirm'
 - tapOn:
-    id: 'proof-skip'
+    id: 'proof-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'post-editor'
+    timeout: 15000
+# 프리필된 본문을 지우지 않고 이어 쓴다 — 입력 포커스 레이스가 있어 재시도로 감싼다
+# (흐름 08의 검증된 패턴). 라벨 값은 시드 데이터에 의존하므로 접두 문구만 남기고
+# 다음 단계에서 덧붙인 문구로 실제 입력을 확인한다.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'composer-body-input'
+      - inputText: ' 완주!'
+      - assertVisible:
+          id: 'composer-body-input'
+          text: '.*완주!.*'
+# 키보드는 비인터랙티브 제목 탭으로 닫는다 (routine_proof 모드 제목)
+- tapOn: '미션 인증하기'
+- tapOn:
+    id: 'composer-submit'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-success'
+    timeout: 20000
+- assertVisible: '미션 인증샷 🐾'
+- tapOn:
+    id: 'publish-home'
 - assertVisible:
     id: 'today-progress'
     text: '1 / 5 완료'

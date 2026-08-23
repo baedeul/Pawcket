@@ -47,3 +47,7 @@ appId: ${MAESTRO_APP_ID}
 - assertVisible: '활성 펫 전환 — 지금은 ${E2E_PET_NAME}'
 - assertVisible:
     id: 'global-pet-switcher'
+# testID 커버리지(H-37) — 작성 FAB는 흐름 08이 탭하지만 홈 화면 자체에서 존재를 단언한
+# 적은 없었다.
+- assertVisible:
+    id: 'compose-fab'

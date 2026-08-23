@@ -41,6 +41,37 @@ appId: ${MAESTRO_APP_ID}
     visible:
       id: 'onboarding-email-input'
     timeout: 90000
+
+# ── 이메일 분기 스모크 (H-50) — 빈 입력으로 제출하면 전용 입력 화면(①→②)으로 간다.
+# requestCode()는 emailValid가 false일 때만 phase를 'email'로 바꾼다(OnboardingScreen.tsx:134-140).
+- tapOn:
+    id: 'onboarding-login-submit'
+- assertVisible:
+    id: 'onboarding-title'
+    text: '이메일로 시작하기'
+
+# 형식이 틀린 이메일 → 형식 검증 줄이 뜬다 (②, :212)
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'onboarding-email-input'
+      - inputText: 'bad@x'
+      - assertVisible:
+          id: 'onboarding-email-input'
+          text: 'bad@x'
+- assertVisible: '이메일 형식을 확인해 주세요'
+# eraseText 대신 화면의 "이메일 지우기" 버튼을 쓴다 — Maestro eraseText는 이 필드에서
+# 종종 부분 삭제로 남는다(실행으로 확인, 흐름 01 기존 주석과 동일한 함정).
+- tapOn: '이메일 지우기'
+# "다른 방법으로 계속하기"로 메인(①)으로 복귀 — email 상태는 지우기로 이미 비어 있다
+# 키보드가 떠 있으면 하단 링크가 가려진다 — 내린 뒤 탭
+- hideKeyboard
+- tapOn: '다른 방법으로 계속하기'
+- assertVisible:
+    id: 'onboarding-title'
+    text: '반가워요, Pawcket'
+
 - tapOn:
     id: 'onboarding-email-input'
 - inputText: ${E2E_EMAIL}

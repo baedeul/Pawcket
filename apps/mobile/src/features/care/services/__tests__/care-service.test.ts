@@ -249,3 +249,42 @@ describe('careService — 길동물 개인 별명 (V1.1)', () => {
     expect(byId.get(B)).toMatchObject({ alias: null, display_name: '누렁이', tier: 'trusted' });
   });
 });
+
+describe('careService.listNearby — 별명 맵 실패 폴백 (H-11)', () => {
+  let service: ReturnType<typeof createCareService>;
+
+  beforeEach(() => {
+    rpc.mockReset();
+    from.mockReset();
+    service = createCareService(async () => createMemoryQueueStore());
+  });
+
+  it('별명 조회(animal_aliases)가 오류를 돌려줘도 listNearby는 실패하지 않고 공용 이름으로 폴백한다', async () => {
+    const A = '33333333-3333-3333-3333-333333333333';
+    rpc.mockResolvedValue({
+      data: [{ animal_id: A, approx_distance_m: 120 }],
+      error: null,
+    });
+    from.mockImplementation((table: string) => {
+      if (table === 'community_animal_cards') {
+        return {
+          select: () => ({
+            in: async () => ({ data: [{ id: A, name: '공용이름' }], error: null }),
+          }),
+        };
+      }
+      // animal_aliases — listAliasMap()은 error를 무시하고 빈 맵으로 폴백한다
+      // (care-service.ts:98-101, 설계대로). data는 항상 null이 아니라 실제 오류 응답 형태.
+      return {
+        select: async () => ({ data: null, error: { message: 'RLS denied', hint: '' } }),
+      };
+    });
+
+    const result = await service.listNearby(COORDS);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toHaveLength(1);
+    // 별명 맵이 비어 있으니 aliases.get(id) ?? card.name → card.name(공용 이름)으로 떨어진다
+    expect(result.value[0]).toMatchObject({ id: A, display_name: '공용이름' });
+  });
+});

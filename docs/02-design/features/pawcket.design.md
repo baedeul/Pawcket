@@ -257,9 +257,11 @@ create table pet_badges (
 -- 부여: RPC·트리거(service definer)만. SELECT 공개(프로필 노출)
 
 -- 스트릭 — routine_logs 기반 서버 계산 단일 소스 (클라 계산 금지 — PRD 13.3)
--- get_streak(p_pet_id) returns int: 오늘(보호자 타임존)부터 역방향으로
---   "하루 1개 이상 완료" 연속일 수. 오늘 미완료면 어제까지의 연속으로 계산(오늘은 유예).
---   stable sql function — 가족 중 누가 완료해도 유지(펫 단위)
+-- get_streak(p_pet_id, p_as_of timestamptz default now()) returns int: p_as_of(보호자
+--   타임존 환산) 기준으로 역방향 "하루 1개 이상 완료" 연속일 수. p_as_of 당일 미완료면
+--   전날까지의 연속으로 계산(오늘은 유예). stable sql function — 가족 중 누가 완료해도
+--   유지(펫 단위). p_as_of는 0033에서 추가 — 기존 (uuid) 시그니처는 DROP하고 default 인자로
+--   기존 호출(`rpc('get_streak', { p_pet_id })`)을 그대로 통과시킨다(오버로드 모호성 회피).
 
 -- complete_routine v2: 기존 로직 끝에 XP append 추가 — 시그니처·멱등키·슬롯 유니크 불변
 --   신규 삽입 시에만: pet_xp_ledger(+10, 'mission_complete', 'routine_log', log.id)
@@ -447,7 +449,7 @@ create table public.animal_aliases (
 | RPC v2 | `complete_routine(...)` / `undo_routine(...)` | 기존 로직 + XP 원장 append(동일 트랜잭션) | **시그니처·멱등키 불변** — 오프라인 큐 무수정 |
 | RPC ★ | `join_challenge(challenge_id, pet_id)` | 참가 멱등 등록 + 참가 XP. 기간 위반 `CHALLENGE_CLOSED` | security definer |
 | RPC ★ | `for_you_feed(pet_id, before?, limit?)` | 휴리스틱 점수 정렬 피드 (keyset) | **security invoker** — RLS 필터 상속 |
-| RPC ★ | `get_streak(pet_id)` | 연속 활동일 (서버 단일 소스) | stable |
+| RPC ★ | `get_streak(pet_id, as_of?)` | 연속 활동일 (서버 단일 소스). `as_of`는 0033 추가 — default `now()`, 기존 클라 호출 무수정 | stable |
 | RPC ★ | `pet_level(pet_id)` | XP 합계 → 레벨 (공개 프로필용) | 합계만 노출 |
 | RPC ★ | `check_handle(handle)` | 온보딩 중복 검사 (가용 여부만 반환) | rate limit 적용 |
 | RPC ★ | `claim_badges(pet_id)` | 배지 판정·부여(멱등) — 미션 완료·팔로우 후 클라이언트 호출, 신규 부여 코드 반환 | Act-1 역동기화: 0016 신설·0017 재정의(challenge_finisher) |
@@ -524,7 +526,7 @@ create table public.animal_aliases (
 ### 5.3 온보딩 v2
 
 3단계 구조·연령 게이트·동의 4종·세션 처리 유지. **2단계(Pet Setup) 확장**:
-- handle: 이름 기반 자동 제안(`choco` → 중복 시 `choco_2`) + `check_handle` 실시간 검사. 규칙 `^[a-z0-9_.]{3,30}$`
+- handle: 이름 기반 자동 제안(`choco` → 중복 시 `choco_2`) + `check_handle` onEndEditing 시 가용성 확인(타자마다 호출하지 않음 — `check_handle` 30/h rate limit이 사유). 규칙 `^[a-z0-9_.]{3,30}$`
 - 아바타: 사진 선택 → media-ingest 재사용(EXIF 소거) → avatar_path
 - 품종(선택)·한 줄 소개(선택)
 - 완료(Ready) 화면: "첫 미션 하러 가기"(→오늘 탭) / "친구들 구경하기"(→홈 For You) 분기 — KPI 퍼널 시작 이벤트
@@ -734,7 +736,7 @@ PRD v2.3 전면 리디자인(시안 15장: 크림 배경·딥그린·코랄·민
 - [ ] **(02 확장)** 동시 미션 완료 → 기록 1·포인트 1회·**XP 1회**, undo → XP 반대 원장, 재완료 → 신규 적립(원장 정합)
 - [ ] 챌린지: 기간 외 참가 `CHALLENGE_CLOSED`, 재참가 멱등(XP 재지급 없음), 비참가 펫의 챌린지 태그 게시 거부
 - [ ] For You: 차단한 보호자의 게시물 미노출, featured·공식 부스트 순서, keyset 중복·누락 없음
-- [ ] 스트릭: 어제+오늘 완료=2, 하루 공백=1로 리셋, 가족이 완료해도 유지, 타임존 경계(23:50/00:10)
+- [x] 스트릭: 어제+오늘 완료=2, 하루 공백=1로 리셋, 가족이 완료해도 유지, 타임존 경계(23:50/00:10) — pgTAP 12 (0033 `p_as_of`)
 - [ ] 영상: 위치 atom 포함 MP4 → `VIDEO_REJECTED`, 61초·61MB 거부, 정상본 저장+poster 생성
 - [ ] **(승계)** 오프라인 재동기화(흐름 06)·EXIF·T1 숨김·계정 삭제 — 기존 시나리오 회귀
 
@@ -756,7 +758,7 @@ PRD v2.3 전면 리디자인(시안 15장: 크림 배경·딥그린·코랄·민
 
 #### 8.4.1 Maestro 흐름 (`.maestro/flows/*.yaml`, `scripts/e2e.sh`)
 
-iOS 스위트 13흐름 = 01~05·07~14 (`e2e.sh ios` FLOWS), Android 스위트 = 01~06 (`e2e.sh android`). 2026-08-23 실측 13/13 green(iOS 시뮬 + 로컬 Supabase).
+iOS 스위트 14흐름 = 01~05·07~15 (`e2e.sh ios` FLOWS), Android 스위트 = 01~06 (`e2e.sh android`). 2026-08-23 실측 13/13 green(iOS 시뮬 + 로컬 Supabase) — **Act-7이 15(신규)를 추가하고 01·02·08을 확장했다. 15와 확장분은 아직 실기 재실행 전(다음 QA 사이클에서 확인)**.
 
 | 흐름 | 목적(한 줄) | 비고 |
 |---|---|---|
@@ -774,6 +776,7 @@ iOS 스위트 13흐름 = 01~05·07~14 (`e2e.sh ios` FLOWS), Android 스위트 = 
 | 12 `care-register-new` | 등록 완주 — "전부 다른 아이" → 강아지 지자체 안내(필수) → 프로필 생성 | 사진 없음(로컬 storage 부재) |
 | 13 `care-wiki` | Wiki 제안 → 다른 발견자 승인 → 반영 / 자기 제안엔 승인 버튼 없음 | |
 | 14 `care-alias` | 개인 별명 즉시 반영 · 공용 이름 불변 · 스위처에 길동물 행(별명 표기) | 10 선행(contributor 자격) |
+| 15 `profile-edit` | `profile-edit` → `edit-profile-*`(handle·breed·bio·avatar·save) → `updateProfile` 왕복 → 헤더 반영 | Act-7 신규(C-21) |
 | `qa-switcher` | 전역 스위처 전환 동작 일회성 QA(둘째 펫 픽스처) — **스위트 목록 밖** | |
 
 **실행 규약** (`scripts/e2e.sh <ios|android>`, `.maestro/README.md`):
@@ -781,10 +784,10 @@ iOS 스위트 13흐름 = 01~05·07~14 (`e2e.sh ios` FLOWS), Android 스위트 = 
 2. `reset-app-session.sh` — 인증 SQLite(`pawcket-auth.db*`)만 삭제(`clearState`는 dev-client 서버 주소까지 지워 런처가 뜬다). **앱 프로세스가 살아 있으면 무효**라 스크립트가 먼저 `simctl terminate`한다(스위트 중 앱을 수동으로 띄우지 말 것)
 3. 시뮬레이터 위치 `37.5665,126.9780` + `simctl privacy grant location`(흐름 10~14)
 4. OTP 서버(`E2E_OTP_PORT` 8474, `otp-server.py`) → 흐름 순차 실행
-5. **부분 실행** `E2E_FLOWS="01-onboarding-signup 09-shorts" ./scripts/e2e.sh ios` — **01을 맨 앞에**(02~14는 01 세션 의존; 빼면 전부 로그인 화면에서 `tab-*` 단언 실패)
+5. **부분 실행** `E2E_FLOWS="01-onboarding-signup 09-shorts" ./scripts/e2e.sh ios` — **01을 맨 앞에**(02~15는 01 세션 의존; 빼면 전부 로그인 화면에서 `tab-*` 단언 실패)
 6. 로컬 스택에 storage-api·edge-runtime이 없어(colima x86_64) 사진·영상 업로드 완주는 preview 빌드 실기 QA. 08·12는 로컬 DB 과부하 시 statement timeout(환경 이슈 — 재시작으로 해소)
 
-#### 8.4.2 pgTAP (`supabase/tests/` — 21파일, `select plan()` 합계 224)
+#### 8.4.2 pgTAP (`supabase/tests/` — 22파일, `select plan()` 합계 246)
 
 | 파일 | plan | 고정하는 계약 |
 |---|---|---|
@@ -793,7 +796,9 @@ iOS 스위트 13흐름 = 01~05·07~14 (`e2e.sh ios` FLOWS), Android 스위트 = 
 | 19 `care_task_reminders` | 14 | 돌봄 알림 — Contributor만·길동물에만·살아 있는 아이에만, 펫 루틴 알림 무회귀 |
 | 20 `location_leak_audit` | 12 | 읽을 수 있는 면 전체를 허용목록과 대조 — 뷰·RPC에 좌표 컬럼이 추가되면 여기서 터진다 |
 | 21 `animal_aliases` | 12 | 0031(별명은 나만 본다·caretaker 게이트·anon 0권한·피드 내용 잠금) + **0032 규약**: 등록 때 적은 이름은 등록자의 별명으로 들어간다, 별명을 바꿔도 공용 이름(= handle)은 그대로, `create_pet`과 namespace 공존 |
-| 01~16 | — | v2.0 §8.2 승계(RLS·동시성·상태머신·신고·XP·챌린지·For You·페이지네이션·초대·first_reaction) |
+| 22 `handle_reports_media` | 18 | `check_handle` 가용성·중복·형식 / `comments.author_pet_id` RLS / `reports target_type='pet'` / 0019 숏폼 DDL(`media_type` check·`duration_seconds` range·`posts.kind`) |
+| 12 `streak` | 8 | get_streak 4대 시나리오(연속·오늘 유예·공백 리셋·가족 완료) + **0033**: `p_as_of` 인자로 23:50/00:10 Asia/Seoul 자정 경계를 결정적으로 재현(연속 유지 대조군 + 완전 공백 리셋 대조군) |
+| 01~11·13~16 | — | v2.0 §8.2 승계(RLS·동시성·상태머신·신고·XP·챌린지·For You·페이지네이션·초대·first_reaction·badges) |
 
 #### 8.4.3 vitest
 
@@ -896,6 +901,7 @@ pawcket_landing_web/   # +AASA, assetlinks.json, /p/·/@ 라우팅(og-card 연�
 | 0032 | `b01c309` | 길동물 공용 이름 = 자동 ID, 발견자 이름은 개인 별명, `due_notifications` 별명 우선 (로컬·preview·production 적용) | §3.5.2 |
 | 후속 ④ | `af01e4e` | 등록·목격·돌봄 기록 직후 `my-cared-animals` 무효화 — 스위처에 새 아이가 바로 별명으로 | §3.5.4 |
 | (그 사이) | `87986a3`·`c8278ac`·`2b4bab8`·`29bc966`·`c5886a7` | 게시물·숏폼 소유자 삭제(soft delete)·게시물 수정·프로필 그리드 통합·미션 완료 인증 팝업/routine_proof·createPost 한국어화·단일 피드 | §4.1·§5.6 |
+| Act-7 (0033) | 미커밋 | `get_streak`에 `p_as_of` 인자 추가(DROP + 재정의, 기존 시그니처 무회귀) — 스트릭 타임존 자정 경계(E-15·FR-22)를 pgTAP에서 결정적으로 재현. Maestro 02(인증 게시 왕복)·08(게시물 수정 왕복)·15(프로필 편집 왕복, 신규)·01(이메일 분기·재전송 타이머 단언) 확장 | §3.2·§8.4·§8.2 |
 
 **미구현·제약 (v2.1 시점)**:
 - EAS Free plan iOS 빌드 쿼터 소진 — preview 바이너리 갱신은 2026-09-01 리셋(또는 플랜 업그레이드) 후 가능. 위 커밋은 main에만 있고 preview 바이너리엔 미반영.

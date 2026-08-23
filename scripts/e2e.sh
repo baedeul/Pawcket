@@ -32,7 +32,7 @@ case "$PLATFORM" in
            04-account-delete-guard 05-family-invite
            07-follow 08-challenge 09-shorts
            10-care-discover 11-care-register 12-care-register-new
-           13-care-wiki 14-care-alias)
+           13-care-wiki 14-care-alias 15-profile-edit)
     DEV_SERVER="${E2E_DEV_SERVER:-http://localhost:8081}"
     ;;
   android)

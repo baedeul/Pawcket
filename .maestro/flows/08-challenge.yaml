@@ -149,6 +149,37 @@ appId: ${MAESTRO_APP_ID}
     timeout: 40000
 - assertVisible: '산책 인증 완료!'
 
+# ── 소유자 게시물 수정 왕복 (H-13·H-29) — EditPostModal 4종 testID(edit-post-sheet·
+# edit-post-input·edit-post-cancel·edit-post-save)가 지금까지 흐름 단언 0이었다.
+# 이후 삭제 확인은 수정된 본문 기준으로 검사한다.
+- tapOn:
+    id: 'post-menu'
+- extendedWaitUntil:
+    visible: '내 게시물'
+    timeout: 10000
+- tapOn: '수정'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-post-sheet'
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'edit-post-input'
+      - eraseText
+      - inputText: '산책 인증 완료! 수정판'
+      - assertVisible:
+          id: 'edit-post-input'
+          text: '산책 인증 완료! 수정판'
+- tapOn:
+    id: 'edit-post-save'
+- extendedWaitUntil:
+    notVisible:
+      id: 'edit-post-sheet'
+    timeout: 10000
+- assertVisible: '산책 인증 완료! 수정판'
+
 # ── 소유자 삭제 — 이 시점의 내 게시물은 방금 글 하나뿐이라 post-menu도 하나다
 - tapOn:
     id: 'post-menu'
@@ -161,5 +192,5 @@ appId: ${MAESTRO_APP_ID}
     timeout: 10000
 - tapOn: '삭제'
 - extendedWaitUntil:
-    notVisible: '산책 인증 완료!'
+    notVisible: '산책 인증 완료! 수정판'
     timeout: 15000

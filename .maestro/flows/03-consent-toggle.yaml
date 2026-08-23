@@ -22,6 +22,9 @@ appId: ${MAESTRO_APP_ID}
 - runFlow: ../subflows/dismiss-push-prompt.yaml
 - tapOn:
     id: 'tab-profile'
+# testID 커버리지(H-37) — 상단 바 종(알림 설정)은 지금까지 흐름 단언이 없었다
+- assertVisible:
+    id: 'profile-bell'
 # v2.0: 동의 관리는 보호자 설정 시트 안에 있다 (ProfileScreen 개편)
 # 리디자인(2026-08-22): 보호자 설정은 톱니(프로필 관리) 시트 안의 행이다
 - tapOn:
@@ -30,6 +33,14 @@ appId: ${MAESTRO_APP_ID}
     visible:
       id: 'profile-guardian-settings'
     timeout: 10000
+# testID 커버리지(H-37) — 이 시트의 다른 행(edit·invite·consents)은 흐름 15가 edit만
+# 눌러 본다. 나머지 존재 자체는 여기서 단언한다(탭하면 이 흐름의 목적지를 벗어난다).
+- assertVisible:
+    id: 'profile-edit'
+- assertVisible:
+    id: 'profile-invite-friend'
+- assertVisible:
+    id: 'profile-consents'
 - tapOn:
     id: 'profile-guardian-settings'
 - scrollUntilVisible:

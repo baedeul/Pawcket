@@ -27,8 +27,9 @@ pgTAP은 DB 계약을, vitest는 순수 로직을 덮는다. 여기서는 **탭 
 | `12-care-register-new.yaml` | 등록 완주 — "전부 다른 아이" → 지자체 신고 안내 → 프로필 생성 | 길동물 시드 | 길동물 1마리 추가 | **초기화 필요** |
 | `13-care-wiki.yaml` | 정보 Wiki — 남의 제안 승인 → 반영 / 내 제안엔 승인 버튼 없음 | 대기 제안 1건(시드) | 제안 1건 반영 + 1건 대기 | **초기화 필요** |
 | `14-care-alias.yaml` | 길동물 개인 별명 — 즉시 반영·공용 이름 불변·프로필 "내가 돌보는 아이들" | 흐름 10의 contributor | 별명 1건 | 멱등(자체 정리) |
+| `15-profile-edit.yaml` | 프로필 편집 — `profile-edit` → `edit-profile-*` → `updateProfile` 왕복 | pet 1마리 | bio 변경 (멱등 정리) | 무제한 |
 
-흐름 2~14는 흐름 1이 만든 세션을 이어 쓴다. 전체를 순서대로 돌리는 것을 기준으로 작성했다.
+흐름 2~15는 흐름 1이 만든 세션을 이어 쓴다. 전체를 순서대로 돌리는 것을 기준으로 작성했다.
 
 흐름 10~14는 iOS 전용이다. 위치가 필요한데 `xcrun simctl location`에 해당하는
 Android 명령이 에뮬레이터 콘솔(telnet)뿐이라 스크립트에서 다루기 어렵다.
@@ -489,3 +490,5 @@ vitest는 Node에 `crypto.randomUUID`가 있어 통과했고, 실행해 보고�
 - **부분 실행(E2E_FLOWS)은 반드시 `01-onboarding-signup`을 맨 앞에** — reset-app-session이 세션 DB를 지우므로, 로그인 흐름 없이 시작한 02~14는 전부 로그인 화면에서 `tab-*` 단언에 실패한다(4흐름 동시 적색 = 이 실수).
 - **Maestro `eraseText`는 커서 왼쪽만 지운다** — `tapOn` 위치에 따라 커서가 글자 앞에 놓이면 아무것도 안 지워지고 새 글자가 앞에 끼어든다(`fresh2@pawcket.test.test.testtest`). 입력 칸의 지우기 버튼(`이메일 지우기`)을 누르거나 `eraseText` 전에 칸 끝을 탭할 것.
 - **커스텀 체크박스의 `checked:` 단언** — RN `accessibilityRole="checkbox"`는 iOS 값이 "checkbox, checked" 문자열이라 Maestro `checked`가 항상 false다. `accessibilityRole="switch"`로 두면 값이 "1"/"0"이 되어 단언이 통한다(온보딩 동의 체크박스).
+- **13·14는 10·11 뒤에만 green이다** — 위키 제안·별명 저장은 RLS가 contributor(돌봄·목격 기록자)에게만 허용한다. 10(돌봄 기록)·11(목격)이 e2e 사용자를 contributor로 만들어 주므로 부분 실행은 `01 10 11 13 14` 순서로. 빠뜨리면 DB 로그에 `new row violates row-level security policy for table "animal_aliases"`가 남는다.
+- **GoTrue `/otp`·`/user`가 간헐적으로 10초 타임아웃(504)** — 로컬 스택이 오래 돌면 나타난다. 같은 흐름이 바로 다음 실행에 통과하면 환경 이슈로 보고 재실행; 세션 테이블 비우기·auth 재시작은 도움이 안 됐고 첫 요청이 오히려 더 잘 실패한다.

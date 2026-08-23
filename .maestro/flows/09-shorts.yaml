@@ -52,6 +52,9 @@ appId: ${MAESTRO_APP_ID}
 - tapOn: '닫기'
 
 # ── ③ 업로드 진입점 — 시스템 사진 피커가 실제로 열린다 (업로드 완주는 실기 QA)
+# testID 커버리지(H-37) — 지금까지 텍스트로만 탭해 short-upload testID 자체는 단언된 적이 없었다
+- assertVisible:
+    id: 'short-upload'
 - tapOn: '영상 올리기'
 - extendedWaitUntil:
     visible: '취소|Cancel'

@@ -1,0 +1,57 @@
+# 흐름 15 — 프로필 편집 왕복 (C-21, Design §5.2.1)
+#
+# 시작 상태: 흐름 01의 세션 유지 (로그인 + pet 1마리).
+# 종료 상태: pet.bio가 이 흐름이 쓴 값으로 남는다 — reset-test-data.sql의
+#            delete_sole_guardian_pets가 다음 실행 전에 펫을 통째로 재생성하므로
+#            되돌리지 않아도 반복 실행 가능하다.
+#
+# 검증 대상: profile-edit → EditProfileSheet 4종 testID(edit-profile-bio·
+#            edit-profile-handle·edit-profile-breed·edit-profile-save) →
+#            petService.updateProfile 왕복 → 헤더에 새 소개 문구 반영 (C-21).
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp
+- runFlow: ../subflows/dev-client-ready.yaml
+
+- extendedWaitUntil:
+    visible:
+      id: 'tab-profile'
+    timeout: 60000
+- tapOn:
+    id: 'tab-profile'
+- runFlow: ../subflows/dismiss-push-prompt.yaml
+
+- tapOn:
+    id: 'profile-manage'
+- extendedWaitUntil:
+    visible:
+      id: 'profile-edit'
+    timeout: 10000
+- tapOn:
+    id: 'profile-edit'
+- extendedWaitUntil:
+    visible:
+      id: 'edit-profile-bio'
+    timeout: 10000
+
+# 소개 문구를 바꾼다 — 입력 포커스 레이스가 있어 재시도로 감싼다 (흐름 01의 검증된 패턴)
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'edit-profile-bio'
+      - eraseText
+      - inputText: 'E2E 프로필 편집 테스트'
+      - assertVisible:
+          id: 'edit-profile-bio'
+          text: 'E2E 프로필 편집 테스트'
+- hideKeyboard
+- tapOn:
+    id: 'edit-profile-save'
+
+# 저장 성공 시 EditProfileSheet 모달이 닫힌다 (onSaved → setShowEdit(false))
+- extendedWaitUntil:
+    notVisible:
+      id: 'edit-profile-save'
+    timeout: 15000
+- assertVisible: 'E2E 프로필 편집 테스트'
