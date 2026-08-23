@@ -44,6 +44,9 @@ import {
 } from '@/components/icons';
 import { colors, fonts, radius, shadow } from '@/theme';
 
+// 시안(로그인 화면 재디자인 요청)에서 잘라낸 강아지·고양이 일러스트 — 연녹 원 포함, 배경 투명
+import HERO_PETS from '../../../../assets/illustrations/hero-pets.png';
+
 const CONSENT_DOC_VERSION = 'v1';
 // 법적 문서 — legal.pawcketapp.com (도메인 확정, 문서는 placeholder 단계)
 const TERMS_URL = 'https://legal.pawcketapp.com/terms';
@@ -259,9 +262,7 @@ function LoginStep() {
             </Text>
             <Text style={styles.heroSub}>우리 아이의 오늘을{'\n'}더 따뜻하게 기록해요</Text>
           </View>
-          <View style={styles.heroBlob}>
-            <Text style={styles.heroEmoji}>🐶🐱</Text>
-          </View>
+          <Image source={HERO_PETS} style={styles.heroArt} resizeMode="contain" accessible={false} />
         </View>
 
         <View style={styles.loginCard}>
@@ -382,12 +383,17 @@ function VerifyPhase({
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <StepTopBar onBack={onBack} label="2 / 2" />
-      <Text style={styles.title} testID="onboarding-title">
-        이메일을 확인해 주세요
-      </Text>
-      <Text style={styles.subtitle}>
-        {email}로 보낸{'\n'}6자리 코드를 입력해 주세요
-      </Text>
+      <View style={styles.verifyHead}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title} testID="onboarding-title">
+            이메일을 확인해 주세요
+          </Text>
+          <Text style={styles.subtitle}>
+            {email}로 보낸{'\n'}6자리 코드를 입력해 주세요
+          </Text>
+        </View>
+        <Image source={HERO_PETS} style={styles.verifyArt} resizeMode="contain" accessible={false} />
+      </View>
 
       <View style={styles.otpWrap}>
         <View style={styles.otpRow} pointerEvents="none">
@@ -654,9 +660,7 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
           </Text>
           <Text style={styles.subtitle}>시작하기 전에 필요한 약관과{'\n'}프로필을 확인해 주세요</Text>
         </View>
-        <View style={[styles.heroBlob, styles.heroBlobSmall]}>
-          <Text style={styles.heroEmojiSmall}>🐶🐱</Text>
-        </View>
+        <Image source={HERO_PETS} style={[styles.heroArt, styles.heroArtSmall]} resizeMode="contain" accessible={false} />
       </View>
 
       <View style={styles.card}>
@@ -1019,7 +1023,7 @@ const styles = StyleSheet.create({
   },
 
   // 히어로
-  hero: { paddingTop: 8, paddingBottom: 12, minHeight: 180, justifyContent: 'flex-end' },
+  hero: { paddingTop: 8, paddingBottom: 12, minHeight: 184, justifyContent: 'flex-end', overflow: 'visible' },
   heroText: { gap: 6, zIndex: 1 },
   heroCompact: { minHeight: 0, paddingTop: 0 },
   logoTile: {
@@ -1034,20 +1038,11 @@ const styles = StyleSheet.create({
   logoTileText: { fontSize: 9, fontFamily: fonts.bold, color: '#ffffff', marginTop: 1 },
   heroTitle: { fontSize: 27, fontFamily: fonts.bold, color: colors.textPrimary },
   heroSub: { fontSize: 15, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 22, maxWidth: '62%' },
-  heroBlob: {
-    position: 'absolute',
-    right: -8,
-    bottom: 4,
-    width: 132,
-    height: 132,
-    borderRadius: 66,
-    backgroundColor: colors.surfaceGreen,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroBlobSmall: { width: 104, height: 104, borderRadius: 52, right: 0, bottom: 12 },
-  heroEmoji: { fontSize: 44 },
-  heroEmojiSmall: { fontSize: 34 },
+  // 일러스트는 텍스트 뒤(zIndex 0) 오른쪽 아래에 깔린다 — 카드가 그 아랫단을 덮는다(시안과 같은 잘림)
+  heroArt: { position: 'absolute', right: -20, bottom: -12, width: 172, height: 182 },
+  heroArtSmall: { width: 132, height: 140, right: -16, bottom: -8 },
+  verifyHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+  verifyArt: { width: 112, height: 118, marginRight: -24, marginBottom: -4 },
 
   // 카드
   loginCard: {
