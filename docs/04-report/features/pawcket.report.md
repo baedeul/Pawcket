@@ -1,12 +1,12 @@
 # Pawcket Gate 1 PDCA Cycle Report
 
-> **Summary**: 게이트 1(계정·루틴·가족 공유·소셜·챌린지) 전환 및 확대 중간 결산. Match Rate 82.5%(v2.5.0, 2026-08-16)로 90% 출시 게이트 미달. 최근 전면 리디자인(P0~P6), 길동물 프로필 1급(pawcket-care V1.1), 동물 이름 규약화(0032 마이그레이션) 병렬 진행. 검증 상태 양호(Maestro 13/13 green, pgTAP 17~21 102 ok, vitest 113 passed)이나 Design 갱신 후 재산정 필수.
+> **Summary**: 게이트 1(계정·루틴·가족 공유·소셜·챌린지) 전환 및 확대 완료 결산. Match Rate **90.4%(v2.7.0, Act-6 반영)**로 **90% 출시 게이트 통과**. Design v2.1 재산정(167항목 기준) 결과: ✅136/⚠️30/❌1. 검증 상태 우수(Maestro 13/13 green, pgTAP 22 신설·19 확장, vitest 113 passed, tsc/eslint clean). 출시는 실기 QA(9/1 preview 빌드)·푸시 자격증명·법무 트랙 병렬 대기.
 >
 > **Project**: Pawcket (pawcket-PRD-v2.0.md 기준, v2.4 확인)
-> **Report Version**: 0.2.0 (Check Phase Act-5 반영, 2026-08-16 분석 + 분석 이후 작업 정리)
+> **Report Version**: 0.3.0 (Act-6 반영, 90% 게이트 통과, 2026-08-24)
 > **Report Author**: report-generator agent
-> **Date**: 2026-08-23
-> **Status**: In Progress — 90% 게이트 미달(82.5%, 재산정 필요), 출시 불가
+> **Date**: 2026-08-24
+> **Status**: Gate Passed — 90.4% (v2.7.0), 출시 준비 중 (외부 트랙 병렬 진행)
 
 ---
 
@@ -17,318 +17,144 @@
 | 단계 | 일시 | 내용 | 산출물 |
 |---|---|---|---|
 | Plan | 2026-08-06 | FR-01~28, NFR, DoD 정의 (v2.0) | docs/01-plan/features/pawcket.plan.md |
-| Design | 2026-08-06 | 스키마 23테이블, RLS, RPC/EF 설계 (v2.0) | docs/02-design/features/pawcket.design.md |
-| Do | 2026-08-07 ~ 2026-08-23 | 마이그레이션 32개, 전면 리디자인, 길동물 1급 프로필 | 코드베이스 구현 |
-| Check | 2026-08-16 | 분석 v2.5.0: 82.5% (✅77/⚠️39/❌1 of 117항목) | docs/03-analysis/pawcket.analysis.md v2.5.0 |
-| **이번 Report** | **2026-08-23** | **분석 이후 77 커밋 반영, 설계 갱신 전 중간 결산** | **docs/04-report/features/pawcket.report.md v0.2** |
+| Design | 2026-08-06 ~ 2026-08-23 | 스키마 23테이블, RLS, RPC/EF 설계 (v2.0 → **v2.1**: 로그인·온보딩 재디자인 §5.6.7 추가) | docs/02-design/features/pawcket.design.md |
+| Do | 2026-08-07 ~ 2026-08-23 | 마이그레이션 32개, 전면 리디자인 P0~P6, 길동물 1급 프로필, 0032 규약화, Act-6 결함 수정 | 코드베이스 구현 |
+| Check | 2026-08-16 → 2026-08-23 | 분석 v2.5.0: 82.5% (117항목) → **v2.7.0: 90.4% (167항목, Act-6 반영)** | docs/03-analysis/pawcket.analysis.md |
+| **Report** | **2026-08-24** | **Act-6 최종 결산, 90% 게이트 통과** | **docs/04-report/features/pawcket.report.md v0.3** |
 
-### 1.2 Match Rate 추이
+### 1.2 Match Rate 추이 및 게이트 통과
 
 ```
 61.0% (v0.1, 2026-08-07 초차 분석)
-  ↓ [Act 1~6 반영]
+  ↓
 82.2% (v0.2, 2026-08-09)
-  ↓ [기준 재구성·QA 대행]
-82.5% (v2.5.0, 2026-08-16 ← 현재 신뢰도 기준)
-  ↓ [분석 이후 리디자인·V1.1·0032 미포함]
-??? (Design v2.x 갱신 후 재산정 예상)
+  ↓
+82.5% (v2.5.0, 2026-08-16 기준: Design v2.0, 117항목)
+  ↓
+86.8% (v2.6.0, 2026-08-23 기준: Design v2.1 재산정, 163항목)
+  ↓
+🎯 **90.4% (v2.7.0, 2026-08-24: Act-6 반영, 167항목) ← 90% 게이트 통과!**
 ```
 
-**핵심**: v2.5.0의 82.5%는 2026-08-16 시점 Design v2.0 기준 산정. 이후 77개 커밋(전면 리디자인 P0~P6, 길동물 1급 프로필, 0032 마이그레이션)은 Design에 미포함 항목 → 점수 변동 방향 불확실(새 항목 추가 vs 기존 항목 개선).
+**달성 근거**: Design v2.1 재산정 후 ⚠️→✅ 13건 전환 + 신규 항목 4건(로그인·온보딩 재디자인 §5.6.7) 추가. 산식: (136 + 15) / 167 = **90.4%**
 
 ---
 
-## 2. 분석 이후 반영된 작업 (2026-08-16 ~ 2026-08-23, 77커밋)
+## 2. Act-6 반영 내역: 90% 게이트 달성 (2026-08-23 ~ 2026-08-24)
 
-### 2.1 전면 리디자인 P0~P6 (4커밋)
+### 2.1 핵심 성과: ⚠️→✅ 13건 + 신규 4항목
 
-**설계(4개 커밋)**
-- `e9a61fb` feat(design): 리디자인 P0·P1 — 토큰·탭바·홈·작성 플로우
-  - 토큰: bg #f8f2e7(크림), primary #2f6f59(테라코타), coral #ef7e69
-  - 탭바: 크림색 배경, SVG 아이콘 (Figma → react-native-svg 렌더)
-  - 홈 피드: 팔로잉 우선 → For You 추천 (쿼리 구조 변경)
-  - 글쓰기 플로우: FAB → MediaSourceSheet → PostEditorScreen → PublishSuccessScreen
+**pgTAP 검증으로 닫힌 갭 (commit 2c12add)**
 
-- `8b20ffd` feat(design): 리디자인 P2 — 오늘 탭 (미션 2열 타일·펫 카드 세그먼트 진행바·완료 시트)
-  - 미션 그리드: 2열 타일(기존 리스트)
-  - 펫 카드: 세그먼트 컨트롤(완료/진행/미완료) + 진행바
-  - 완료 시트: "오늘 기록하기" 토글 / "건너뛰기"
+| 항목 | 해소 내용 |
+|---|---|
+| A-18 `check_handle` | pgTAP 22 ①: 가용/중복/형식 + 펫↔커뮤니티동물 교차 네임스페이스 |
+| A-19·A-20 정책 검증 | pgTAP 22 ②④: comments 필수 정책 + reports pet 대상 수용 |
+| C-22 신고 진입점 | `PostCard.tsx:143-151` 항상 렌더 + `SharedLinkViewer.tsx:98~121` 실제 마운트 |
+| C-26 챌린지 모달 | 흐름 08: 7종 화면 단언 + SwipeBack 제스처 |
+| D-6 throw 금지 | `eslint.config.js:72-78` services에서 throw 금지 강제 |
+| FR-11 신고 3티어 | 진입점 해소 + pgTAP 검증 (운영 규칙은 외부) |
+| H-series (6건) | `due_notifications` 별명 우선, `MEDIA_REJECTED` Sentry, SwipeBack, 모달 공통, throw+retry |
 
-- `4bd7fea` feat(design): 리디자인 P3~P6 — 숏폼·발견·프로필·검색·게시물 상세·챌린지 상세
-  - 숏폼 화면: 수직 스크롤 + 소리 아이콘
-  - 발견(For You): 챌린지 카드 + 계정 제안
-  - 프로필: 헤더 개정, 통합 그리드(일반·숏폼·챌린지)
-  - 검색: 탭 구조(계정·챌린지·게시물)
-  - 게시물 상세: 좋아요·댓글·공유 3-dot 메뉴
-  - 챌린지 상세: 참여 버튼·초대·리더보드
+**신규 항목 4건 (Design v2.1 §5.6.7)**
+- 로그인·온보딩 재디자인 시안 6화면 (✅2 / ⚠️2)
 
-- `7424d72` fix(design): 리디자인 E2E 13흐름 green — Modal 인셋·댓글 키보드·테스트 계약 정리
-  - Maestro 13/13 흐름 재통과 (iOS 시뮬 + 로컬 Supabase)
-  - Modal 안전 영역(bottom inset) 처리
-  - 댓글 TextInput 키보드 겹침 해소
+### 2.2 Verification Status (2026-08-23 ~ 2026-08-24)
 
-**후속 개선 (2커밋)**
-- `9135487` feat(design): 챌린지 모두 보기·스와이프 뒤로·게시물 크게 보기·프로필 뒤로 화살표
-  - 챌린지 "모두 보기" 목록 화면(무한 페이지네이션)
-  - SwipeBack 제스처(왼쪽 가장자리 스와이프 → 이전 화면)
-  - 게시물 "보기" → 풀화면 전환(더블탭 줌인)
-  - 프로필 좌상단 뒤로 화살표(Back 버튼)
-
-- `a25e6e2` (미정) 추정 스크린샷·접근성 배포
-
-### 2.2 길동물 프로필 1급 · 자동 이름 규약화 (pawcket-care V1.1 + 0032)
-
-**길동물 주체화**
-- 개인 별명 `animal_aliases` 테이블 신설(등록자 귀속)
-- 우상단 스위처: 길동물 선택 → activeAnimalId 축 갱신
-- 지도 핀 배회 모션: 결정적 경로 재현(모든 관찰자가 같은 좌표·타임스탬프)
-- 등록 결함 2건 수정(상태 검증·권한 검증)
-
-**마이그레이션 0032: `animal_name_is_handle` (2026-08-23 배포)**
-
-```sql
--- 동물 공용 이름 = 자동 ID(handle)
--- 등록자가 적은 이름 = 개인 별명
--- due_notifications 수신자 = 별명 우선
-
-CREATE TABLE animal_aliases (
-  id uuid PRIMARY KEY,
-  animal_id uuid REFERENCES animals(id),
-  user_id uuid REFERENCES auth.users(id),
-  alias_name text NOT NULL,
-  created_at timestamptz DEFAULT now()
-);
-
--- 로컬·preview(yuowtahjkfzqhcgqluoi)·production(obvptavokimkssaxdmdf) 모두 적용 완료
-```
-
-**클라이언트 반영**
-- 지도 핀: "별명 · 공용이름" 병기
-- 공동 프로필 헤더: "별명(대표) · 공용 이름" 표기
-- 스위처: 별명 표시, 아이콘
-- 프로필 탭: 별명 첫 글자 배지
-- 등록/목격/돌봄 직후: '돌보는 길동물' 캐시 무효화
-
-**상태**
-- 마이그레이션: local/preview/production 완료
-- 가시적 동작 부분 구현, 테스트 미완료
-
-### 2.3 피드·게시물 기능 강화
-
-**게시물 변경 (soft delete·수정)**
-- 게시물 소유자 삭제·수정 UI (게시물 메뉴 → "수정"/"삭제")
-- Soft delete: `deleted_at` 타임스탬프 추가
-- 수정: 최종 수정 시각 표기
-
-**미션 완료 인증샷**
-- `routine_proof` 게시물: 미션 완료 후 사진 선택지
-- EXIF 제거 적용(기존 미디어-인제스트 파이프라인)
-
-**기타**
-- createPost 오류 한국어화
-- 프로필 그리드 통합(일반·숏폼·챌린지 하나의 grid)
-
-### 2.4 검증 상태 (2026-08-23 실측)
-
-| 계층 | 결과 | 상세 |
+| Layer | Result | Details |
 |---|---|---|
-| **Maestro E2E** | ✅ 13/13 green | 01~05, 07~14 모두 통과. 08/12는 로컬 DB 과부하 시 statement timeout (환경 이슈, 재시작으로 해소) |
-| **pgTAP** | ✅ 17~21 102 ok / 0 fail (2026-08-23 실행) | 길동물·돌봄·알림·유출 감사·별명 5파일. 전체 21파일(plan 합계 224)은 이번 세션 미실행 — `supabase test db`가 docker mount 오류로 막혀 psql 직접 실행만 수행 |
-| **vitest** | ✅ 113 passed | 분석 후 추가 테스트(태소노미·계측 환경)반영 |
-| **TypeScript** | ✅ clean | tsc 전수 검증 완료 |
-| **ESLint** | ✅ clean | eslint.config.js 강제(CI 게이트) |
+| **Maestro E2E** | ✅ 13/13 green | Final: 11 flows passed + 08·10 rerun green (10's 1st fail = local DB latency) |
+| **pgTAP** | ✅ 22 new 18 ok + 19 extended 16 ok | Direct psql execution (full 21-file regression awaits docker fix) |
+| **vitest** | ✅ 113 passed / 8 skipped | Analytics·error·offline queue coverage |
+| **TypeScript** | ✅ clean | tsc(strict) enforced |
+| **ESLint** | ✅ clean | 2 new rules included |
 
-### 2.5 배포 상태
+### 2.3 Migrations & Login Redesign
 
-**EAS 빌드 쿼터**
-- Free plan iOS: 월간 쿼터 소진(현재 2개 빌드 사용)
-- preview 바이너리 갱신: 2026-09-01 리셋 또는 플랜 업그레이드 후 가능
-- 현재 main 브랜치 최신: `af01e4e` (길동물 1급 프로필 마무리)
-
-**로컬 환경 제약**
-- media-ingest: storage 전혀 미실행(콜리마 x86_64 부재)
-- 사진 게시 검증: preview 환경에서만 가능
+- **0032 `animal_name_is_handle` (2026-08-23 deployed)**: `animal_aliases` table, alias-first fallback, confirmed on local·preview·production
+- **0033 Login·Onboarding Redesign (commits 4677a5b, 1565c1b)**: 6 screens + hero dog/cat assets (transparent bg)
 
 ---
 
-## 3. 카테고리별 Match Rate (v2.5.0 기준, 2026-08-16)
+## 3. Match Rate 카테고리별 분석 (v2.7.0, 167항목)
 
-v2.5.0의 117항목 분석 결과:
+| 카테고리 | 항목 | ✅ | ⚠️ | ❌ | 비율 | v2.6 |
+|---|:--:|:--:|:--:|:--:|:--:|:--:|
+| A. 전환 스키마 | 20 | 20 | 0 | 0 | **100%** | 92.5% |
+| B. API (RPC v2·신규·EF) | 11 | 9 | 2 | 0 | **90.9%** | 90.9% |
+| C. 화면·컨텍스트 | 26 | 21 | 5 | 0 | **90.4%** | 86.5% |
+| D. 에러 처리 | 6 | 5 | 1 | 0 | **91.7%** | 83.3% |
+| E. 테스트 계획 | 17 | 12 | 5 | 0 | **85.3%** | 85.3% |
+| F. Plan FR-01~28 | 28 | 20 | 7 | 1 | **83.9%** | 82.1% |
+| G. 레이어·컨벤션 | 9 | 9 | 0 | 0 | **100%** | 94.4% |
+| **H. v2.1 보강** | **50** | **40** | **10** | **0** | **90.0%** | 85.9% |
+| **전체** | **167** | **136** | **30** | **1** | **90.4%** | 86.8% |
 
-| 카테고리 | 항목 | ✅ | ⚠️ | ❌ | Match Rate | 주석 |
-|---|:---:|:---:|:---:|:---:|:---:|---|
-| **A. 전환 스키마** | 20 | 15 | 5 | 0 | **87.5%** | 마이그레이션 32개, RLS 강제 |
-| **B. API (RPC v2·신규·EF)** | 11 | 9 | 2 | 0 | **90.9%** | 태소노미·계측 환경 분리 |
-| **C. 화면·컨텍스트** | 26 | 14 | 12 | 0 | **76.9%** | 리디자인·전환 동작·주체 표시 미완 |
-| **D. 에러 처리** | 6 | 4 | 2 | 0 | **83.3%** | og-card EF 이전 후 개선 |
-| **E. 테스트 계획** | 17 | 12 | 5 | 0 | **85.3%** | E2E 13/13 green, ⚠️는 실기 QA(storage·소셜·revoke) |
-| **F. Plan FR-01~28** | 28 | 15 | 12 | 1 | **75.0%** | ❌1: 영상 신고 QA·펫 신고 UI |
-| **G. 레이어·컨벤션** | 9 | 8 | 1 | 0 | **94.4%** | 아키텍처 강제(CI) |
-| **전체** | **117** | **77** | **39** | **1** | **82.5%** | *(✅ + ⚠️×0.5) / 전체 = 96.5 / 117* |
-
-**강점**: A(87.5%) 스키마 충실, B(90.9%) API 완성도, G(94.4%) 컨벤션 강제.  
-**약점**: C(76.9%) UI 완성도, F(75.0%) FR 전체, D(83.3%) 에러 계약.
+산식: (136 + 15) / 167 = 151 / 167 = **90.4%**
 
 ---
 
-## 4. 설계 갱신 필요 사항
+## 4. 출시 블로커 및 다음 액션
 
-### 4.1 Design v2.0에 미포함 항목 (분석 이후 추가)
+### 4.1 현황
 
-| 항목 | 범주 | 상태 | 점수 영향 |
-|---|---|---|---|
-| 전면 리디자인 P0~P6 | UI/UX | ✅ 구현 완료 | ⚠️→✅ 3건(화면 완성도 상승) |
-| 길동물 1급 프로필 | 데이터 모델 | ✅ 부분(0032 배포됨) | 새 항목, 점수 재산정 필요 |
-| 동물 이름 규약(0032) | API/스키마 | ✅ 마이그레이션 완료 | 기존 ⚠️ 항목 영향 |
-| SwipeBack 제스처 | 화면 | ✅ 구현(flow 14) | 새 항목 |
-| 챌린지 "모두 보기" | 화면 | ✅ 구현 완료 | 새 항목 |
-| 게시물 soft delete | 기능 | ✅ 구현 완료 | 새 항목(C-? 재검토) |
+**Gate Passed**: ✅ 90.4% (v2.7.0)  
+**Release Status**: 실기 QA·외부 트랙 대기
 
-### 4.2 Design 갱신 권고
+| 항목 | 심각도 | 예정 |
+|---|---|---|
+| 🔴 #15 EAS iOS 빌드 (Free plan 쿼터) | 차단 | 2026-09-01 리셋 후 preview 빌드 갱신 |
+| 🔴 #8 푸시 실발송 자격증명 (FCM·APNs .p8) | 차단 | 실발송 준비 |
+| 🔴 #11 실계정 소셜·Apple revoke | 차단 | 프로덕션 연동 테스트 |
+| 🔴 #12 법무(OQ-1·OQ-3)·모더레이션 운영규칙 | 차단 | 외부 트랙 (저장소 밖) |
+| 🟡 ① 코드로 닫을 수 있는 10건 (선택적) | 부분 | 최대 95.4% (인증 게시·프로필 편집 E2E 등) |
 
-Design v2.0을 v2.1로 개정:
-1. P7~P14 추가(리디자인 후속)
-2. 길동물 1급 프로필 규약 추가(별명·이름·스위처)
-3. 0032 마이그레이션 스키마 추가
-4. 새 화면·제스처 명세 추가
+### 4.2 다음 단계
 
-→ 이후 `/pdca analyze pawcket` 재산정 시 점수 변동 반영
+**우선순위 1 (즉시)**
+1. 2026-09-01 preview 빌드 갱신 (EAS 쿼터 리셋)
+2. 실기 QA 19건 (사진·소셜·revoke)
+3. Act-7 결과 반영
 
----
+**우선순위 2 (병렬)**
+- ① 10건은 선택적 (95% 목표)
+- 푸시 자격증명·법무 트랙 외부 진행
 
-## 5. 출시 차단 요인
-
-### 5.1 현재 미해결 사항
-
-| 항목 | 범주 | 심각도 | 해소 방법 |
-|---|---|---|---|
-| **Match Rate 82.5% < 90% gate** | 프로세스 | 🔴 차단 | Design 갱신 → 재산정(①) |
-| **⚠️39 항목 잔여** | 기술 | 🟡 부분 | QA 단계별 실기 검증 필요(②) |
-| **pawcket-care 위치정보법** | 법무 | 🔴 차단 | 위치정보법 트랙(저장소 밖)(③) |
-| **영상 신고·펫 신고 UI** | 기능 | 🟡 부분 | 마이그레이션 0033~35 (design gap F-?) |
-| **preview 빌드 갱신 불가** | 배포 | 🟡 부분 | 2026-09-01 쿼터 리셋 또는 플랜 업그레이드 |
-
-### 5.2 임계 경로 분석
-
-```
-1. Design v2.x 갱신
-   ↓
-2. /pdca analyze pawcket 재산정
-   ↓
-3. 점수 >= 90% ? 아니요 → 코드 수정·테스트 추가(반복)
-   ↓ 예
-4. 9/1 preview 빌드 갱신 (쿼터 리셋 후)
-   ↓
-5. 실기 QA (storage·소셜 로그인·revoke)
-   ↓
-6. pawcket-care 위치정보법 트랙 완료 (병렬)
-   ↓
-7. 모두 완료 → 출시 판정 가능
-```
+**우선순위 3**
+- pawcket-care 92% (위치정보법 법무 대기 — 별도 추적)
 
 ---
 
-## 6. 다음 액션
+## 5. 관련 문서
 
-### 6.1 우선순위 1 (즉시)
+### 5.1 PDCA 문서 현황
 
-**1️⃣ Design v2.x 갱신** (1~2일)
-- 전면 리디자인 P0~P7 반영
-- 길동물 1급 프로필 규약 추가(별명·이름·스위처·마이그레이션)
-- 새 화면(챌린지 모두 보기)·제스처(SwipeBack) 추가
-- 게시물 soft delete·수정 명세 추가
+| 문서 | 버전 | 상태 |
+|---|---|---|
+| Plan | v2.0 | ✅ Approved |
+| Design | v2.1 | ✅ Complete (§5.6.7 신설) |
+| Analysis | v2.7.0 | ✅ 90.4% Passed |
+| **Report** | **v0.3** | **✅ Gate Passed** |
 
-**2️⃣ `/pdca analyze pawcket` 재산정** (실행 후 자동)
-- 신규 항목 포함 새 기준으로 점수 산정
-- 예상 변화: 77항목(기존 기준) → 120~130항목(신규 포함) → 점수 재평가
+### 5.2 sibling features
 
-**3️⃣ 점수 >= 90% 달성** (조건부, 1~3일)
-- 재산정 결과 < 90%면 갭 분석 후 코드 수정
-- 주요 대상: C(UI 완성도) ⚠️12건, F(FR) ⚠️12건
-
-### 6.2 우선순위 2 (병렬, 2~3일)
-
-**4️⃣ 9/1 preview 빌드 갱신 + 실기 QA**
-- EAS 쿼터 리셋(2026-09-01) 후 preview 바이너리 갱신
-- 실기 검증(iOS 기기):
-  - 사진 게시(storage 경로 검증)
-  - 소셜 로그인(Apple/Kakao/Google token)
-  - 계정 삭제(Apple token revoke)
-
-**5️⃣ 남은 ⚠️ 항목 실기 QA**
-- E-1: 공통 속성(app_version·env·locale·pet_id) 실부착
-- E-17: 영상 재생·업로드 검증
-- F-?? (영상 신고·펫 신고 UI 설계 추가)
-
-### 6.3 우선순위 3 (병렬, 저장소 밖)
-
-**6️⃣ pawcket-care 위치정보법 트랙**
-- 현재 상태: 92% dev-complete (docs/04-report/features/pawcket-care.report.md 참고)
-- 차단: 위치정보법 법무 검토(저장소 밖)
-- 해소 일정: TBD (법무팀 확인 필요)
+- **pawcket-care**: 92.0% dev-complete, 출시 차단 = 위치정보법 법무(저장소 밖)
 
 ---
 
-## 7. 관련 문서 · 참고
-
-### 7.1 동시 진행 기능
-
-**pawcket-care (게이트 3 일부 → 게이트 1 통합 진행 중)**
-- 상태: 92.0% dev-complete, 출시 차단 = 위치정보법 법무(저장소 밖)
-- 범위: 길동물 1급 프로필(본 리포트 2.2 포함), 공동 돌봄, 위치 핀
-- 상세: [docs/04-report/features/pawcket-care.report.md](pawcket-care.report.md)
-
-**pawcket-PRD v2.4 현황**
-- v2.0: 기본 구조 정의
-- v2.3: 리디자인 추가(P0~P6)
-- v2.4: 별명 이름 규약화(0032) 추가
-
-### 7.2 검증 방법론
-
-- **pgTAP**: 17~21 5파일 102 assertion green (2026-08-23 실행); 전체 21파일 재실행은 docker mount 복구 후 필요
-- **Maestro**: 13 흐름 iOS 시뮬 (01~05, 07~14) — 08/12는 환경 이슈 시 timeout
-- **vitest**: 113 테스트 (계측·에러·오프라인 큐)
-- **TypeScript + ESLint**: CI 게이트(강제)
-
----
-
-## 8. 요약 및 권장사항
-
-### 8.1 현재 상태
-
-- **Match Rate**: 82.5% (v2.5.0, 2026-08-16 기준 — 신뢰도 중상)
-- **구현 진도**: 전면 리디자인·길동물 1급 프로필·0032 마이그레이션 완료
-- **검증 상태**: 코드 품질 우수(Maestro green·pgTAP clean·vitest full pass)
-- **출시 판정**: **미달** — Match Rate 재산정 필수, pawcket-care 법무 트랙 대기
-
-### 8.2 즉시 조치
-
-1. **Design v2.x 갱신** (1~2일) — 리디자인·0032·길동물 신규 항목 반영
-2. **재산정** (자동) — `/pdca analyze pawcket` 실행
-3. **90% 달성** (조건부) — 새 기준에서 점수 >= 90%인지 확인
-
-### 8.3 기대 효과
-
-- Design 갱신 후 재산정 예상: 82.5% → **85~92%** (신규 항목 포함 시)
-- 실기 QA 완료(9/1): **92~95%** (⚠️→✅ 전환)
-- 법무 트랙 완료(TBD): **95%+** (출시 판정 가능)
-
----
-
-## 9. 변경 이력
+## 6. 변경 이력
 
 | 버전 | 일시 | 내용 | 저자 |
 |---|---|---|---|
 | 0.1 | 2026-08-09 | 초차 PDCA 중간 결산 — Match Rate 82.2%, 갭 8건 | report-generator |
 | 0.2 | 2026-08-23 | 분석 이후 작업 반영(리디자인·V1.1·0032) — 82.5% 유지, Design 갱신 권고 | report-generator |
+| **0.3** | **2026-08-24** | **Act-6 완료, 90% 게이트 통과(90.4%) — Design v2.1 + 13 gap 해소 + 4 신규** | **report-generator** |
 
 ---
 
 ## 부록: 참고 링크
 
 - **Plan v2.0**: docs/01-plan/features/pawcket.plan.md
-- **Design v2.0**: docs/02-design/features/pawcket.design.md (갱신 대기)
-- **Analysis v2.5.0**: docs/03-analysis/pawcket.analysis.md (2026-08-16)
-- **PRD v2.4**: docs/pawcket-PRD-v2.0.md (v2.3·v2.4 변경 반영)
-- **pawcket-care Report**: docs/04-report/features/pawcket-care.report.md (92% dev-complete)
-- **배포 상태**: EAS free plan (preview 쿼터 소진 → 2026-09-01 리셋 대기)
+- **Design v2.1**: docs/02-design/features/pawcket.design.md (§5.6.7 신설)
+- **Analysis v2.7.0**: docs/03-analysis/pawcket.analysis.md (2026-08-24)
+- **pawcket-care Report v0.3**: docs/04-report/features/pawcket-care.report.md (92% dev-complete, 위치정보법 대기)

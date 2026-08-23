@@ -36,7 +36,7 @@
   "primaryFeature": "pawcket",
   "features": {
     "pawcket": {
-      "phase": "check",
+      "phase": "completed",
       "startedAt": "2026-08-06T13:00:00.000Z",
       "documents": {
         "plan": "docs/01-plan/features/pawcket.plan.md",
@@ -49,8 +49,8 @@
       "phaseNumber": 3,
       "lastFile": "/Volumes/DevSSD/dev/lobit/vitest.config.ts",
       "timestamps": {
-        "lastUpdated": "2026-08-23T15:10:00.000Z",
-        "reportAt": "2026-08-23T02:40:00.000Z",
+        "lastUpdated": "2026-08-23T15:40:00.000Z",
+        "reportAt": "2026-08-23T15:40:00.000Z",
         "designAt": "2026-08-23T03:05:00.000Z",
         "checkAt": "2026-08-23T15:10:00.000Z"
       },
@@ -59,10 +59,10 @@
       "matchRate": 90.4,
       "iterationCount": 6,
       "lastAnalysis": "2026-08-23",
-      "reportVersion": "0.2",
-      "reportNote": "Match Rate 82.5% (<90% 게이트) — Design v2.x 갱신 후 재산정 필요; 보고서는 현황 결산",
+      "reportVersion": "0.3",
+      "reportNote": "Gate Passed 90.4% (v2.7.0) — 출시는 실기 QA(9/1 빌드)·푸시 자격증명·법무 트랙 대기",
       "designVersion": "2.1",
-      "nextStep": "/pdca report pawcket — 90% 게이트 통과(90.4%), 완료 보고서 갱신",
+      "nextStep": "9/1 preview 빌드 → 실기 QA 19건 → Act-7(선택) → /pdca archive pawcket",
       "analysisVersion": "2.7.0"
     },
     "mobile": {
@@ -4092,6 +4092,13 @@
       "at": "2026-08-23T15:10:00.000Z",
       "matchRate": 90.4,
       "note": "Act-6 + analysis v2.7.0 — 167항목 ✅136/⚠️30/❌1, 86.8→90.4 (게이트 통과)"
+    },
+    {
+      "feature": "pawcket",
+      "phase": "report",
+      "at": "2026-08-23T15:40:00.000Z",
+      "matchRate": 90.4,
+      "note": "report v0.3 — 90% 게이트 통과 결산, 출시 차단은 외부 트랙(EAS·푸시 자격증명·법무)"
     }
   ]
 }
