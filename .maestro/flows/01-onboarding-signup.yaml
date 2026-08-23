@@ -85,6 +85,9 @@ appId: ${MAESTRO_APP_ID}
 
 - assertVisible:
     id: 'onboarding-otp-input'
+# 코드 확인(2/2) 화면의 재전송 타이머·스팸함 안내 (H-49 — OnboardingScreen VerifyPhase)
+- assertVisible: '.*후 다시 보내기'
+- assertVisible: '(?s).*메일이 보이지 않나요.*'
 
 # 로컬 스택에는 메일 캐처가 없고 CLI 2.112는 고정 테스트 OTP를 지원하지 않는다.
 # otp-server.py가 GoTrue의 sha224(email+otp) 해시에서 6자리를 역산해 돌려준다 —
