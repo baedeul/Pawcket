@@ -21,6 +21,8 @@ export type AnalyticsEvent =
   | 'post_deleted'
   | 'post_edited'
   | 'routine_proof_posted'
+  // 알림함 열람 (0035 — 종 아이콘 재배선)
+  | 'notifications_opened'
   | 'active_animal_switched'
   | 'care_schedule_created'
   | 'report_submitted'

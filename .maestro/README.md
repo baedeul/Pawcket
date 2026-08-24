@@ -492,3 +492,4 @@ vitest는 Node에 `crypto.randomUUID`가 있어 통과했고, 실행해 보고�
 - **커스텀 체크박스의 `checked:` 단언** — RN `accessibilityRole="checkbox"`는 iOS 값이 "checkbox, checked" 문자열이라 Maestro `checked`가 항상 false다. `accessibilityRole="switch"`로 두면 값이 "1"/"0"이 되어 단언이 통한다(온보딩 동의 체크박스).
 - **13·14는 10·11 뒤에만 green이다** — 위키 제안·별명 저장은 RLS가 contributor(돌봄·목격 기록자)에게만 허용한다. 10(돌봄 기록)·11(목격)이 e2e 사용자를 contributor로 만들어 주므로 부분 실행은 `01 10 11 13 14` 순서로. 빠뜨리면 DB 로그에 `new row violates row-level security policy for table "animal_aliases"`가 남는다.
 - **GoTrue `/otp`·`/user`가 간헐적으로 10초 타임아웃(504)** — 로컬 스택이 오래 돌면 나타난다. 같은 흐름이 바로 다음 실행에 통과하면 환경 이슈로 보고 재실행; 세션 테이블 비우기·auth 재시작은 도움이 안 됐고 첫 요청이 오히려 더 잘 실패한다.
+- **16-notification-inbox** — 종(알림함) 진입 + 빈 상태. 단일 계정 하네스라 인박스는 결정적으로 비어 있다(자기반응 억제·타 계정 수신) — 채워진 목록·읽음·dedupe는 pgTAP 24, 표기는 vitest가 커버. 참고: 종은 0035부터 알림함이다(동의 관리는 기어 → 알림 설정·보호자 설정 경로 유지, 흐름 03 무영향).

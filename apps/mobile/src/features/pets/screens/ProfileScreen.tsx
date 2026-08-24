@@ -32,6 +32,9 @@ import { AnimalProfileScreen } from '@/features/care/screens/AnimalProfileScreen
 import { pointService } from '@/features/points/services/point-service';
 import { xpService, type PetBadge } from '@/features/xp/services/xp-service';
 import { ConsentSettingsScreen } from '@/features/settings/screens/ConsentSettingsScreen';
+import { NotificationInboxScreen } from '@/features/notifications/components/NotificationInboxScreen';
+import { notificationService } from '@/features/notifications/services/notification-service';
+import { PetPublicProfileModal } from '../components/PetPublicProfileModal';
 import { Screen } from '@/components/Screen';
 import { SwipeBack } from '@/components/SwipeBack';
 import { CommentsModal } from '@/features/feed/components/CommentsModal';
@@ -66,8 +69,20 @@ export function ProfileScreen() {
   const [showCommunal, setShowCommunal] = useState(false);
   const [showManage, setShowManage] = useState(false);
   const [showConsents, setShowConsents] = useState(false);
+  const [showInbox, setShowInbox] = useState(false);
+  const [inboxPost, setInboxPost] = useState<string | null>(null); // 알림 탭스루 — 인박스 Modal 안에 중첩
+  const [inboxPet, setInboxPet] = useState<string | null>(null);
   const [tab, setTab] = useState<'posts' | 'friends'>('posts');
   const [viewPost, setViewPost] = useState<Post | null>(null); // 그리드 탭 → 큰 화면
+
+  // 종 배지 — 미읽음 수. 실패는 0으로 삼킨다(배지일 뿐, 목록이 진실의 원천).
+  const unreadQuery = useQuery({
+    queryKey: ['notifications-unread'],
+    queryFn: async () => {
+      const result = await notificationService.unreadCount();
+      return result.ok ? result.value : 0;
+    },
+  });
 
   const petsQuery = useQuery({
     queryKey: ['pets'],
@@ -179,6 +194,22 @@ export function ProfileScreen() {
       </SwipeBack>
     </Modal>
   );
+  const inboxModal = (
+    <NotificationInboxScreen
+      visible={showInbox}
+      onClose={() => setShowInbox(false)}
+      onOpenPost={(id) => setInboxPost(id)}
+      onOpenPet={(id) => setInboxPet(id)}
+    >
+      {/* iOS 형제 Modal 미표시 함정 — 탭스루 상세는 인박스 Modal 안에 중첩한다 */}
+      <CommentsModal
+        postId={inboxPost}
+        onClose={() => setInboxPost(null)}
+        onChanged={() => void queryClient.invalidateQueries({ queryKey: ['pet-posts'] })}
+      />
+      <PetPublicProfileModal petId={inboxPet} onClose={() => setInboxPet(null)} />
+    </NotificationInboxScreen>
+  );
   const postViewer = (
     <CommentsModal
       postId={viewPost?.id ?? null}
@@ -202,7 +233,8 @@ export function ProfileScreen() {
               posts={animalPostsQuery.data ?? []}
               onOpenCommunal={() => setShowCommunal(true)}
               onOpenManage={() => setShowManage(true)}
-              onOpenConsents={() => setShowConsents(true)}
+              onOpenInbox={() => setShowInbox(true)}
+              unread={(unreadQuery.data ?? 0) > 0}
             />
           }
           renderItem={({ item }) => (
@@ -226,6 +258,7 @@ export function ProfileScreen() {
         />
         {guardianSettingsModal}
         {consentsModal}
+        {inboxModal}
       </Screen>
     );
   }
@@ -246,7 +279,8 @@ export function ProfileScreen() {
             tab={tab}
             onTabChange={setTab}
             onOpenManage={() => setShowManage(true)}
-            onOpenConsents={() => setShowConsents(true)}
+            onOpenInbox={() => setShowInbox(true)}
+            unread={(unreadQuery.data ?? 0) > 0}
           />
         }
         renderItem={({ item }) => (
@@ -278,6 +312,7 @@ export function ProfileScreen() {
       />
       {guardianSettingsModal}
       {consentsModal}
+        {inboxModal}
       {postViewer}
       {/* 프로필 편집 — handle·품종·소개·아바타 (Act-1: updateProfile 배선) */}
       {activePet && (
@@ -410,15 +445,16 @@ function EditProfileSheet({
 // 길동물 프로필 헤더 — 펫 헤더와 같은 뼈대(아바타·이름·@handle·메타·카운트·버튼).
 // XP·팔로워는 펫 전용 축이라 없고, 대신 Contributors·기록 수가 선다. 아바타는
 // 공용 카드에 사진 컬럼이 없어(0026) 최신 게시물의 이미지로 대신한다.
-/** 상단 바 — "Pawcket" 워드마크 + 종(알림 설정) + 톱니(프로필 관리). 우상단 FAB 자리는 비운다. */
-function TopBar({ onBell, onGear }: { onBell: () => void; onGear: () => void }) {
+/** 상단 바 — "Pawcket" 워드마크 + 종(알림함, 0035 재배선) + 톱니(프로필 관리). */
+function TopBar({ onBell, onGear, unread }: { onBell: () => void; onGear: () => void; unread: boolean }) {
   return (
     <View style={hs.topBar}>
       <Text style={hs.wordmark}>Pawcket</Text>
       <View style={hs.topActions}>
-        <Pressable onPress={onBell} accessibilityRole="button" accessibilityLabel="알림 설정" hitSlop={8} testID="profile-bell">
+        <Pressable onPress={onBell} accessibilityRole="button" accessibilityLabel="알림" hitSlop={8} testID="profile-bell">
           <IcBell width={24} height={24} color={colors.textPrimary} />
-          <View style={hs.bellDot} />
+          {/* 하드코딩이던 점을 실제 미읽음 수로 — 0035 */}
+          {unread && <View style={hs.bellDot} />}
         </Pressable>
         <Pressable onPress={onGear} accessibilityRole="button" accessibilityLabel="프로필 관리" hitSlop={8} testID="profile-manage">
           <IcGear width={24} height={24} color={colors.textPrimary} />
@@ -510,19 +546,21 @@ function AnimalHeader({
   posts,
   onOpenCommunal,
   onOpenManage,
-  onOpenConsents,
+  onOpenInbox,
+  unread,
 }: {
   animal: CaredAnimal;
   posts: AnimalPost[];
   onOpenCommunal: () => void;
   onOpenManage: () => void;
-  onOpenConsents: () => void;
+  onOpenInbox: () => void;
+  unread: boolean;
 }) {
   const avatarPath =
     posts.find((p) => p.post_media[0]?.media_type === 'image')?.post_media[0]?.storage_path ?? null;
   return (
     <View style={hs.header}>
-      <TopBar onBell={onOpenConsents} onGear={onOpenManage} />
+      <TopBar onBell={onOpenInbox} onGear={onOpenManage} unread={unread} />
       <View style={[hs.avatarFrame, hs.avatarFrameAnimal]}>
         {avatarPath ? (
           <Image source={{ uri: MEDIA_BASE + avatarPath }} style={hs.avatarImg} />
@@ -573,7 +611,8 @@ function ProfileHeader({
   tab,
   onTabChange,
   onOpenManage,
-  onOpenConsents,
+  onOpenInbox,
+  unread,
 }: {
   activePet: Pet | null;
   level: { xp: number; level: number } | null;
@@ -582,7 +621,8 @@ function ProfileHeader({
   tab: 'posts' | 'friends';
   onTabChange: (t: 'posts' | 'friends') => void;
   onOpenManage: () => void;
-  onOpenConsents: () => void;
+  onOpenInbox: () => void;
+  unread: boolean;
 }) {
   const isMemorial = activePet?.status === 'memorial';
   const xp = level?.xp ?? 0;
@@ -590,7 +630,7 @@ function ProfileHeader({
   const firstBadge = badges[0];
   return (
     <View style={hs.header}>
-      <TopBar onBell={onOpenConsents} onGear={onOpenManage} />
+      <TopBar onBell={onOpenInbox} onGear={onOpenManage} unread={unread} />
       {activePet ? (
         <>
           <View style={hs.avatarFrame}>

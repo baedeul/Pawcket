@@ -647,6 +647,16 @@ PRD v2.3 전면 리디자인(시안 15장: 크림 배경·딥그린·코랄·민
 | ⑥ 펫 2/3 | "2 / 3" + 진행바, "함께할 친구를 소개해주세요", 카드: 아바타 원 + 코랄 카메라 배지(`onboarding-pet-avatar`), 이름, 강아지/고양이 세그먼트(`onboarding-species-*`, radio selected), handle·품종·소개 필드; "나중에 프로필에서 언제든 수정할 수 있어요"; CTA "다음으로"; "나중에 등록할게요" | 기존 검증·제출 로직 동일(`onboarding-pet-submit/-skip`) |
 | 준비 3/3 | 진행바 100% + 발자국 원 + "준비 완료!" + CTA "첫 미션 하러 가기" / "친구들 구경하기" | `onboarding-ready`, `onboarding-ready-start/-explore` |
 
+#### 5.6.8 알림함 (2026-08-25, 0035 — 종 아이콘 재배선)
+
+프로필 탭 종(`profile-bell`)은 동의 관리가 아니라 **알림함**을 연다(동의 진입은 기어 → 알림 설정·보호자 설정 → 동의 관리로 유지, 흐름 03 무영향). 배지 점은 하드코딩에서 실제 미읽음 수(`['notifications-unread']`)로 바뀌었다.
+
+- **저장소**: `public.notifications` (0035) — 계정 축(`recipient_user_id`), category `like·comment·follow·invite_accepted`(확장형), `actor_pet_id`/`target_pet_id`/`post_id`/`body_preview`/`read_at`/`pushed_at`(향후 푸시 소비 마커). 쓰기는 definer 트리거(`tg_notify_{like,comment,follow}` — 보호자 전원 fan-out, 자기반응 억제(0025 술어), 길동물 게시물 skip)와 `accept_invite` 재정의(수신자=초대자)뿐 — INSERT/UPDATE/DELETE는 authenticated에서 명시 revoke(0009 default privileges 차단). 읽기 RLS는 수신자 본인 + 차단 양방향 필터(read-time — 배지 카운트와 목록이 같은 정책). dedupe unique로 언좋아요→재좋아요 재알림 없음. 읽음은 `mark_notifications_read(p_before)` RPC.
+- **화면**: `NotificationInboxScreen` — ChallengeListScreen 뼈대(Modal>SwipeBack>Screen>ScreenHeader "알림">FlatList), keyset 무한 스크롤(PAGE_SIZE 20). 행 카피: `{펫}님이 회원님의 게시물을 좋아해요` / `…댓글을 남겼어요: "{80자 미리보기}"` / `…{내 펫}님을 팔로우하기 시작했어요` / `새 가족이 {내 펫}의 보호자로 함께하게 됐어요`. 상대시간은 `domain/relative-time.ts`(순수 함수, vitest 8). 탭스루는 like/comment → `CommentsModal(post_id)`, follow/invite → `PetPublicProfileModal` — **인박스 Modal 안에 children으로 중첩**(iOS 형제 Modal 미표시 함정). 열람 시 첫 페이지 최신 `created_at`까지 읽음 처리 후 배지만 무효화(목록의 미읽음 점은 이번 세션 유지).
+- **서비스**: `notification-service.ts` — actor 표시는 **2단계 조회**(`pet_public_profiles .in('id', …)` 병합 — pets embed는 RLS로 남의 펫 null, 뷰는 FK 힌트 불가). `unreadCount`는 테이블 count(RLS 동일 적용).
+- **testID**: `profile-bell`(재용도) · `notification-inbox` · `notification-inbox-back` · `notification-empty` · `notification-row-{id}`.
+- **검증**: pgTAP 24(16 ok — fan-out·자기반응·RLS·직접쓰기 42501·차단 소급·dedupe·mark_read), 흐름 16(빈 상태 — 단일 계정 하네스라 인박스는 결정적으로 비어 있음; 채워진 상태는 pgTAP·시뮬레이터 시드 실측).
+
 ### 5.7 E2E testID 계약 표
 
 코드가 고정한 선택자 목록. **★ = 현재 `.maestro/flows/*.yaml`이 `id:`로 단언하는 것**(변경 시 흐름 동시 수정), 무표시 = 코드에 있으나 흐름이 아직 쓰지 않는 것(placeholder·라벨 텍스트로 탭하거나 미검증 — 예: 댓글 입력은 placeholder "따뜻한 댓글을 남겨주세요"로 탭). 흐름 03은 `SWITCH_ID`, 02·06은 `CARD_ID` 변수로 같은 id를 주입한다.
