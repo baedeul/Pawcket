@@ -83,6 +83,23 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     id: 'onboarding-login-submit'
 
+# 로컬 GoTrue가 간헐적으로 /otp에 10초 타임아웃(504)을 낸다 (README '간헐 504' 항목).
+# 실패 알림이 뜨면 닫고 다시 제출한다 — 앱 경로는 그대로, 흐름만 재시도.
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          when:
+            visible: '로그인 실패'
+          commands:
+            - tapOn: '확인'
+            - tapOn:
+                id: 'onboarding-login-submit'
+      - extendedWaitUntil:
+          visible:
+            id: 'onboarding-otp-input'
+          timeout: 20000
+
 - assertVisible:
     id: 'onboarding-otp-input'
 # 코드 확인(2/2) 화면의 재전송 타이머·스팸함 안내 (H-49 — OnboardingScreen VerifyPhase)
@@ -108,21 +125,36 @@ appId: ${MAESTRO_APP_ID}
 # tapOn 직후 포커스가 잡히기 전에 inputText가 나가면 Maestro는 COMPLETED로 보고하지만
 # 값은 비어 있다(실행으로 확인). 대기를 늘려 추측하는 대신 값을 확인하고 실패 시 다시 친다.
 # eraseText는 부분 입력이 남았을 때 이어 붙는 것을 막는다.
-# 키보드는 hideKeyboard 대신 제목 탭으로 닫는다 — iOS 기본 키보드에서 dismiss가 실패한다.
+# 생년월일은 타이핑이 아니라 연·월·일 드롭다운이다 (2026-08-24 시안).
+# 2010년은 시트 첫 화면(올해-14부터 내림차순)에 보여서 스크롤이 필요 없다.
 - assertVisible:
-    id: 'onboarding-birthdate-input'
-- retry:
-    maxRetries: 3
-    commands:
-      - tapOn:
-          id: 'onboarding-birthdate-input'
-      - eraseText
-      - inputText: '2000-01-01'
-      - assertVisible:
-          id: 'onboarding-birthdate-input'
-          text: '2000-01-01'
+    id: 'onboarding-birth-year'
 - tapOn:
-    id: 'onboarding-profile-title'
+    id: 'onboarding-birth-year'
+- extendedWaitUntil:
+    visible:
+      id: 'birth-year-2010'
+    timeout: 10000
+- tapOn:
+    id: 'birth-year-2010'
+- tapOn:
+    id: 'onboarding-birth-month'
+- extendedWaitUntil:
+    visible:
+      id: 'birth-month-1'
+    timeout: 10000
+- tapOn:
+    id: 'birth-month-1'
+- tapOn:
+    id: 'onboarding-birth-day'
+- extendedWaitUntil:
+    visible:
+      id: 'birth-day-1'
+    timeout: 10000
+- tapOn:
+    id: 'birth-day-1'
+- assertVisible: '2010년'
+- assertVisible: '1월'
 
 - retry:
     maxRetries: 3

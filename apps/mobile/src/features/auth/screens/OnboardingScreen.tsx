@@ -11,7 +11,7 @@
 // `onboarding-login-submit` → `onboarding-otp-input` → `onboarding-login-submit`, 키보드
 // 내리기용 탭 대상 `onboarding-title`은 메인·코드 확인 양쪽 제목이 함께 가진다.
 // Pet Setup은 create_pet RPC가 기본 루틴 5종을 시드하므로 완료 즉시 오늘 탭이 채워진다.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -31,12 +31,12 @@ import { useActivePet } from '@/features/pets/active-pet-context';
 import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { isValidHandle, suggestHandle } from '@/domain/pet-handle';
 import { Screen } from '@/components/Screen';
-import { PillButton } from '@/components/ui';
+import { BottomSheet, PillButton } from '@/components/ui';
 import {
   IcArrowLeft,
   IcCamera,
   IcCheck,
-  IcChevronRight,
+  IcChevronDown,
   IcClose,
   IcMail,
   IcPaw,
@@ -503,17 +503,22 @@ function StepTopBar({ onBack, label, backTestID }: { onBack?: () => void; label:
   );
 }
 
-function ProgressBar({ value }: { value: number }) {
+/** "1/3" 라벨 + 진행바 한 줄 (2026-08-24 시안) */
+function StepProgress({ step }: { step: 1 | 2 | 3 }) {
   return (
-    <View style={styles.progressTrack}>
-      <View style={[styles.progressFill, { width: `${Math.round(value * 100)}%` }]} />
+    <View style={styles.progressRow}>
+      <Text style={styles.stepLabel}>{step}/3</Text>
+      <View style={[styles.progressTrack, styles.progressTrackRow]}>
+        <View style={[styles.progressFill, { width: `${Math.round((step / 3) * 100)}%` }]} />
+      </View>
     </View>
   );
 }
 
+
 // ───────────────────────────── 약관·프로필 ─────────────────────────────
 
-function CheckBox({
+function Toggle({
   checked,
   onChange,
   testID,
@@ -528,15 +533,16 @@ function CheckBox({
     <Pressable
       onPress={() => onChange(!checked)}
       hitSlop={8}
-      style={[styles.checkbox, checked && styles.checkboxOn]}
+      style={[styles.toggle, checked && styles.toggleOn]}
       testID={testID}
       // role=switch: iOS가 값을 "1"/"0"으로 노출해 E2E(Maestro)의 `checked` 단언이 그대로 통한다.
-      // role=checkbox는 "checkbox, checked" 문자열이라 도구가 상태를 못 읽는다(흐름 01 계약).
       accessibilityRole="switch"
       accessibilityState={{ checked }}
       accessibilityLabel={accessibilityLabel}
     >
-      {checked && <IcCheck width={16} height={16} color="#ffffff" />}
+      <View style={[styles.toggleKnob, checked && styles.toggleKnobOn]}>
+        {checked && <IcCheck width={13} height={13} color={colors.primary} />}
+      </View>
     </Pressable>
   );
 }
@@ -558,49 +564,159 @@ function ConsentRow({
 }) {
   return (
     <View style={styles.consentRow}>
-      <CheckBox
+      {/* 문서가 있는 행은 라벨 탭 = 전문 보기, 토글은 스위치로만 — 실수 동의를 줄인다 */}
+      <Pressable
+        style={styles.consentLabelWrap}
+        onPress={() => (url ? void Linking.openURL(url) : onChange(!checked))}
+        accessibilityRole={url ? 'link' : 'button'}
+        accessibilityLabel={url ? `${label} 전문 보기` : label}
+      >
+        <Text style={styles.consentText}>
+          {label} <Text style={required ? styles.consentTagRequired : styles.consentTag}>[{required ? '필수' : '선택'}]</Text>
+        </Text>
+      </Pressable>
+      <Toggle
         checked={checked}
         onChange={onChange}
         testID={testID}
         accessibilityLabel={`${label} (${required ? '필수' : '선택'})`}
       />
-      <Pressable style={styles.consentLabelWrap} onPress={() => onChange(!checked)}>
-        <Text style={styles.consentText}>
-          <Text style={styles.consentTag}>({required ? '필수' : '선택'}) </Text>
-          {label}
-        </Text>
-      </Pressable>
-      {url && (
-        <Pressable
-          onPress={() => void Linking.openURL(url)}
-          hitSlop={8}
-          accessibilityRole="link"
-          accessibilityLabel={`${label} 전문 보기`}
-        >
-          <IcChevronRight width={20} height={20} color={colors.textSecondary} />
-        </Pressable>
-      )}
     </View>
   );
 }
 
-function Field({
-  label,
-  children,
+/** 연·월·일 선택 시트 — 네이티브 피커 의존성 없이 BottomSheet + 스크롤 목록 */
+function PickerSheet({
+  visible,
+  title,
+  options,
+  selected,
+  onSelect,
+  onClose,
+  testID,
 }: {
-  label: string;
-  children: ReactNode;
+  visible: boolean;
+  title: string;
+  options: { value: number; label: string; testID: string }[];
+  selected: number | null;
+  onSelect: (value: number) => void;
+  onClose: () => void;
+  testID: string;
 }) {
   return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      {children}
-    </View>
+    <BottomSheet visible={visible} onClose={onClose} testID={testID}>
+      <Text style={styles.pickerTitle}>{title}</Text>
+      <ScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
+        {options.map((o) => (
+          <Pressable
+            key={o.value}
+            style={[styles.pickerRow, selected === o.value && styles.pickerRowOn]}
+            onPress={() => {
+              onSelect(o.value);
+              onClose();
+            }}
+            testID={o.testID}
+            accessibilityRole="button"
+            accessibilityState={{ selected: selected === o.value }}
+            accessibilityLabel={o.label}
+          >
+            <Text style={[styles.pickerRowText, selected === o.value && styles.pickerRowTextOn]}>
+              {o.label}
+            </Text>
+            {selected === o.value && <IcCheck width={18} height={18} color={colors.primaryDeep} />}
+          </Pressable>
+        ))}
+      </ScrollView>
+    </BottomSheet>
   );
 }
 
+/** 생년월일 — 하이픈 타이핑 대신 년·월·일 드롭다운 (2026-08-24 시안) */
+function BirthdateSelect({
+  year,
+  month,
+  day,
+  onChange,
+}: {
+  year: number | null;
+  month: number | null;
+  day: number | null;
+  onChange: (next: { year: number | null; month: number | null; day: number | null }) => void;
+}) {
+  const [open, setOpen] = useState<'year' | 'month' | 'day' | null>(null);
+  // 만 14세 이상만 가입 — 올해-14부터 노출해 무의미한 선택지를 줄인다
+  const maxYear = new Date().getFullYear() - 14;
+  const years = Array.from({ length: maxYear - 1930 + 1 }, (_, i) => maxYear - i);
+  const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  const dayCount = year != null && month != null ? new Date(year, month, 0).getDate() : 31;
+  const days = Array.from({ length: dayCount }, (_, i) => i + 1);
+
+  const pill = (
+    key: 'year' | 'month' | 'day',
+    value: number | null,
+    unit: string,
+    testID: string,
+    flex: number,
+  ) => (
+    <Pressable
+      style={[styles.birthPill, { flex }]}
+      onPress={() => setOpen(key)}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={value != null ? `${value}${unit}` : `${unit} 선택`}
+    >
+      <Text style={[styles.birthPillText, value == null && styles.birthPillPlaceholder]}>
+        {value != null ? `${value}${unit}` : unit}
+      </Text>
+      <IcChevronDown width={16} height={16} color={colors.textSecondary} />
+    </Pressable>
+  );
+
+  return (
+    <>
+      <View style={styles.birthRow}>
+        {pill('year', year, '년', 'onboarding-birth-year', 1.4)}
+        {pill('month', month, '월', 'onboarding-birth-month', 1)}
+        {pill('day', day, '일', 'onboarding-birth-day', 1)}
+      </View>
+      <PickerSheet
+        visible={open === 'year'}
+        title="태어난 해"
+        options={years.map((y) => ({ value: y, label: `${y}년`, testID: `birth-year-${y}` }))}
+        selected={year}
+        onSelect={(y) => onChange({ year: y, month, day })}
+        onClose={() => setOpen(null)}
+        testID="birth-year-sheet"
+      />
+      <PickerSheet
+        visible={open === 'month'}
+        title="월"
+        options={months.map((m) => ({ value: m, label: `${m}월`, testID: `birth-month-${m}` }))}
+        selected={month}
+        onSelect={(m) => onChange({ year, month: m, day: day != null && year != null && day > new Date(year, m, 0).getDate() ? null : day })}
+        onClose={() => setOpen(null)}
+        testID="birth-month-sheet"
+      />
+      <PickerSheet
+        visible={open === 'day'}
+        title="일"
+        options={days.map((d) => ({ value: d, label: `${d}일`, testID: `birth-day-${d}` }))}
+        selected={day}
+        onSelect={(d) => onChange({ year, month, day: d })}
+        onClose={() => setOpen(null)}
+        testID="birth-day-sheet"
+      />
+    </>
+  );
+}
+
+
 function ProfileStep({ onDone }: { onDone: () => void }) {
-  const [birthdate, setBirthdate] = useState(''); // YYYY-MM-DD
+  const [birth, setBirth] = useState<{ year: number | null; month: number | null; day: number | null }>({
+    year: null,
+    month: null,
+    day: null,
+  });
   const [handle, setHandle] = useState('');
   const [handleHint, setHandleHint] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState('');
@@ -609,14 +725,6 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
   const [consentMediaAi, setConsentMediaAi] = useState(false);
   const [consentMarketing, setConsentMarketing] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  const all = agreeTos && agreePrivacy && consentMediaAi && consentMarketing;
-  const setAll = (v: boolean) => {
-    setAgreeTos(v);
-    setAgreePrivacy(v);
-    setConsentMediaAi(v);
-    setConsentMarketing(v);
-  };
 
   // 프로필 handle 실시간 가용성 힌트 (Design §5.3 / gap C-25) — pets·community_animals와
   // 같은 네임스페이스를 check_handle이 이미 양방향으로 본다(PetStep과 동일 함수 재사용).
@@ -636,11 +744,11 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
   };
 
   const submit = async () => {
-    const parsed = new Date(birthdate);
-    if (Number.isNaN(parsed.getTime())) {
-      Alert.alert('생년월일을 확인해 주세요');
+    if (birth.year == null || birth.month == null || birth.day == null) {
+      Alert.alert('생년월일을 선택해 주세요');
       return;
     }
+    const parsed = new Date(birth.year, birth.month - 1, birth.day);
     if (!isOldEnough(parsed)) {
       Alert.alert('가입 불가', 'Pawcket은 만 14세 이상만 이용할 수 있어요.');
       return;
@@ -670,28 +778,42 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
 
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <StepTopBar label="1 / 3" />
-      <View style={[styles.hero, styles.heroCompact]}>
-        <View style={styles.heroText}>
-          <Text style={styles.title} testID="onboarding-profile-title">
-            Pawcket에 오신 걸{'\n'}환영해요
-          </Text>
-          <Text style={styles.subtitle}>시작하기 전에 필요한 약관과{'\n'}프로필을 확인해 주세요</Text>
-        </View>
-        <Image source={HERO_PETS} style={[styles.heroArt, styles.heroArtSmall]} resizeMode="contain" accessible={false} />
-      </View>
+      <StepProgress step={1} />
+      <Text style={[styles.title, styles.stepTitle]} testID="onboarding-profile-title">
+        프로필 만들기
+      </Text>
 
-      <View style={styles.card}>
-        <View style={styles.consentRow}>
-          <CheckBox checked={all} onChange={setAll} accessibilityLabel="전체 동의" testID="onboarding-consent-all" />
-          <Pressable style={styles.consentLabelWrap} onPress={() => setAll(!all)}>
-            <Text style={styles.consentAllText}>전체 동의</Text>
-          </Pressable>
-        </View>
-        <View style={styles.cardDivider} />
+      <BirthdateSelect year={birth.year} month={birth.month} day={birth.day} onChange={setBirth} />
+      <TextInput
+        style={styles.formPill}
+        placeholder="핸들 (@handle)"
+        placeholderTextColor={colors.textDisabled}
+        autoCapitalize="none"
+        autoCorrect={false}
+        value={handle}
+        onChangeText={(next) => {
+          setHandle(next);
+          setHandleHint(null);
+        }}
+        onEndEditing={() => void checkHandleAvailability()}
+        testID="onboarding-handle-input"
+        accessibilityLabel="핸들"
+      />
+      {handleHint && <Text style={styles.hint}>{handleHint}</Text>}
+      <TextInput
+        style={styles.formPill}
+        placeholder="표시 이름"
+        placeholderTextColor={colors.textDisabled}
+        value={displayName}
+        onChangeText={setDisplayName}
+        testID="onboarding-displayname-input"
+        accessibilityLabel="표시 이름"
+      />
+
+      <View style={styles.consentBlock}>
         <ConsentRow
           required
-          label="이용약관 동의"
+          label="서비스 이용약관 동의"
           checked={agreeTos}
           onChange={setAgreeTos}
           testID="onboarding-consent-tos"
@@ -699,7 +821,7 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
         />
         <ConsentRow
           required
-          label="개인정보 처리방침 동의"
+          label="개인정보 수집·이용 동의"
           checked={agreePrivacy}
           onChange={setAgreePrivacy}
           testID="onboarding-consent-privacy"
@@ -707,71 +829,27 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
         />
         <ConsentRow
           required={false}
-          label="사진·영상 AI 분석"
+          label="사진·영상의 서버 전송 및 AI 분석"
           checked={consentMediaAi}
           onChange={setConsentMediaAi}
           testID="onboarding-consent-media-ai"
         />
         <ConsentRow
           required={false}
-          label="혜택 및 소식 받기"
+          label="마케팅 정보 수신"
           checked={consentMarketing}
           onChange={setConsentMarketing}
           testID="onboarding-consent-marketing"
         />
       </View>
-      <Text style={styles.hintCenter}>동의는 설정에서 언제든 변경할 수 있어요. 위치 동의는 발견 탭에서 따로 받아요.</Text>
+      <Text style={styles.hintCenter}>필수 약관은 라벨을 누르면 전문을 볼 수 있어요. 위치 동의는 발견 탭에서 따로 받아요.</Text>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitleSmall}>프로필</Text>
-        <Field label="생년월일 (YYYY-MM-DD) · 만 14세 이상">
-          <TextInput
-            style={styles.fieldInput}
-            placeholder="2000-01-01"
-            placeholderTextColor={colors.textDisabled}
-            value={birthdate}
-            onChangeText={setBirthdate}
-            testID="onboarding-birthdate-input"
-            accessibilityLabel="생년월일"
-          />
-        </Field>
-        <Field label="핸들">
-          <TextInput
-            style={styles.fieldInput}
-            placeholder="handle"
-            placeholderTextColor={colors.textDisabled}
-            autoCapitalize="none"
-            autoCorrect={false}
-            value={handle}
-            onChangeText={(next) => {
-              setHandle(next);
-              setHandleHint(null);
-            }}
-            onEndEditing={() => void checkHandleAvailability()}
-            testID="onboarding-handle-input"
-            accessibilityLabel="핸들"
-          />
-        </Field>
-        {handleHint && <Text style={styles.hint}>{handleHint}</Text>}
-        <Field label="표시 이름">
-          <TextInput
-            style={styles.fieldInput}
-            placeholder="몽이 보호자"
-            placeholderTextColor={colors.textDisabled}
-            value={displayName}
-            onChangeText={setDisplayName}
-            testID="onboarding-displayname-input"
-            accessibilityLabel="표시 이름"
-          />
-        </Field>
-      </View>
-
+      <View style={{ flex: 1 }} />
       <PillButton
-        title={busy ? '저장 중…' : '동의하고 시작하기'}
+        title={busy ? '저장 중…' : '다음'}
         disabled={busy}
         onPress={() => void submit()}
         testID="onboarding-profile-submit"
-        style={styles.ctaCoralRing}
       />
     </ScrollView>
   );
@@ -855,109 +933,98 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
 
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <Text style={[styles.stepLabel, styles.centered]}>2 / 3</Text>
-      <ProgressBar value={2 / 3} />
-      <Text style={[styles.title, styles.centered]} testID="onboarding-pet-title">
-        함께할 친구를 소개해주세요
+      <StepProgress step={2} />
+      <Text style={[styles.title, styles.stepTitle]} testID="onboarding-pet-title">
+        우리 아이를 소개해 주세요
       </Text>
-      <Text style={[styles.subtitle, styles.centered]}>맞춤 미션과 기록을 준비할게요</Text>
 
-      <View style={styles.card}>
+      {/* 사진: 미리보기 타일 + 추가 타일 (시안) */}
+      <View style={styles.photoRow}>
+        <View style={styles.photoPreview}>
+          {avatarUri && <Image source={{ uri: avatarUri }} style={styles.photoPreviewImg} />}
+        </View>
         <Pressable
           onPress={pickAvatar}
           testID="onboarding-pet-avatar"
           accessibilityRole="button"
           accessibilityLabel="프로필 사진 선택"
-          style={styles.avatarWrap}
+          style={styles.photoAdd}
         >
-          {avatarUri ? (
-            <Image source={{ uri: avatarUri }} style={styles.avatar} />
-          ) : (
-            <View style={styles.avatar} />
-          )}
-          <View style={styles.avatarBadge}>
-            <IcCamera width={18} height={18} color="#ffffff" />
-          </View>
+          <IcCamera width={28} height={28} color={colors.primaryDeep} />
+          <Text style={styles.photoAddText}>프로필 사진 추가</Text>
         </Pressable>
-
-        <Field label="이름">
-          <TextInput
-            style={styles.fieldInput}
-            placeholder="몽이"
-            placeholderTextColor={colors.textDisabled}
-            value={name}
-            onChangeText={onNameChange}
-            testID="onboarding-pet-name-input"
-            accessibilityLabel="반려동물 이름"
-          />
-        </Field>
-
-        <View style={styles.segment}>
-          {(['dog', 'cat'] as const).map((s) => (
-            <Pressable
-              key={s}
-              style={[styles.segmentItem, species === s && styles.segmentItemOn]}
-              onPress={() => setSpecies(s)}
-              testID={`onboarding-species-${s}`}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: species === s }}
-              accessibilityLabel={s === 'dog' ? '강아지' : '고양이'}
-            >
-              <Text style={[styles.segmentText, species === s && styles.segmentTextOn]}>
-                {s === 'dog' ? '강아지' : '고양이'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <Field label="Pawcket ID (@handle) · 비워두면 자동으로 만들어져요">
-          <TextInput
-            style={styles.fieldInput}
-            placeholder="choco"
-            placeholderTextColor={colors.textDisabled}
-            autoCapitalize="none"
-            autoCorrect={false}
-            value={handle}
-            onChangeText={(next) => {
-              setHandleTouched(true);
-              setHandle(next.toLowerCase());
-              setHandleHint(null);
-            }}
-            onEndEditing={() => void checkHandleAvailability()}
-            testID="onboarding-pet-handle-input"
-            accessibilityLabel="펫 handle"
-          />
-        </Field>
-        {handleHint && <Text style={styles.hint}>{handleHint}</Text>}
-
-        <Field label="품종 (선택)">
-          <TextInput
-            style={styles.fieldInput}
-            placeholder="골든리트리버"
-            placeholderTextColor={colors.textDisabled}
-            value={breed}
-            onChangeText={setBreed}
-            testID="onboarding-pet-breed-input"
-            accessibilityLabel="품종"
-          />
-        </Field>
-        <Field label="한 줄 소개 (선택)">
-          <TextInput
-            style={styles.fieldInput}
-            placeholder="산책을 세상에서 제일 좋아해요"
-            placeholderTextColor={colors.textDisabled}
-            value={bio}
-            onChangeText={setBio}
-            maxLength={200}
-            testID="onboarding-pet-bio-input"
-            accessibilityLabel="한 줄 소개"
-          />
-        </Field>
       </View>
 
-      <Text style={styles.hintCenter}>나중에 프로필에서 언제든 수정할 수 있어요</Text>
+      <TextInput
+        style={styles.formPill}
+        placeholder="이름"
+        placeholderTextColor={colors.textDisabled}
+        value={name}
+        onChangeText={onNameChange}
+        testID="onboarding-pet-name-input"
+        accessibilityLabel="반려동물 이름"
+      />
+      <TextInput
+        style={styles.formPill}
+        placeholder="Pawcket ID (@handle) — 비워두면 자동 생성"
+        placeholderTextColor={colors.textDisabled}
+        autoCapitalize="none"
+        autoCorrect={false}
+        value={handle}
+        onChangeText={(next) => {
+          setHandleTouched(true);
+          setHandle(next.toLowerCase());
+          setHandleHint(null);
+        }}
+        onEndEditing={() => void checkHandleAvailability()}
+        testID="onboarding-pet-handle-input"
+        accessibilityLabel="펫 handle"
+      />
+      {handleHint && <Text style={styles.hint}>{handleHint}</Text>}
+
+      <View style={styles.speciesRow}>
+        {(['dog', 'cat'] as const).map((sp) => (
+          <Pressable
+            key={sp}
+            style={[styles.speciesPill, species === sp && styles.speciesPillOn]}
+            onPress={() => setSpecies(sp)}
+            testID={`onboarding-species-${sp}`}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: species === sp }}
+            accessibilityLabel={sp === 'dog' ? '강아지' : '고양이'}
+          >
+            <View style={[styles.radioDot, species === sp && styles.radioDotOn]} />
+            <Text style={[styles.speciesPillText, species === sp && styles.speciesPillTextOn]}>
+              {sp === 'dog' ? '강아지 🐶' : '고양이 🐱'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <TextInput
+        style={styles.formPill}
+        placeholder="품종 (선택)"
+        placeholderTextColor={colors.textDisabled}
+        value={breed}
+        onChangeText={setBreed}
+        testID="onboarding-pet-breed-input"
+        accessibilityLabel="품종"
+      />
+      <TextInput
+        style={[styles.formPill, styles.formPillMulti]}
+        placeholder="한 줄 소개 (선택)"
+        placeholderTextColor={colors.textDisabled}
+        value={bio}
+        onChangeText={setBio}
+        maxLength={200}
+        multiline
+        testID="onboarding-pet-bio-input"
+        accessibilityLabel="한 줄 소개"
+      />
+
+      <View style={{ flex: 1 }} />
       <PillButton
-        title={busy ? '등록 중…' : '다음으로'}
+        title={busy ? '등록 중…' : '등록하고 다음'}
         disabled={busy}
         onPress={() => void submit()}
         testID="onboarding-pet-submit"
@@ -984,33 +1051,27 @@ function ReadyStep({
   onStart: (initialTab: OnboardingExit) => void;
 }) {
   return (
-    <View style={[styles.container, styles.readyContainer]} testID="onboarding-ready">
-      <Text style={[styles.stepLabel, styles.centered]}>3 / 3</Text>
-      <ProgressBar value={1} />
-      <View style={styles.readyBlob}>
-        <IcPaw width={56} height={56} color={colors.primary} />
+    <View style={styles.container} testID="onboarding-ready">
+      <StepProgress step={3} />
+      <View style={styles.readyBody}>
+        <Text style={[styles.title, styles.centered]}>준비 완료!</Text>
+        <Image source={HERO_PETS} style={styles.readyArt} resizeMode="contain" accessible={false} />
+        <Text style={[styles.subtitle, styles.centered]}>
+          {petName
+            ? `${petName}의 프로필과 기본 미션이 준비됐어요.\n첫 미션을 완료하고 친구를 만나보세요.`
+            : '프로필 탭에서 반려동물을 등록하면\n프로필과 맞춤 미션이 준비돼요.'}
+        </Text>
       </View>
-      <Text style={[styles.title, styles.centered]}>준비 완료!</Text>
-      <Text style={[styles.subtitle, styles.centered]}>
-        {petName
-          ? `${petName}의 프로필과 기본 미션이 준비됐어요.\n첫 미션을 완료하고 친구를 만나보세요.`
-          : '프로필 탭에서 반려동물을 등록하면\n프로필과 맞춤 미션이 준비돼요.'}
-      </Text>
       {/* KPI 퍼널 시작 분기 (Design v2.0 §5.3) — testID는 기존 E2E 흐름 01과 호환 */}
+      <PillButton title="첫 미션 하러 가기" onPress={() => onStart('오늘')} testID="onboarding-ready-start" />
       <PillButton
-        title="첫 미션 하러 가기"
-        onPress={() => onStart('오늘')}
-        testID="onboarding-ready-start"
-        style={{ alignSelf: 'stretch' }}
-      />
-      <Pressable
+        title="친구들 구경하기"
+        tone="outline"
         onPress={() => onStart('홈')}
         testID="onboarding-ready-explore"
-        accessibilityRole="button"
         accessibilityLabel="친구들 구경하기"
-      >
-        <Text style={styles.skip}>친구들 구경하기</Text>
-      </Pressable>
+        style={{ marginTop: 10 }}
+      />
     </View>
   );
 }
@@ -1316,6 +1377,131 @@ const styles = StyleSheet.create({
   segmentItemOn: { backgroundColor: colors.primaryDeep },
   segmentText: { fontSize: 15, fontFamily: fonts.medium, color: colors.textSecondary },
   segmentTextOn: { color: '#ffffff', fontFamily: fonts.bold },
+
+  // 진행 표시 — "1/3" 라벨 + 바 한 줄 (시안)
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, marginBottom: 4 },
+  progressTrackRow: { flex: 1, marginHorizontal: 0, marginBottom: 0 },
+  stepTitle: { marginTop: 18, marginBottom: 14 },
+
+  // 시안형 입력 알약 — 흰 배경 + 크림 테두리, 라운드 14
+  formPill: {
+    borderWidth: 1.5,
+    borderColor: colors.cardBorder,
+    borderRadius: 14,
+    backgroundColor: colors.card,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    fontFamily: fonts.medium,
+    color: colors.textPrimary,
+    marginTop: 10,
+  },
+  formPillMulti: { minHeight: 76, textAlignVertical: 'top' },
+
+  // 생년월일 드롭다운
+  birthRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  birthPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1.5,
+    borderColor: colors.cardBorder,
+    borderRadius: 14,
+    backgroundColor: colors.card,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  birthPillText: { fontSize: 16, fontFamily: fonts.medium, color: colors.textPrimary },
+  birthPillPlaceholder: { color: colors.textDisabled },
+  pickerTitle: { fontSize: 17, fontFamily: fonts.bold, color: colors.textPrimary, marginBottom: 8, textAlign: 'center' },
+  pickerList: { maxHeight: 380 },
+  pickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+  },
+  pickerRowOn: { backgroundColor: colors.surfaceGreen },
+  pickerRowText: { fontSize: 16, fontFamily: fonts.regular, color: colors.textPrimary },
+  pickerRowTextOn: { fontFamily: fonts.bold, color: colors.primaryDeep },
+
+  // 동의 스위치
+  consentBlock: { marginTop: 16 },
+  consentTagRequired: { fontFamily: fonts.bold, color: colors.primaryDeep },
+  toggle: {
+    width: 46,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.cardBorder,
+    padding: 3,
+    justifyContent: 'center',
+  },
+  toggleOn: { backgroundColor: colors.primary },
+  toggleKnob: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toggleKnobOn: { alignSelf: 'flex-end' },
+
+  // 펫 사진 타일
+  photoRow: { flexDirection: 'row', gap: 12, marginTop: 4, marginBottom: 4 },
+  photoPreview: {
+    flex: 1,
+    aspectRatio: 1.15,
+    borderRadius: 16,
+    backgroundColor: colors.cardSoft,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    overflow: 'hidden',
+  },
+  photoPreviewImg: { width: '100%', height: '100%' },
+  photoAdd: {
+    flex: 1,
+    aspectRatio: 1.15,
+    borderRadius: 16,
+    backgroundColor: colors.surfaceGreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  photoAddText: { fontSize: 13, fontFamily: fonts.bold, color: colors.primaryDeep },
+
+  // 종 선택 — 라디오 점 + 이모지 알약 (시안)
+  speciesRow: { flexDirection: 'row', gap: 10, marginTop: 12, marginBottom: 2 },
+  speciesPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
+  },
+  speciesPillOn: { borderColor: colors.primaryDeep, backgroundColor: colors.surfaceGreen },
+  speciesPillText: { fontSize: 15, fontFamily: fonts.medium, color: colors.textSecondary },
+  speciesPillTextOn: { color: colors.primaryDeep, fontFamily: fonts.bold },
+  radioDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
+  },
+  radioDotOn: { borderColor: colors.primaryDeep, backgroundColor: colors.primaryDeep },
+
+  // 준비 완료
+  readyBody: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
+  readyArt: { width: 220, height: 232 },
 
   skip: {
     textAlign: 'center',

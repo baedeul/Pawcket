@@ -633,6 +633,8 @@ PRD v2.3 전면 리디자인(시안 15장: 크림 배경·딥그린·코랄·민
 
 #### 5.6.7 로그인·온보딩 (2026-08-23 재디자인 — `features/auth/screens/OnboardingScreen.tsx`)
 
+**2026-08-24 개정(가입 3단계 시안)**: ⑤·⑥·준비 화면을 새 시안으로 교체. 공통: `StepProgress`("N/3" 라벨+진행바 한 줄). ⑤ "프로필 만들기" — **생년월일은 하이픈 타이핑 대신 연·월·일 드롭다운**(`onboarding-birth-{year,month,day}` 알약 → `BottomSheet` 목록 `birth-{year,month,day}-{n}`; 연도는 올해−14부터 내림차순, 만 14세 미만은 선택지에 없다; 네이티브 피커 의존성 없음), 핸들·표시 이름 알약(`formPill`), 동의 4행은 스위치 토글(`Toggle` — role=switch, 필수 행 라벨 탭=전문 보기), CTA "다음". 흐름 01은 2010-01-01을 드롭다운 탭으로 선택한다(첫 화면에 보이는 연도라 스크롤 불필요). ⑥ "우리 아이를 소개해 주세요" — 사진 미리보기+추가 타일 2분할(`onboarding-pet-avatar`), 이름·Pawcket ID 알약, 종은 라디오 점+이모지 알약, 품종·한 줄 소개, CTA "등록하고 다음". 준비(3/3) — 진행바 100%, 일러스트(hero-pets), CTA "첫 미션 하러 가기" + outline "친구들 구경하기"(`onboarding-ready-explore`가 텍스트 링크→outline 알약). 기존 testID 계약은 생년월일 입력(`onboarding-birthdate-input` 삭제 → 드롭다운 3종)만 바뀌었다.
+
 시안 6장("로그인 화면 재디자인 요청")을 한 파일의 단계(phase)로 구현했다. E2E 흐름 01의 testID·단계 계약은 그대로다.
 
 | 화면 | 구성 | 계약·구현 메모 |
