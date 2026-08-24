@@ -180,13 +180,13 @@ describe('signInWithGoogle', () => {
     expect(captureAppError).not.toHaveBeenCalled();
   });
 
-  it('실패 문구에 코드를 붙여 화면만으로 진단할 수 있게 한다', async () => {
+  it('실패 문구에 원시 코드를 붙이지 않는다 — 진단은 cause로 Sentry가 갖는다 (2026-08-24 결정)', async () => {
     googleSignIn.mockRejectedValue(Object.assign(new Error('no play services'), { code: '2' }));
     const service = await loadService(CONFIGURED);
     const result = await service.signInWithGoogle();
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error.message).toContain('(2)');
+    expect(result.error.message).toBe('Google Play 서비스를 사용할 수 없어요.');
     expect(captureAppError).toHaveBeenCalledOnce();
   });
 

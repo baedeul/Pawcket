@@ -52,14 +52,39 @@ export const authService = {
 
   async signInWithEmailOtp(email: string): Promise<Result<void>> {
     const { error } = await supabase.auth.signInWithOtp({ email });
-    if (error) return err('NETWORK', error.message, { cause: error });
+    if (error) {
+      // 서버 원문("Processing this request timed out" 등)은 사용자에게 노출하지 않는다.
+      // 계정 유무도 드러내지 않는다 — 성공/실패 문구 모두 중립 (2026-08-24 결정).
+      const friendly =
+        error.status === 429
+          ? '요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.'
+          : '지금 연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요.';
+      return err('NETWORK', friendly, { cause: error });
+    }
     return ok(undefined);
   },
 
   async verifyEmailOtp(email: string, token: string): Promise<Result<void>> {
     const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
-    if (error) return err('AUTH_REVERIFY', error.message);
+    if (error) return err('AUTH_REVERIFY', '코드가 맞지 않거나 만료됐어요. 다시 확인해 주세요.', { cause: error });
     return ok(undefined);
+  },
+
+  /**
+   * 핸들 형식·가용성·추천안 — 한 번의 RPC (migration 0034).
+   * scope='profile'은 profiles 네임스페이스, 'pet'은 pets+community_animals 공유 네임스페이스.
+   * 프로필 힌트가 check_handle(펫 전용)을 잘못 쓰던 갭의 교정이다.
+   */
+  async handleStatus(
+    handle: string,
+    scope: 'profile' | 'pet',
+  ): Promise<Result<{ valid: boolean; available: boolean; suggestions: string[] }>> {
+    const { data, error } = await supabase.rpc('handle_status', {
+      p_handle: handle,
+      p_scope: scope,
+    });
+    if (error) return err(codeFromRpcHint(error.hint ?? undefined), '확인하지 못했어요.', { cause: error });
+    return ok(data as { valid: boolean; available: boolean; suggestions: string[] });
   },
 
   /** Apple 로그인 사용 가능 여부 — iOS 13+ 실기기·시뮬레이터에서만 true */
@@ -105,7 +130,9 @@ export const authService = {
       token: credential.identityToken,
     });
     if (error) {
-      return reported(err('UNKNOWN', error.message, { cause: error, report: true }));
+      return reported(
+        err('UNKNOWN', 'Apple 로그인에 실패했어요. 다시 시도해 주세요.', { cause: error, report: true }),
+      );
     }
 
     // 토큰 저장 실패가 로그인을 막지는 않는다 — 로그로 남기고 계속 (Design §6.2)
@@ -208,7 +235,9 @@ export const authService = {
 
     const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken });
     if (error) {
-      return reported(err('UNKNOWN', error.message, { cause: error, report: true }));
+      return reported(
+        err('UNKNOWN', 'Google 로그인에 실패했어요. 다시 시도해 주세요.', { cause: error, report: true }),
+      );
     }
     return ok(undefined);
   },
@@ -239,7 +268,16 @@ export const authService = {
     if (error) {
       const code = codeFromRpcHint(error.hint ?? undefined);
       if (code === 'AGE_RESTRICTED') track('age_gate_blocked');
-      return reported(err(code, error.message, { cause: error }));
+      // 원문(duplicate key…, RPC raise 원문)은 노출하지 않는다 — 코드별 안내 문구로 변환
+      const friendly =
+        code === 'HANDLE_TAKEN'
+          ? '이미 사용 중인 아이디예요.'
+          : code === 'AGE_RESTRICTED'
+            ? '만 14세 이상만 가입할 수 있어요.'
+            : code === 'CONSENT_REQUIRED'
+              ? '필수 약관 동의가 필요해요.'
+              : '가입을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.';
+      return reported(err(code, friendly, { cause: error }));
     }
     for (const c of input.consents) {
       track('consent_decided', { type: c.type, granted: c.granted });
@@ -344,7 +382,8 @@ function googleErrorMessage(e: unknown): string {
     code != null && code === googleModule?.statusCodes.PLAY_SERVICES_NOT_AVAILABLE
       ? 'Google Play 서비스를 사용할 수 없어요.'
       : 'Google 로그인에 실패했어요. 다시 시도해 주세요.';
-  return code ? `${base} (${code})` : base;
+  // 원시 코드(SIGN_IN_ERROR 등)는 사용자에게 붙이지 않는다 — cause로 Sentry가 갖는다
+  return base;
 }
 
 /** FunctionsHttpError.context(Response)에서 JSON 본문을 꺼낸다. 실패하면 undefined. */

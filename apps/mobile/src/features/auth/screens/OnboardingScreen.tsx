@@ -547,6 +547,66 @@ function Toggle({
   );
 }
 
+type HandleCheck =
+  | { status: 'idle' | 'checking' | 'invalid' | 'available' }
+  | { status: 'taken'; suggestions: string[] };
+
+/**
+ * 핸들 인라인 안내 — 팝업·토스트 대신 입력창 바로 아래 (2026-08-24 결정).
+ * 중복이면 입력값은 지우지 않고 추천 칩을 펼친다. 칩 탭 = 즉시 반영(서버가 가용 확인한
+ * 값이라 곧바로 "사용할 수 있는 아이디예요"로 전환). 서버 원문은 여기 오지 않는다.
+ */
+function HandleStatusHint({
+  check,
+  onPick,
+}: {
+  check: HandleCheck;
+  onPick: (handle: string) => void;
+}) {
+  if (check.status === 'idle') return null;
+  if (check.status === 'checking') {
+    return <Text style={styles.hint}>확인 중…</Text>;
+  }
+  if (check.status === 'invalid') {
+    return <Text style={styles.handleBad}>소문자·숫자·_.만 3~30자로 입력해 주세요</Text>;
+  }
+  if (check.status === 'available') {
+    return (
+      <View style={styles.handleOkRow}>
+        <View style={styles.validDot}>
+          <IcCheck width={12} height={12} color="#ffffff" />
+        </View>
+        <Text style={styles.validText}>사용할 수 있는 아이디예요</Text>
+      </View>
+    );
+  }
+  if (check.status !== 'taken') return null;
+  return (
+    <View style={styles.handleTakenBlock} testID="handle-taken-hint">
+      <Text style={styles.handleBad}>이미 사용 중인 아이디예요</Text>
+      {check.suggestions.length > 0 && (
+        <>
+          <Text style={styles.handleSubHint}>다른 아이디를 입력하거나 추천 아이디를 선택해 주세요.</Text>
+          <View style={styles.suggestRow}>
+            {check.suggestions.map((sg) => (
+              <Pressable
+                key={sg}
+                style={styles.suggestChip}
+                onPress={() => onPick(sg)}
+                testID={`handle-suggest-${sg}`}
+                accessibilityRole="button"
+                accessibilityLabel={`추천 아이디 ${sg} 선택`}
+              >
+                <Text style={styles.suggestChipText}>@{sg}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
 function ConsentRow({
   required,
   label,
@@ -718,7 +778,7 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
     day: null,
   });
   const [handle, setHandle] = useState('');
-  const [handleHint, setHandleHint] = useState<string | null>(null);
+  const [handleCheck, setHandleCheck] = useState<HandleCheck>({ status: 'idle' });
   const [displayName, setDisplayName] = useState('');
   const [agreeTos, setAgreeTos] = useState(false);
   const [agreePrivacy, setAgreePrivacy] = useState(false);
@@ -726,21 +786,28 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
   const [consentMarketing, setConsentMarketing] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // 프로필 handle 실시간 가용성 힌트 (Design §5.3 / gap C-25) — pets·community_animals와
-  // 같은 네임스페이스를 check_handle이 이미 양방향으로 본다(PetStep과 동일 함수 재사용).
+  // 프로필 handle 가용성 — handle_status(scope='profile')가 profiles 네임스페이스를 본다
+  // (0034 교정: 이전엔 check_handle이 펫 네임스페이스만 봐서 힌트가 거짓이었다).
   // onEndEditing에서만 조회한다 — 매 키 입력마다 부르면 rate limit(30/시간)에 쉽게 닿는다.
-  const checkHandleAvailability = async () => {
-    const value = handle.trim();
-    if (!value) {
-      setHandleHint(null);
+  const checkHandleAvailability = async (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setHandleCheck({ status: 'idle' });
       return;
     }
-    if (!isValidHandle(value)) {
-      setHandleHint('소문자·숫자·_.만, 3~30자예요');
+    if (!isValidHandle(trimmed)) {
+      setHandleCheck({ status: 'invalid' });
       return;
     }
-    const result = await petService.checkHandle(value);
-    if (result.ok) setHandleHint(result.value ? '사용할 수 있어요' : '이미 사용 중이에요');
+    setHandleCheck({ status: 'checking' });
+    const result = await authService.handleStatus(trimmed, 'profile');
+    if (!result.ok) {
+      setHandleCheck({ status: 'idle' }); // 조회 실패는 제출에서 다시 걸러진다 — 조용히 넘어간다
+      return;
+    }
+    if (!result.value.valid) setHandleCheck({ status: 'invalid' });
+    else if (result.value.available) setHandleCheck({ status: 'available' });
+    else setHandleCheck({ status: 'taken', suggestions: result.value.suggestions });
   };
 
   const submit = async () => {
@@ -772,8 +839,16 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
       consents,
     });
     setBusy(false);
-    if (result.ok) onDone();
-    else Alert.alert('가입 실패', result.error.message);
+    if (result.ok) {
+      onDone();
+      return;
+    }
+    if (result.error.code === 'HANDLE_TAKEN') {
+      // 팝업 대신 인라인 — 추천안까지 다시 받아 펼친다 (입력값은 지우지 않는다)
+      void checkHandleAvailability(handle);
+      return;
+    }
+    Alert.alert('가입하지 못했어요', result.error.message);
   };
 
   return (
@@ -786,20 +861,26 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
       <BirthdateSelect year={birth.year} month={birth.month} day={birth.day} onChange={setBirth} />
       <TextInput
         style={styles.formPill}
-        placeholder="핸들 (@handle)"
+        placeholder="내 아이디 (@handle)"
         placeholderTextColor={colors.textDisabled}
         autoCapitalize="none"
         autoCorrect={false}
         value={handle}
         onChangeText={(next) => {
           setHandle(next);
-          setHandleHint(null);
+          setHandleCheck({ status: 'idle' });
         }}
-        onEndEditing={() => void checkHandleAvailability()}
+        onEndEditing={(e) => void checkHandleAvailability(e.nativeEvent.text)}
         testID="onboarding-handle-input"
         accessibilityLabel="핸들"
       />
-      {handleHint && <Text style={styles.hint}>{handleHint}</Text>}
+      <HandleStatusHint
+        check={handleCheck}
+        onPick={(sg) => {
+          setHandle(sg);
+          setHandleCheck({ status: 'available' });
+        }}
+      />
       <TextInput
         style={styles.formPill}
         placeholder="표시 이름"
@@ -863,7 +944,7 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
   const [species, setSpecies] = useState<'dog' | 'cat'>('dog');
   const [handle, setHandle] = useState('');
   const [handleTouched, setHandleTouched] = useState(false);
-  const [handleHint, setHandleHint] = useState<string | null>(null);
+  const [handleCheck, setHandleCheck] = useState<HandleCheck>({ status: 'idle' });
   const [breed, setBreed] = useState('');
   const [bio, setBio] = useState('');
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
@@ -875,18 +956,25 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
     if (!handleTouched) setHandle(suggestHandle(next));
   };
 
-  const checkHandleAvailability = async () => {
-    const value = handle.trim();
-    if (!value) {
-      setHandleHint(null);
+  const checkHandleAvailability = async (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setHandleCheck({ status: 'idle' }); // 비워두면 서버가 자동 생성 — 안내 불필요
       return;
     }
-    if (!isValidHandle(value)) {
-      setHandleHint('소문자·숫자·_.만, 3~30자예요');
+    if (!isValidHandle(trimmed)) {
+      setHandleCheck({ status: 'invalid' });
       return;
     }
-    const result = await petService.checkHandle(value);
-    if (result.ok) setHandleHint(result.value ? '사용할 수 있어요' : '이미 사용 중이에요');
+    setHandleCheck({ status: 'checking' });
+    const result = await authService.handleStatus(trimmed, 'pet');
+    if (!result.ok) {
+      setHandleCheck({ status: 'idle' });
+      return;
+    }
+    if (!result.value.valid) setHandleCheck({ status: 'invalid' });
+    else if (result.value.available) setHandleCheck({ status: 'available' });
+    else setHandleCheck({ status: 'taken', suggestions: result.value.suggestions });
   };
 
   const pickAvatar = async () => {
@@ -926,9 +1014,13 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
     if (result.ok) {
       setActivePetId(result.value.id); // 첫 펫 = 활성 펫 (Design v2.0 §5.2)
       onDone(result.value.name);
-    } else {
-      Alert.alert('등록 실패', result.error.message);
+      return;
     }
+    if (result.error.code === 'HANDLE_TAKEN') {
+      void checkHandleAvailability(handle); // 팝업 대신 인라인 안내 + 추천 칩
+      return;
+    }
+    Alert.alert('등록하지 못했어요', result.error.message);
   };
 
   return (
@@ -974,13 +1066,20 @@ function PetStep({ onDone }: { onDone: (petName: string | null) => void }) {
         onChangeText={(next) => {
           setHandleTouched(true);
           setHandle(next.toLowerCase());
-          setHandleHint(null);
+          setHandleCheck({ status: 'idle' });
         }}
-        onEndEditing={() => void checkHandleAvailability()}
+        onEndEditing={(e) => void checkHandleAvailability(e.nativeEvent.text)}
         testID="onboarding-pet-handle-input"
         accessibilityLabel="펫 handle"
       />
-      {handleHint && <Text style={styles.hint}>{handleHint}</Text>}
+      <HandleStatusHint
+        check={handleCheck}
+        onPick={(sg) => {
+          setHandleTouched(true);
+          setHandle(sg);
+          setHandleCheck({ status: 'available' });
+        }}
+      />
 
       <View style={styles.speciesRow}>
         {(['dog', 'cat'] as const).map((sp) => (
@@ -1448,6 +1547,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toggleKnobOn: { alignSelf: 'flex-end' },
+
+  // 핸들 인라인 안내 + 추천 칩
+  handleOkRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, marginLeft: 4 },
+  handleBad: { fontSize: 13, fontFamily: fonts.medium, color: colors.coralText, marginTop: 8, marginLeft: 4 },
+  handleSubHint: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2, marginLeft: 4 },
+  handleTakenBlock: { marginBottom: 2 },
+  suggestRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  suggestChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceGreen,
+  },
+  suggestChipText: { fontSize: 13, fontFamily: fonts.bold, color: colors.primaryDeep },
 
   // 펫 사진 타일
   photoRow: { flexDirection: 'row', gap: 12, marginTop: 4, marginBottom: 4 },
