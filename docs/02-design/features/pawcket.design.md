@@ -526,7 +526,7 @@ create table public.animal_aliases (
 ### 5.3 온보딩 v2
 
 3단계 구조·연령 게이트·동의 4종·세션 처리 유지. **2단계(Pet Setup) 확장**:
-- handle: 이름 기반 자동 제안(`choco` → 중복 시 `choco_2`) + `check_handle` onEndEditing 시 가용성 확인(타자마다 호출하지 않음 — `check_handle` 30/h rate limit이 사유). 규칙 `^[a-z0-9_.]{3,30}$`
+- handle: 이름 기반 자동 제안(`choco` → 중복 시 `choco_2`) + onEndEditing 시 가용성 확인(타자마다 호출하지 않음 — 30/h rate limit이 사유). 규칙 `^[a-z0-9_.]{3,30}$`. **0034 개정(2026-08-25)**: 조회는 `handle_status(p_handle, p_scope)` 단일 RPC — scope='profile'은 `profiles`, 'pet'은 `pets`+`community_animals` 네임스페이스를 보고(프로필 힌트가 펫 네임스페이스만 보던 거짓 안내 교정), 중복이면 서버가 가용 확인한 추천안 최대 3개를 동봉한다. UI는 팝업 대신 인라인: "이미 사용 중인 아이디예요" + 추천 칩(`@…`) 탭 = 즉시 반영 → "사용할 수 있는 아이디예요" 전환, 입력값은 지우지 않는다(`handle-taken-hint`·`handle-suggest-*`). `signup_complete`는 형식 사전 검증 + unique 위반 → HANDLE_TAKEN 변환으로 서버 원문이 화면에 새지 않고, OTP·소셜 오류 문구도 전부 원문·원시 코드 미노출(친화 문구 + cause는 Sentry, 계정 유무 비노출 중립 문구)
 - 아바타: 사진 선택 → media-ingest 재사용(EXIF 소거) → avatar_path
 - 품종(선택)·한 줄 소개(선택)
 - 완료(Ready) 화면: "첫 미션 하러 가기"(→오늘 탭) / "친구들 구경하기"(→홈 For You) 분기 — KPI 퍼널 시작 이벤트
