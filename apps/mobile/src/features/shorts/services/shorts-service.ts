@@ -8,7 +8,8 @@ import { reported } from '@/services/error-reporter';
 import { currentUserId } from '@/services/session';
 import type { Post } from '@/features/feed/services/feed-service';
 
-const PAGE_SIZE = 10;
+export const SHORTS_PAGE_SIZE = 10;
+const PAGE_SIZE = SHORTS_PAGE_SIZE;
 
 const SHORT_SELECT =
   '*, post_media(storage_path, width, height, media_type, duration_seconds, poster_path), author_pet:pet_public_profiles!posts_author_pet_id_fkey(handle, name, avatar_path), challenge:challenges(title, slug)';

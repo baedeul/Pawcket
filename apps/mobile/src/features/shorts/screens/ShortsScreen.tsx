@@ -10,11 +10,13 @@ import {
   View,
   type ViewToken,
 } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
 
-import { shortsService, type ShortPost } from '../services/shorts-service';
+import { shortsService, SHORTS_PAGE_SIZE, type ShortPost } from '../services/shorts-service';
+import { buildShortsLoop } from '@/domain/shorts-loop';
+import { lastSeenAt, markSeen } from '@/lib/seen-store';
 import { ShortUploadSheet } from '../components/ShortUploadSheet';
 import { feedService } from '@/features/feed/services/feed-service';
 import { CommentsModal } from '@/features/feed/components/CommentsModal';
@@ -41,25 +43,40 @@ export function ShortsScreen() {
   const [editPost, setEditPost] = useState<ShortPost | null>(null);
   const [pendingVideo, setPendingVideo] = useState<string | null>(null);
 
-  const shortsQuery = useQuery({
+  // keyset 무한 로드 — listShorts(before)는 처음부터 커서를 지원했지만 호출자가 없었다
+  const shortsQuery = useInfiniteQuery({
     queryKey: ['shorts'],
-    queryFn: async () => {
-      const result = await shortsService.listShorts();
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const result = await shortsService.listShorts(pageParam);
       if (!result.ok) throw new Error(result.error.message);
       return result.value;
     },
+    getNextPageParam: (lastPage) =>
+      lastPage.length === SHORTS_PAGE_SIZE
+        ? (lastPage[lastPage.length - 1]?.created_at ?? undefined)
+        : undefined,
   });
+  // 리사이클 바퀴 수 — 신선분을 다 본 뒤 스와이프할 때마다 한 바퀴씩 lazy append
+  const [cycles, setCycles] = useState(0);
+  const fresh = (() => {
+    const dedupe = new Set<string>();
+    return (shortsQuery.data?.pages.flat() ?? []).filter((p) =>
+      dedupe.has(p.id) ? false : (dedupe.add(p.id), true),
+    );
+  })();
 
   const likesQuery = useQuery({
-    queryKey: ['my-likes-shorts', (shortsQuery.data ?? []).map((p) => p.id).join(',')],
-    enabled: (shortsQuery.data ?? []).length > 0,
+    queryKey: ['my-likes-shorts', fresh.map((p) => p.id).join(',')],
+    enabled: fresh.length > 0,
     queryFn: async () => {
-      const result = await feedService.listMyLikes(shortsQuery.data!.map((p) => p.id));
+      const result = await feedService.listMyLikes(fresh.map((p) => p.id));
       return result.ok ? result.value : new Set<string>();
     },
   });
 
   const refresh = () => {
+    setCycles(0); // 새 콘텐츠가 오면 루프를 처음부터
     queryClient.invalidateQueries({ queryKey: ['shorts'] });
     queryClient.invalidateQueries({ queryKey: ['my-likes-shorts'] });
     // 숏폼도 프로필 그리드에 쌓인다 (2026-08-21) — 업로드·수정·삭제가 같은 행을 본다
@@ -71,7 +88,10 @@ export function ShortsScreen() {
   const flushShortView = (nextId: string | null) => {
     const prev = viewingRef.current;
     if (prev && prev.id !== nextId) {
-      track('short_viewed', { post_id: prev.id, watched_ms: Date.now() - prev.since });
+      const watched = Date.now() - prev.since;
+      track('short_viewed', { post_id: prev.id, watched_ms: watched });
+      // 1초 이상 본 것만 시청으로 — 스와이프 통과는 "본 것"이 아니다 (리사이클 정렬 축)
+      if (watched >= 1000) markSeen([prev.id]);
     }
     viewingRef.current = nextId ? { id: nextId, since: Date.now() } : null;
   };
@@ -101,7 +121,7 @@ export function ShortsScreen() {
     setPendingVideo(result.assets[0].uri);
   }, [activePetId]);
 
-  const shorts = shortsQuery.data ?? [];
+  const shorts = buildShortsLoop<ShortPost>({ fresh, cycles, lastSeenAt, minUniqueForRecycle: 5 });
 
   return (
     <Screen>
@@ -116,8 +136,16 @@ export function ShortsScreen() {
           listHeight > 0 && (
             <FlatList
               data={shorts}
-              keyExtractor={(p) => p.id}
+              keyExtractor={(p) => p.listKey}
               pagingEnabled
+              onEndReachedThreshold={1.5}
+              onEndReached={() => {
+                if (shortsQuery.hasNextPage && !shortsQuery.isFetchingNextPage) {
+                  void shortsQuery.fetchNextPage();
+                } else if (!shortsQuery.hasNextPage && fresh.length >= 5) {
+                  setCycles((c) => c + 1); // 끝없는 스와이프 — 다음 바퀴 lazy append
+                }
+              }}
               showsVerticalScrollIndicator={false}
               snapToInterval={listHeight}
               decelerationRate="fast"

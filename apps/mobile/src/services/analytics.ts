@@ -23,6 +23,8 @@ export type AnalyticsEvent =
   | 'routine_proof_posted'
   // 알림함 열람 (0035 — 종 아이콘 재배선)
   | 'notifications_opened'
+  // 피드 게시물 노출 시청 (0036 — 시청 강등의 계측 축, 60%·800ms)
+  | 'post_viewed'
   | 'active_animal_switched'
   | 'care_schedule_created'
   | 'report_submitted'

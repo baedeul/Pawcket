@@ -3,8 +3,8 @@
 // 피드는 하나다: 팔로잉(시간순)이 먼저, 스크롤을 이어가면 추천(For You 점수순)이 따라온다.
 // 시안: 돋보기(왼쪽)·인사말 "안녕, {펫}!"·챌린지 카드·게시물 카드·코랄 + FAB → 소스 선택
 // 시트 → 편집 화면 → 등록 완료. 우상단은 전역 펫 스위처 자리.
-import { useState } from 'react';
-import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -34,11 +34,14 @@ import type { Challenge } from '@/features/challenges/services/challenge-service
 import { ShortUploadSheet } from '@/features/shorts/components/ShortUploadSheet';
 import { pickPhoto } from '@/lib/pick-photo';
 import { type ReportReason } from '@/domain/report-tiers';
+import { track } from '@/services/analytics';
+import { nextFeedPageParam, type FeedPageParam } from '@/domain/feed-paging';
+import { ensureHydrated, markSeen, seenIdsForServer } from '@/lib/seen-store';
 import { colors, fonts, radius, shadow } from '@/theme';
 
-type FeedPageParam =
-  | { phase: 'following'; before?: string }
-  | { phase: 'foryou'; offset: number };
+
+// 리사이클 복제본 — listKey로 FlatList 키 충돌을 피하고, recycled로 디바이더 위치를 잡는다
+type FeedItem = Post & { listKey?: string; recycled?: boolean };
 
 export function FeedScreen() {
   const queryClient = useQueryClient();
@@ -68,48 +71,91 @@ export function FeedScreen() {
   });
   const activePetName = petsQuery.data?.find((p) => p.id === activePetId)?.name ?? null;
 
+  // 시청 강등용 seen 스냅샷 — For You offset 0 최초 fetch에서 한 번만 캡처해 동결한다.
+  // 중간에 바뀌면 서버 정렬이 흔들려 offset 페이지가 밀리고(중복·누락), 좋아요의
+  // invalidateQueries가 전 페이지를 다시 돌 때 offset 0에서 재캡처하면 화면에 떠 있는
+  // 리사이클 바퀴가 통째로 재정렬된다(시뮬레이터 실측). null일 때만 캡처하고,
+  // pullRefresh와 펫 전환에서만 null로 되돌린다.
+  const seenSnapshotRef = useRef<string[] | null>(null);
+  useEffect(() => {
+    seenSnapshotRef.current = null;
+  }, [activePetId]);
+
+  // 시청 마킹 — 60% 노출 + 800ms 체류(플링 통과 필터). 처음 본 것만 post_viewed 발화.
+  const onViewableItemsChanged = useRef(
+    ({ viewableItems }: { viewableItems: { item?: unknown }[] }) => {
+      const ids = viewableItems
+        .map((v) => (v.item as FeedItem | undefined)?.id)
+        .filter((id): id is string => id != null);
+      for (const id of markSeen(ids)) track('post_viewed', { post_id: id });
+    },
+  );
+
   const feedQuery = useInfiniteQuery({
     queryKey: ['feed', activePetId],
     initialPageParam: { phase: 'following' } as FeedPageParam,
-    queryFn: async ({ pageParam }) => {
-      const result =
-        pageParam.phase === 'following'
-          ? await feedService.listFollowing(activePetId, pageParam.before)
-          : await feedService.listForYou(activePetId, pageParam.offset);
+    queryFn: async ({ pageParam }): Promise<FeedItem[]> => {
+      if (pageParam.phase === 'following') {
+        const result = await feedService.listFollowing(activePetId, pageParam.before);
+        if (!result.ok) throw new Error(result.error.message);
+        return result.value;
+      }
+      if (pageParam.phase === 'foryou' && pageParam.offset === 0 && seenSnapshotRef.current === null) {
+        await ensureHydrated();
+        seenSnapshotRef.current = seenIdsForServer();
+      }
+      const result = await feedService.listForYou(
+        activePetId,
+        pageParam.offset,
+        seenSnapshotRef.current ?? [],
+      );
       if (!result.ok) throw new Error(result.error.message);
+      if (pageParam.phase === 'recycle') {
+        // 같은 코퍼스를 다시 도는 바퀴 — 키만 바꿔 FlatList 충돌을 피한다
+        return result.value.map((p) => ({
+          ...p,
+          listKey: `${p.id}:r${pageParam.cycle}`,
+          recycled: true,
+        }));
+      }
       return result.value;
     },
-    getNextPageParam: (lastPage, _all, lastParam): FeedPageParam | undefined => {
-      if (lastParam.phase === 'following') {
-        if (lastPage.length === PAGE_SIZE) {
-          return { phase: 'following', before: lastPage[lastPage.length - 1]!.created_at };
-        }
-        return { phase: 'foryou', offset: 0 };
-      }
-      if (lastPage.length < PAGE_SIZE) return undefined;
-      return { phase: 'foryou', offset: lastParam.offset + lastPage.length };
+    getNextPageParam: (lastPage, allPages, lastParam): FeedPageParam | undefined => {
+      const uniqueFetchedCount = new Set(
+        allPages.flat().filter((p) => !p.recycled).map((p) => p.id),
+      ).size;
+      return nextFeedPageParam({
+        lastParam,
+        lastPageCount: lastPage.length,
+        lastPageLastCreatedAt: lastPage[lastPage.length - 1]?.created_at ?? null,
+        uniqueFetchedCount,
+        pageSize: PAGE_SIZE,
+      });
     },
   });
-  const posts = (() => {
-    const seen = new Set<string>();
-    return (feedQuery.data?.pages.flat() ?? []).filter((p) =>
-      seen.has(p.id) ? false : (seen.add(p.id), true),
-    );
+  const posts: FeedItem[] = (() => {
+    // fresh 단계는 id로 dedupe(오프셋 밀림 중복 흡수), 리사이클 복제본은 listKey로 살아남는다
+    const dedupe = new Set<string>();
+    return (feedQuery.data?.pages.flat() ?? []).filter((p) => {
+      const key = p.listKey ?? p.id;
+      return dedupe.has(key) ? false : (dedupe.add(key), true);
+    });
   })();
+  const firstRecycledIndex = posts.findIndex((p) => p.recycled);
 
   const likesQuery = useQuery({
-    queryKey: ['my-likes', posts.map((p) => p.id).join(',')],
+    queryKey: ['my-likes', [...new Set(posts.map((p) => p.id))].join(',')],
     enabled: posts.length > 0,
     queryFn: async () => {
-      const result = await feedService.listMyLikes(posts.map((p) => p.id));
+      const result = await feedService.listMyLikes([...new Set(posts.map((p) => p.id))]);
       return result.ok ? result.value : new Set<string>();
     },
   });
   const savesQuery = useQuery({
-    queryKey: ['my-saves', posts.map((p) => p.id).join(',')],
+    queryKey: ['my-saves', [...new Set(posts.map((p) => p.id))].join(',')],
     enabled: posts.length > 0,
     queryFn: async () => {
-      const result = await feedService.listMySaves(posts.map((p) => p.id));
+      const result = await feedService.listMySaves([...new Set(posts.map((p) => p.id))]);
       return result.ok ? result.value : new Set<string>();
     },
   });
@@ -157,6 +203,7 @@ export function FeedScreen() {
     queryClient.invalidateQueries({ queryKey: ['my-saves'] });
   };
   const pullRefresh = () => {
+    seenSnapshotRef.current = null; // 다음 offset 0 fetch가 최신 seen으로 재캡처
     void queryClient.resetQueries({ queryKey: ['feed'] });
     queryClient.invalidateQueries({ queryKey: ['my-likes'] });
     queryClient.invalidateQueries({ queryKey: ['my-saves'] });
@@ -182,13 +229,18 @@ export function FeedScreen() {
       <FlatList
         style={styles.list}
         data={posts}
-        keyExtractor={(p) => p.id}
+        keyExtractor={(p) => p.listKey ?? p.id}
         refreshing={feedQuery.isRefetching}
         onRefresh={pullRefresh}
         onEndReachedThreshold={0.4}
         onEndReached={() => {
           if (feedQuery.hasNextPage && !feedQuery.isFetchingNextPage) void feedQuery.fetchNextPage();
         }}
+        onViewableItemsChanged={onViewableItemsChanged.current}
+        viewabilityConfig={{ itemVisiblePercentThreshold: 60, minimumViewTime: 800 }}
+        ListFooterComponent={
+          feedQuery.isFetchingNextPage ? <ActivityIndicator style={styles.footerSpinner} color={colors.primary} /> : null
+        }
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <>
@@ -241,7 +293,15 @@ export function FeedScreen() {
             )}
           </>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
+          <>
+            {item.recycled && index === firstRecycledIndex && (
+              <View style={styles.recycleDivider} testID="feed-recycle-divider">
+                <View style={styles.recycleLine} />
+                <Text style={styles.recycleText}>이미 본 게시물을 다시 보여드려요</Text>
+                <View style={styles.recycleLine} />
+              </View>
+            )}
           <PostCard
             post={item}
             liked={likesQuery.data?.has(item.id) ?? false}
@@ -261,6 +321,7 @@ export function FeedScreen() {
             onDelete={() => void deletePost(item.id, queryClient)}
             onEdit={() => setEditPost(item)}
           />
+          </>
         )}
         ListEmptyComponent={
           <View style={styles.empty}>
@@ -441,6 +502,11 @@ async function blockAuthor(actorUserId: string, onChanged: () => void) {
 }
 
 const styles = StyleSheet.create({
+  // 리사이클 경계 — "여기부터 다시 보는 게시물" (0036 무한 피드)
+  recycleDivider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 14, paddingHorizontal: 4 },
+  recycleLine: { flex: 1, height: 1, backgroundColor: colors.cardBorder },
+  recycleText: { fontSize: 12, fontFamily: fonts.medium, color: colors.textSecondary },
+  footerSpinner: { marginVertical: 16 },
   list: { backgroundColor: 'transparent' },
   listContent: { paddingBottom: 120 },
   headerRow: {

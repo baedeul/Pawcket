@@ -647,6 +647,16 @@ PRD v2.3 전면 리디자인(시안 15장: 크림 배경·딥그린·코랄·민
 | ⑥ 펫 2/3 | "2 / 3" + 진행바, "함께할 친구를 소개해주세요", 카드: 아바타 원 + 코랄 카메라 배지(`onboarding-pet-avatar`), 이름, 강아지/고양이 세그먼트(`onboarding-species-*`, radio selected), handle·품종·소개 필드; "나중에 프로필에서 언제든 수정할 수 있어요"; CTA "다음으로"; "나중에 등록할게요" | 기존 검증·제출 로직 동일(`onboarding-pet-submit/-skip`) |
 | 준비 3/3 | 진행바 100% + 발자국 원 + "준비 완료!" + CTA "첫 미션 하러 가기" / "친구들 구경하기" | `onboarding-ready`, `onboarding-ready-start/-explore` |
 
+#### 5.6.9 무한 피드·숏폼 리사이클 + 시청 강등 (2026-08-25, 0036)
+
+SNS에서 콘텐츠가 끊기면 흥미가 즉시 떨어진다 — **본 것을 다시 보여주더라도 끊기지 않는다**, 단 본 것은 후순위(사용자 결정).
+
+- **서버 (0036)**: `for_you_feed`에 `p_seen_ids uuid[] default '{}'` 추가(시그니처 변경 = DROP 후 재생성, 0023 선례). 강등은 점수 페널티가 아니라 **ORDER BY 첫 정렬 키의 2단 티어** `(p.id = any(p_seen_ids)) asc` — ln(likes) 항이 무한대라 고정 페널티로는 "미시청 항상 우선"을 보장 못 한다. 제외가 아니라 후순위(전부 seen이어도 전부 반환 — 리사이클의 전제). 기본값 '{}'로 기존 3~4인자 호출(pgTAP 10/14·구버전 앱) 무수정 호환 → 마이그레이션을 앱보다 먼저 배포해도 안전.
+- **클라 시청 기록**: `src/lib/seen-store.ts` — Map(id→lastSeenTs), LRU 500, expo-sqlite KV(`pawcket-seen-content`) 2초 디바운스 persist, 실패는 in-memory 폴백. `markSeen`은 신규 id만 반환(=`post_viewed` 계측 게이트). 서버 전송은 최근 300개.
+- **홈 피드**: `FeedPageParam`에 `recycle{offset, cycle}` 3상 추가 — 전이는 순수 함수 `src/domain/feed-paging.ts`(vitest 8). For You 소진 시 **고유 fresh ≥ 20일 때만** 리사이클 진입(한 페이지도 안 되는 코퍼스의 무한 반복은 더 나쁜 UX + E2E 시드 안정). seen 스냅샷은 For You offset 0 **최초 fetch에서 한 번만** 캡처해 동결(null일 때만 캡처) — 중간에 바뀌면 offset이 밀리고, 좋아요의 invalidateQueries가 전 페이지를 다시 돌 때 재캡처하면 화면의 리사이클 바퀴가 통째로 재정렬된다(시뮬레이터 실측). pullRefresh와 펫 전환에서만 null로 되돌려 재캡처. 좋아요로 인한 점수 변화의 1칸 스왑은 잔존(기존 refresh 패턴의 성질). 리사이클 복제본은 `listKey=${id}:r${cycle}`로 dedupe·keyExtractor를 통과, 좋아요/저장 상태는 post id 공유. 첫 리사이클 행 위에 디바이더 "이미 본 게시물을 다시 보여드려요"(`feed-recycle-divider`), `ListFooterComponent` 스피너. 뷰어빌리티 60%·`minimumViewTime 800ms`로 `markSeen`+`post_viewed`.
+- **숏폼**: 단일 useQuery 10개 하드캡 → `useInfiniteQuery` keyset(`listShorts(before)` — 커서는 있었고 호출자만 없었다) + 소진 후 스와이프마다 `cycles+1`. 배열 구성은 순수 함수 `src/domain/shorts-loop.ts`(vitest 4): 각 바퀴를 **미시청 우선 → 본 지 오래된 순**(tiebreak 원래 인덱스)으로 재정렬, `listKey=${id}:r{cycle}`. 고유 숏폼 < 5면 리사이클 없음(E2E 시드 1개 = 기존 동작). `short_viewed` 발행 시 체류 ≥ 1초만 `markSeen`. 당겨서 새로고침은 범위 밖(pagingEnabled 전체화면 리스트의 제스처 설계는 별건).
+- **테스트**: pgTAP 25(8 ok — 티어>점수·고정 seen 오프셋 워크 무중복/무누락·전부 seen 전부 반환·'{}'=4인자), 10·14 무수정 green(하위 호환 증거), vitest seen-store 6·feed-paging 8·shorts-loop 4. E2E에는 리사이클 단언을 넣지 않는다 — 임계값(20/5) 미만 시드에서 비활성이 곧 안정성.
+
 #### 5.6.8 알림함 (2026-08-25, 0035 — 종 아이콘 재배선)
 
 프로필 탭 종(`profile-bell`)은 동의 관리가 아니라 **알림함**을 연다(동의 진입은 기어 → 알림 설정·보호자 설정 → 동의 관리로 유지, 흐름 03 무영향). 배지 점은 하드코딩에서 실제 미읽음 수(`['notifications-unread']`)로 바뀌었다.

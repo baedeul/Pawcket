@@ -62,13 +62,20 @@ export const feedService = {
   // 오프셋 페이징 (0023) — 점수 정렬에는 created_at 커서가 성립하지 않는다:
   // 부스트 받은 오래된 글이 1페이지에 오면 그보다 새로운 글이 전부 걸러진다 (pgTAP 14 재현).
   // 페이지 사이 새 글 유입으로 한 건이 중복될 수 있어 화면이 id로 dedupe한다.
-  async listForYou(activePetId: string | null, offset = 0): Promise<Result<Post[]>> {
+  async listForYou(
+    activePetId: string | null,
+    offset = 0,
+    seenIds: string[] = [],
+  ): Promise<Result<Post[]>> {
+    // seenIds는 강등용이지 제외가 아니다(0036 — 미시청 우선 티어). 쿼리 생애주기 동안
+    // 같은 배열을 넘겨야 offset이 밀리지 않는다 — 스냅샷 동결은 호출자(FeedScreen) 책임.
     const { data, error } = await supabase
       .rpc('for_you_feed', {
         p_pet_id: activePetId,
         p_before: null,
         p_limit: PAGE_SIZE,
         p_offset: offset,
+        p_seen_ids: seenIds,
       })
       .select(POST_SELECT);
     if (error) return reported(err('NETWORK', error.message, { cause: error }));
