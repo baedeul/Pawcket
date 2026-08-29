@@ -14,13 +14,18 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   Image,
+  Keyboard,
+  LayoutAnimation,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  UIManager,
   View,
 } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
@@ -93,6 +98,17 @@ export function OnboardingScreen({ signedIn, onProfileCreated }: Props) {
 type LoginPhase = 'main' | 'email' | 'verify';
 type Provider = 'apple' | 'kakao' | 'google';
 
+// 구형 Android 아키텍처에서 LayoutAnimation은 opt-in이다 (새 아키텍처·iOS는 no-op)
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+/** 인증 플로우 공통 전환 — 250ms 크로스페이드로 통일 */
+const animatePhase = () =>
+  LayoutAnimation.configureNext(
+    LayoutAnimation.create(250, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity),
+  );
+
 function LoginStep() {
   const [phase, setPhase] = useState<LoginPhase>('main');
   const [email, setEmail] = useState('');
@@ -102,6 +118,35 @@ function LoginStep() {
   // 어느 버튼이 진행 중인지 — 세 시트가 동시에 열리는 것을 한 값으로 막는다
   const [busy, setBusy] = useState<Provider | null>(null);
   const emailRef = useRef<TextInput>(null);
+
+  const go = (next: LoginPhase) => {
+    animatePhase();
+    setPhase(next);
+  };
+
+  /** "로그인" 링크 — 기존 이메일 로그인 화면(1/2)을 재사용한다. 인증 플로우는 내비게이터가
+   *  아니라 phase 상태 머신이라 화면이 스택에 쌓이지 않는다(중복 전환 원천 불가). 연타는
+   *  phase 가드가 흡수하고, 랜딩에서 쓰던 입력값·오류 상태는 비우고 넘어간다. */
+  const goToLogin = () => {
+    if (phase !== 'main') return;
+    Keyboard.dismiss();
+    setEmail('');
+    setOtp('');
+    go('email');
+    // 전환(250ms)이 끝난 뒤 포커스 — 같은 프레임에 하면 아직 마운트 전이다 (requestCode와 동일 패턴)
+    setTimeout(() => emailRef.current?.focus(), 300);
+  };
+
+  // Android 하드웨어 뒤로가기 — 화면 안의 back 버튼과 같은 동선. 'main'에서는 기본 동작(앱 종료).
+  useEffect(() => {
+    if (phase === 'main') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      animatePhase();
+      setPhase('main');
+      return true;
+    });
+    return () => sub.remove();
+  }, [phase]);
 
   // 기기·OS가 지원할 때만 노출한다 (Android·구형 iOS에서는 버튼 자체를 숨김)
   useEffect(() => {
@@ -133,9 +178,9 @@ function LoginStep() {
   /** 코드 발송 — 형식이 맞을 때만. 비어 있으면 전용 입력 화면(②)으로 안내한다. */
   const requestCode = async () => {
     if (!emailValid) {
-      setPhase('email');
+      go('email');
       // 전용 화면이 뜬 뒤 포커스 — 같은 프레임에 하면 아직 마운트 전이다
-      setTimeout(() => emailRef.current?.focus(), 50);
+      setTimeout(() => emailRef.current?.focus(), 300);
       return;
     }
     if (sending) return;
@@ -144,7 +189,7 @@ function LoginStep() {
     setSending(false);
     if (result.ok) {
       setOtp('');
-      setPhase('verify');
+      go('verify');
     } else {
       Alert.alert('로그인 실패', result.error.message);
     }
@@ -192,7 +237,7 @@ function LoginStep() {
   if (phase === 'email') {
     return (
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <StepTopBar onBack={() => setPhase('main')} label="1 / 2" />
+        <StepTopBar onBack={() => go('main')} label="1 / 2" />
         <Text style={[styles.title, styles.centered]} testID="onboarding-title">
           이메일로 시작하기
         </Text>
@@ -224,7 +269,7 @@ function LoginStep() {
           onPress={() => void requestCode()}
           testID="onboarding-login-submit"
         />
-        <Pressable onPress={() => setPhase('main')} accessibilityRole="button">
+        <Pressable onPress={() => go('main')} accessibilityRole="button">
           <Text style={styles.coralLink}>다른 방법으로 계속하기</Text>
         </Pressable>
       </ScrollView>
@@ -237,7 +282,7 @@ function LoginStep() {
         email={trimmed}
         otp={otp}
         onOtpChange={setOtp}
-        onBack={() => setPhase('main')}
+        onBack={() => go('main')}
         onResend={async () => {
           const result = await authService.signInWithEmailOtp(trimmed);
           if (!result.ok) Alert.alert('다시 보내지 못했어요', result.error.message);
@@ -337,12 +382,31 @@ function LoginStep() {
             에 동의하게 됩니다.
           </Text>
 
-          {/* 로그인과 가입이 같은 OTP 경로다 — 링크는 이메일 칸으로 안내한다 */}
-          <Pressable onPress={() => emailRef.current?.focus()} accessibilityRole="button">
-            <Text style={styles.coralLink}>
-              이미 계정이 있으신가요? <Text style={styles.coralLinkStrong}>로그인</Text>
-            </Text>
-          </Pressable>
+          {/* 로그인과 가입이 같은 OTP 경로다 — "로그인"만 버튼이고, 기존 이메일 로그인
+              화면(1/2)을 재사용한다. hitSlop으로 44×44 터치 영역을 확보한다. */}
+          <View style={styles.loginLinkRow}>
+            <Text style={[styles.coralLink, styles.loginLinkText]}>이미 계정이 있으신가요? </Text>
+            <Pressable
+              onPress={goToLogin}
+              hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel="로그인 화면으로 이동"
+              testID="onboarding-go-login"
+            >
+              {({ pressed }) => (
+                <Text
+                  style={[
+                    styles.coralLink,
+                    styles.loginLinkText,
+                    styles.coralLinkStrong,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  로그인
+                </Text>
+              )}
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
 
@@ -1325,6 +1389,10 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   coralLinkStrong: { fontFamily: fonts.bold, color: colors.coralText },
+  // "이미 계정이 있으신가요? 로그인" — 문장은 그대로 두고 "로그인"만 버튼으로 분리한 행.
+  // 기존 coralLink의 marginTop:10은 행이 대신 갖는다 (텍스트 스타일·간격 불변).
+  loginLinkRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 10 },
+  loginLinkText: { marginTop: 0 },
   coralUnderline: { fontSize: 14, fontFamily: fonts.regular, color: colors.coralText, textDecorationLine: 'underline' },
 
   // OTP
