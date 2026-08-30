@@ -43,14 +43,15 @@ appId: ${MAESTRO_APP_ID}
     timeout: 90000
 
 # ── 로그인 링크 스모크 — "이미 계정이 있으신가요? 로그인"에서 "로그인"만 버튼이다.
-# 별도 로그인 라우트가 없는 구조라 기존 이메일 로그인 화면(1/2)을 재사용한다 (goToLogin).
+# 별도 로그인 라우트가 없는 구조라 이메일 화면(②)을 재사용하되, 이 문으로 들어오면
+# 제목이 "로그인"으로 갈린다 (emailIntent — 가입 CTA 경로는 "이메일로 시작하기" 유지).
 # 전환 후 자동 포커스로 키보드가 뜬다 — 하단 복귀 링크를 탭하기 전에 제목 탭으로 닫는다
 # (hideKeyboard는 iOS 기본 키보드에서 실패했다 — 아래 주석의 플랫폼 함정과 동일, 실행으로 확인).
 - tapOn:
     id: 'onboarding-go-login'
 - assertVisible:
     id: 'onboarding-title'
-    text: '이메일로 시작하기'
+    text: '로그인'
 - tapOn:
     id: 'onboarding-title'
 - tapOn: '다른 방법으로 계속하기'

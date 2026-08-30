@@ -117,6 +117,9 @@ function LoginStep() {
   const [appleAvailable, setAppleAvailable] = useState(false);
   // 어느 버튼이 진행 중인지 — 세 시트가 동시에 열리는 것을 한 값으로 막는다
   const [busy, setBusy] = useState<Provider | null>(null);
+  // 이메일 화면(②)은 하나지만 들어온 문으로 얼굴이 갈린다 — "로그인" 링크면 로그인 화면,
+  // 랜딩 CTA(가입 동선)면 "이메일로 시작하기". 서버 경로는 같은 OTP다.
+  const [emailIntent, setEmailIntent] = useState<'signup' | 'login'>('signup');
   const emailRef = useRef<TextInput>(null);
 
   const go = (next: LoginPhase) => {
@@ -132,6 +135,7 @@ function LoginStep() {
     Keyboard.dismiss();
     setEmail('');
     setOtp('');
+    setEmailIntent('login');
     go('email');
     // 전환(250ms)이 끝난 뒤 포커스 — 같은 프레임에 하면 아직 마운트 전이다 (requestCode와 동일 패턴)
     setTimeout(() => emailRef.current?.focus(), 300);
@@ -178,6 +182,7 @@ function LoginStep() {
   /** 코드 발송 — 형식이 맞을 때만. 비어 있으면 전용 입력 화면(②)으로 안내한다. */
   const requestCode = async () => {
     if (!emailValid) {
+      setEmailIntent('signup');
       go('email');
       // 전용 화면이 뜬 뒤 포커스 — 같은 프레임에 하면 아직 마운트 전이다
       setTimeout(() => emailRef.current?.focus(), 300);
@@ -239,9 +244,13 @@ function LoginStep() {
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <StepTopBar onBack={() => go('main')} label="1 / 2" />
         <Text style={[styles.title, styles.centered]} testID="onboarding-title">
-          이메일로 시작하기
+          {emailIntent === 'login' ? '로그인' : '이메일로 시작하기'}
         </Text>
-        <Text style={[styles.subtitle, styles.centered]}>인증 코드를 받을 이메일을 입력해 주세요</Text>
+        <Text style={[styles.subtitle, styles.centered]}>
+          {emailIntent === 'login'
+            ? '가입할 때 사용한 이메일을 입력해 주세요'
+            : '인증 코드를 받을 이메일을 입력해 주세요'}
+        </Text>
         <View style={{ height: 24 }} />
         {emailField}
         {trimmed.length > 0 && (
