@@ -290,6 +290,7 @@ function LoginStep() {
       <VerifyPhase
         email={trimmed}
         otp={otp}
+        intent={emailIntent}
         onOtpChange={setOtp}
         onBack={() => go('main')}
         onResend={async () => {
@@ -428,6 +429,7 @@ function LoginStep() {
 function VerifyPhase({
   email,
   otp,
+  intent,
   onOtpChange,
   onBack,
   onResend,
@@ -435,6 +437,8 @@ function VerifyPhase({
 }: {
   email: string;
   otp: string;
+  /** 들어온 문 — 제목·부제는 OTP 확인이라는 본질 그대로 중립 유지, CTA만 갈린다 */
+  intent: 'signup' | 'login';
   onOtpChange: (v: string) => void;
   onBack: () => void;
   onResend: () => Promise<void>;
@@ -531,7 +535,11 @@ function VerifyPhase({
       </View>
 
       <View style={{ flex: 1 }} />
-      <PillButton title="인증하고 계속하기" onPress={onSubmit} testID="onboarding-login-submit" />
+      <PillButton
+        title={intent === 'login' ? '로그인하기' : '인증하고 계속하기'}
+        onPress={onSubmit}
+        testID="onboarding-login-submit"
+      />
     </ScrollView>
   );
 }
