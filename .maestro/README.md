@@ -294,9 +294,11 @@ maestro test .maestro/flows/06-offline-resync-android.yaml -e MAESTRO_APP_ID=app
 supabase start -x storage-api,imgproxy
 ```
 
-(이 환경에서 unhealthy한 이유는 colima가 x86_64로 떠 있어 Apple Silicon에서
-에뮬레이션되기 때문으로 보인다. 흐름 01~06은 업로드를 쓰지 않아 영향이 없다.
-media-ingest·EXIF 통합 테스트를 로컬에서 돌리려면 colima를 aarch64로 다시 만들어야 한다.)
+(unhealthy의 원인은 colima가 x86_64로 떠 있어 Apple Silicon에서 에뮬레이션되던 것 —
+*2026-08-30 colima를 aarch64 + vz로 재생성해 해결됐다*: `supabase start` 전체 기동에서
+storage-api까지 healthy. 이제 `-x storage-api,imgproxy` 제외 없이 띄워도 되고,
+media-ingest·EXIF 통합 테스트도 로컬에서 돌릴 수 있다. 위 절차는 x86 환경을 다시
+만나는 경우를 위해 남겨 둔다.)
 
 ## 계측 발화 확인 (analytics-capture.py)
 
@@ -491,5 +493,5 @@ vitest는 Node에 `crypto.randomUUID`가 있어 통과했고, 실행해 보고�
 - **Maestro `eraseText`는 커서 왼쪽만 지운다** — `tapOn` 위치에 따라 커서가 글자 앞에 놓이면 아무것도 안 지워지고 새 글자가 앞에 끼어든다(`fresh2@pawcket.test.test.testtest`). 입력 칸의 지우기 버튼(`이메일 지우기`)을 누르거나 `eraseText` 전에 칸 끝을 탭할 것.
 - **커스텀 체크박스의 `checked:` 단언** — RN `accessibilityRole="checkbox"`는 iOS 값이 "checkbox, checked" 문자열이라 Maestro `checked`가 항상 false다. `accessibilityRole="switch"`로 두면 값이 "1"/"0"이 되어 단언이 통한다(온보딩 동의 체크박스).
 - **13·14는 10·11 뒤에만 green이다** — 위키 제안·별명 저장은 RLS가 contributor(돌봄·목격 기록자)에게만 허용한다. 10(돌봄 기록)·11(목격)이 e2e 사용자를 contributor로 만들어 주므로 부분 실행은 `01 10 11 13 14` 순서로. 빠뜨리면 DB 로그에 `new row violates row-level security policy for table "animal_aliases"`가 남는다.
-- **GoTrue `/otp`·`/user`가 간헐적으로 10초 타임아웃(504)** — 로컬 스택이 오래 돌면 나타난다. 같은 흐름이 바로 다음 실행에 통과하면 환경 이슈로 보고 재실행; 세션 테이블 비우기·auth 재시작은 도움이 안 됐고 첫 요청이 오히려 더 잘 실패한다.
+- **GoTrue `/otp`·`/user`가 간헐적으로 10초 타임아웃(504)** — *2026-08-30 근본 원인 확정·해결*: colima가 x86_64(qemu TCG 에뮬레이션)로 떠 있어 DB 왕복이 상시 10~20배 느렸고, 호스트 부하가 겹치면(특히 전체 스위트 실행이 트리거) GoTrue의 10초 데드라인을 넘겼다. **colima를 aarch64 + vz(네이티브)로 재생성**해 해결 — `/otp`가 10~30초 → 0.03초. 재현 절차: `colima delete && colima start --arch aarch64 --vm-type vz --cpu 4 --memory 4 --mount-type virtiofs && supabase start`(마이그레이션·시드 자동 재적용, 도커 볼륨은 초기화됨). 흐름 01의 '로그인 실패' 알림 재시도 가드는 일반 안전망으로 유지한다.
 - **16-notification-inbox** — 종(알림함) 진입 + 빈 상태. 단일 계정 하네스라 인박스는 결정적으로 비어 있다(자기반응 억제·타 계정 수신) — 채워진 목록·읽음·dedupe는 pgTAP 24, 표기는 vitest가 커버. 참고: 종은 0035부터 알림함이다(동의 관리는 기어 → 알림 설정·보호자 설정 경로 유지, 흐름 03 무영향).
