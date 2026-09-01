@@ -9,8 +9,8 @@
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#faf9f6"
+      "resizeMode": "contain",
+      "backgroundColor": "#FFF4EC"
     },
     "ios": {
       "bundleIdentifier": "app.pawcket.mobile",
@@ -27,7 +27,7 @@
       "package": "app.pawcket.mobile",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#235a46"
+        "backgroundColor": "#FFF4EC"
       },
       "permissions": [
         "android.permission.RECORD_AUDIO"
