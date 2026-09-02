@@ -926,38 +926,15 @@ function PetRow({
       </Text>
       <View style={styles.petActions}>
         {!isMemorial && (
-          <>
-            <Button
-              testID={`pet-row-${index}-invite`}
-              title="가족 초대"
-              onPress={async () => {
-                const result = await petService.inviteGuardian(pet.id);
-                if (result.ok) Alert.alert('초대 코드', result.value.code);
-                else Alert.alert('초대 실패', result.error.message);
-              }}
-            />
-            <Button
-              testID={`pet-row-${index}-memorial`}
-              title="추모"
-              onPress={() =>
-                Alert.alert(
-                  `${pet.name}를 추모 상태로 바꿀까요?`,
-                  '모든 미션 알림이 중단돼요. 게시물과 추억은 보존되고, 7일 안에는 되돌릴 수 있어요.',
-                  [
-                    { text: '취소', style: 'cancel' },
-                    {
-                      text: '전환',
-                      onPress: async () => {
-                        const result = await petService.setMemorial(pet);
-                        if (!result.ok) Alert.alert('실패', result.error.message);
-                        onChanged();
-                      },
-                    },
-                  ],
-                )
-              }
-            />
-          </>
+          <Button
+            testID={`pet-row-${index}-invite`}
+            title="가족 초대"
+            onPress={async () => {
+              const result = await petService.inviteGuardian(pet.id);
+              if (result.ok) Alert.alert('초대 코드', result.value.code);
+              else Alert.alert('초대 실패', result.error.message);
+            }}
+          />
         )}
         {isMemorial && (
           <Button
