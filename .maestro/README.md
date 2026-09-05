@@ -282,6 +282,23 @@ maestro test .maestro/flows/06-offline-resync-android.yaml -e MAESTRO_APP_ID=app
 | `maestro`가 iOS 시뮬레이터를 골라감 | 두 기기가 동시에 붙어 있음 | `--platform android` |
 | 에뮬레이터가 앱 실행 시점에 죽음 | 호스트 메모리 부족 (16GB에 colima 6GB + 에뮬레이터 + Metro) | iOS 시뮬레이터·Metro를 내리고 실행 |
 
+### 숏폼 편집 화면(트림·커버·음소거)은 E2E 단언 없이 실측한다
+
+2026-09-02부터 "영상 올리기" 뒤에 편집 화면(`short-editor`)이 끼지만, 흐름 09는 여전히
+시스템 선택기를 여는 데서 취소한다 — 시뮬레이터 라이브러리에 영상이 없으면 편집 화면이
+열리지 않기 때문이다. 편집 화면 자체는 다음 절차로 실측한다(README §검증):
+
+```bash
+# 60초가 넘는 샘플 영상을 시뮬레이터 화면 녹화로 만들어 사진 앱에 넣는다 (ffmpeg 불필요)
+xcrun simctl io booted recordVideo --codec h264 --force /tmp/sample-70s.mp4 &   # 72초 뒤 Ctrl-C
+xcrun simctl addmedia booted /tmp/sample-70s.mp4
+```
+
+`react-native-video-trim`은 네이티브 의존(FFmpeg-kit 번들)이라 추가 후 **dev-client를 다시
+빌드**해야 한다(`npx expo run:ios --no-bundler` — Metro는 따로 띄운 채). `pod install`이
+`Unicode Normalization not appropriate for ASCII-8BIT`로 죽으면 셸 로케일 문제다 —
+`LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8`을 앞에 붙인다(실행으로 확인).
+
 ### 로컬 storage 컨테이너가 unhealthy할 때
 
 `config.toml`의 `[storage] enabled`는 **건드리지 않는다.** 마이그레이션 `0003`이

@@ -1,10 +1,11 @@
 // Presentation: 숏폼 업로드 시트 (시안) — "영상에 한 줄을 더해보세요" · 챌린지 칩 · 공개 설정 · 공유하기
-// 영상을 고른 뒤 바로 올리지 않고 한 줄과 챌린지를 받는다. 업로드는 shortsService.upload.
+// 편집 화면(ShortEditorScreen)에서 넘어온 초안(ShortDraft)에 한 줄과 챌린지를 받는다. 업로드는 shortsService.upload.
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 
 import { shortsService } from '../services/shorts-service';
+import { editSummary, formatClock, rangeLengthMs, type ShortDraft } from '@/domain/video-trim';
 import { challengeService } from '@/features/challenges/services/challenge-service';
 import { useActivePet } from '@/features/pets/active-pet-context';
 import { BottomSheet, Chip, PillButton } from '@/components/ui';
@@ -12,25 +13,25 @@ import { IcChevronDown } from '@/components/icons';
 import { colors, fonts, radius } from '@/theme';
 
 interface Props {
-  /** 고른 영상 URI — null이면 닫힘 */
-  uri: string | null;
+  /** 편집 초안 — null이면 닫힘 */
+  draft: ShortDraft | null;
   onClose: () => void;
   onUploaded: () => void;
 }
 
-export function ShortUploadSheet({ uri, onClose, onUploaded }: Props) {
+export function ShortUploadSheet({ draft, onClose, onUploaded }: Props) {
   const { activePetId } = useActivePet();
   const [body, setBody] = useState('');
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    if (uri) {
+    if (draft) {
       setBody('');
       setChallengeId(null);
       setUploading(false);
     }
-  }, [uri]);
+  }, [draft]);
 
   const challengesQuery = useQuery({
     queryKey: ['challenges-active'],
@@ -50,9 +51,9 @@ export function ShortUploadSheet({ uri, onClose, onUploaded }: Props) {
   const joined = (challengesQuery.data ?? []).filter((c) => participationsQuery.data?.has(c.id));
 
   const submit = async () => {
-    if (!uri || !activePetId) return;
+    if (!draft || !activePetId) return;
     setUploading(true);
-    const result = await shortsService.upload({ uri, petId: activePetId, body: body.trim() || null, challengeId });
+    const result = await shortsService.upload({ draft, petId: activePetId, body: body.trim() || null, challengeId });
     setUploading(false);
     if (!result.ok) {
       Alert.alert('업로드 실패', result.error.message);
@@ -62,7 +63,14 @@ export function ShortUploadSheet({ uri, onClose, onUploaded }: Props) {
   };
 
   return (
-    <BottomSheet visible={uri != null} onClose={uploading ? () => {} : onClose} testID="short-upload-sheet">
+    <BottomSheet visible={draft != null} onClose={uploading ? () => {} : onClose} testID="short-upload-sheet">
+      {draft && (
+        <Text style={styles.summary} testID="short-upload-summary">
+          {formatClock(rangeLengthMs(draft.range))}
+          {editSummary(draft).trimmed ? ' · 잘라냄' : ''}
+          {draft.mute ? ' · 소리 끔' : ''}
+        </Text>
+      )}
       <TextInput
         style={styles.input}
         placeholder="영상에 한 줄을 더해보세요"
@@ -107,6 +115,7 @@ export function ShortUploadSheet({ uri, onClose, onUploaded }: Props) {
 }
 
 const styles = StyleSheet.create({
+  summary: { fontSize: 13, fontFamily: fonts.medium, color: colors.textSecondary, marginBottom: 10 },
   input: {
     backgroundColor: colors.coralSoft,
     borderRadius: radius.card,

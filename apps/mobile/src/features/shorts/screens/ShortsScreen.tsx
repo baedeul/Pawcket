@@ -1,9 +1,10 @@
 // Presentation: 숏폼 탭 — 세로 페이징 영상 피드 + 업로드 (PRD v2.0 §7.3, Design v2.0 §5.1)
 // AI 릴스 생성(게이트 2)은 이 탭에 진입점이 추가된다. V1은 사용자 업로드만.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   FlatList,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -12,12 +13,11 @@ import {
 } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import * as ImagePicker from 'expo-image-picker';
 
 import { shortsService, SHORTS_PAGE_SIZE, type ShortPost } from '../services/shorts-service';
 import { buildShortsLoop } from '@/domain/shorts-loop';
 import { lastSeenAt, markSeen } from '@/lib/seen-store';
-import { ShortUploadSheet } from '../components/ShortUploadSheet';
+import { ShortComposeFlow, useShortCompose } from '../components/ShortComposeFlow';
 import { feedService } from '@/features/feed/services/feed-service';
 import { CommentsModal } from '@/features/feed/components/CommentsModal';
 import { EditPostModal } from '@/features/feed/components/EditPostModal';
@@ -41,7 +41,7 @@ export function ShortsScreen() {
   const [commentsPost, setCommentsPost] = useState<string | null>(null);
   const [reportPost, setReportPost] = useState<ShortPost | null>(null);
   const [editPost, setEditPost] = useState<ShortPost | null>(null);
-  const [pendingVideo, setPendingVideo] = useState<string | null>(null);
+  const compose = useShortCompose();
 
   // keyset 무한 로드 — listShorts(before)는 처음부터 커서를 지원했지만 호출자가 없었다
   const shortsQuery = useInfiniteQuery({
@@ -106,20 +106,7 @@ export function ShortsScreen() {
   );
   useEffect(() => () => flushShortView(null), []); // 탭 이탈·언마운트 시 마지막 시청분 발행
 
-  // 영상을 고르면 업로드 시트(한 줄·챌린지)로 넘긴다 — 업로드는 시트가 한다
-  const pickVideo = useCallback(async () => {
-    if (!activePetId) {
-      Alert.alert('반려동물을 먼저 등록해 주세요', '숏폼은 내 펫 명의로 올라가요.');
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['videos'],
-      videoMaxDuration: 60,
-      quality: 1,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    setPendingVideo(result.assets[0].uri);
-  }, [activePetId]);
+  // 영상 선택 → 편집(트림·커버·음소거) → 업로드 시트 — ShortComposeFlow가 3단계를 잇는다
 
   const shorts = buildShortsLoop<ShortPost>({ fresh, cycles, lastSeenAt, minUniqueForRecycle: 5 });
 
@@ -205,17 +192,15 @@ export function ShortsScreen() {
           <PillButton
             title="영상 올리기"
             small
-            onPress={() => void pickVideo()}
+            onPress={() => void compose.open()}
             testID="short-upload"
             accessibilityLabel="영상 올리기"
             style={styles.uploadPill}
           />
         </View>
-        <ShortUploadSheet
-          uri={pendingVideo}
-          onClose={() => setPendingVideo(null)}
+        <ShortComposeFlow
+          state={compose}
           onUploaded={() => {
-            setPendingVideo(null);
             Alert.alert('업로드 완료!', '숏폼이 게시됐어요.');
             refresh();
           }}
@@ -283,12 +268,20 @@ function ShortItem({
 }) {
   const video = post.post_media.find((m) => m.media_type === 'video');
   const uri = video ? MEDIA_BASE + video.storage_path : null;
+  const poster = video?.poster_path ? MEDIA_BASE + video.poster_path : null;
+  const [ready, setReady] = useState(false);
 
   // 음소거 기본 시작 (Design v2.0 §5.4) — 탭으로 해제
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
     p.muted = true;
   });
+
+  // 플레이어가 준비되기 전엔 커버(poster)를 깔아 첫 프레임 공백을 가린다
+  useEffect(() => {
+    const sub = player.addListener('statusChange', ({ status }) => setReady(status === 'readyToPlay'));
+    return () => sub.remove();
+  }, [player]);
 
   // 화면에 보이는 항목만 재생 — 이탈 시 일시정지 (렌더 밖 side effect)
   useEffect(() => {
@@ -312,6 +305,7 @@ function ShortItem({
           accessibilityLabel="소리 켜기/끄기"
         >
           <VideoView player={player} style={styles.video} contentFit="cover" nativeControls={false} />
+          {poster && !ready && <Image source={{ uri: poster }} style={[styles.video, styles.poster]} />}
         </Pressable>
       )}
 
@@ -392,6 +386,7 @@ const styles = StyleSheet.create({
   item: { width: '100%', backgroundColor: '#000000' },
   videoWrap: { ...StyleSheet.absoluteFillObject },
   video: { width: '100%', height: '100%' },
+  poster: { position: 'absolute', top: 0, left: 0 },
   overlay: { position: 'absolute', left: 20, right: 90, bottom: 32, gap: 6 },
   author: { color: '#ffffff', fontSize: 22, fontFamily: fonts.bold },
   handle: { color: colors.reelSubtext, fontSize: 13, fontFamily: fonts.regular },

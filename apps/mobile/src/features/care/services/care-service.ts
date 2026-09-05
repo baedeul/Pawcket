@@ -415,7 +415,7 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
     async listAnimalPosts(animalIdValue: string, limit = 20): Promise<Result<AnimalPost[]>> {
       const { data, error } = await supabase
         .from('posts')
-        .select('*, post_media(storage_path, width, height, media_type)')
+        .select('*, post_media(storage_path, width, height, media_type, poster_path)')
         .eq('subject_type', 'community_animal')
         .eq('subject_id', animalIdValue)
         .eq('status', 'published')

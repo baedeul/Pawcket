@@ -7,7 +7,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as ImagePicker from 'expo-image-picker';
 
 import { feedService, PAGE_SIZE, type Post } from '../services/feed-service';
 import { CommentsModal } from '../components/CommentsModal';
@@ -31,7 +30,7 @@ import { ChallengeDetailModal } from '@/features/challenges/components/Challenge
 import { ChallengeListScreen } from '@/features/challenges/components/ChallengeListScreen';
 import { SwipeBack } from '@/components/SwipeBack';
 import type { Challenge } from '@/features/challenges/services/challenge-service';
-import { ShortUploadSheet } from '@/features/shorts/components/ShortUploadSheet';
+import { ShortComposeFlow, useShortCompose } from '@/features/shorts/components/ShortComposeFlow';
 import { pickPhoto } from '@/lib/pick-photo';
 import { type ReportReason } from '@/domain/report-tiers';
 import { track } from '@/services/analytics';
@@ -60,7 +59,7 @@ export function FeedScreen() {
   const [sourceOpen, setSourceOpen] = useState(false);
   const [compose, setCompose] = useState<ComposeInitial | null>(null);
   const [posted, setPosted] = useState<PostedInfo | null>(null);
-  const [pendingVideo, setPendingVideo] = useState<string | null>(null);
+  const shortCompose = useShortCompose();
 
   const petsQuery = useQuery({
     queryKey: ['pets'],
@@ -217,11 +216,8 @@ export function FeedScreen() {
   };
   const startWithVideo = async () => {
     setSourceOpen(false);
-    const petId = requirePet();
-    if (!petId) return;
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], videoMaxDuration: 60, quality: 1 });
-    if (result.canceled || !result.assets[0]) return;
-    setPendingVideo(result.assets[0].uri);
+    if (!requirePet()) return;
+    await shortCompose.open(); // 선택 → 편집 → 업로드 시트 (ShortComposeFlow)
   };
 
   return (
@@ -353,11 +349,9 @@ export function FeedScreen() {
           setCompose({ kind: 'photo' });
         }}
       />
-      <ShortUploadSheet
-        uri={pendingVideo}
-        onClose={() => setPendingVideo(null)}
+      <ShortComposeFlow
+        state={shortCompose}
         onUploaded={() => {
-          setPendingVideo(null);
           Alert.alert('업로드 완료!', '숏폼 탭에서 볼 수 있어요.');
           queryClient.invalidateQueries({ queryKey: ['shorts'] });
           queryClient.invalidateQueries({ queryKey: ['pet-posts'] });

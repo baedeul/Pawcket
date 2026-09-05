@@ -52,7 +52,7 @@ interface UploadedMedia {
 // author_pet 조인은 뷰 경유 임베딩 — PostgREST가 pets FK(author_pet_id)를 통해 해석한다.
 // FK 힌트를 명시해 이후 posts에 pets FK가 추가돼도(챌린지 등) 모호성이 생기지 않게 한다.
 const POST_SELECT =
-  '*, post_media(storage_path, width, height, media_type), author_pet:pet_public_profiles!posts_author_pet_id_fkey(handle, name, avatar_path), challenge:challenges(title, slug)';
+  '*, post_media(storage_path, width, height, media_type, poster_path), author_pet:pet_public_profiles!posts_author_pet_id_fkey(handle, name, avatar_path), challenge:challenges(title, slug)';
 
 export const feedService = {
   /**

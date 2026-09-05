@@ -37,6 +37,8 @@ export type AnalyticsEvent =
   | 'active_pet_switched'
   | 'challenge_joined'
   | 'short_uploaded'
+  // 편집 화면 결과(트림·음소거·커버) — short_uploaded와 짝으로 발화 (2026-09-02)
+  | 'short_edited'
   | 'short_viewed'
   // Act-4: 친구 초대 게임화 (FR-28)
   | 'invite_shared'

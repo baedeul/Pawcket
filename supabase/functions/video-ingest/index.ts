@@ -40,15 +40,18 @@ Deno.serve(async (req) => {
 
   const buf = new Uint8Array(await req.arrayBuffer());
   if (buf.byteLength === 0 || buf.byteLength > MAX_BYTES) {
+    console.error(`video-ingest reject: size ${buf.byteLength} (max ${MAX_BYTES})`);
     return json({ error: { code: 'VIDEO_REJECTED', message: 'invalid size' } }, 400);
   }
   if (!isMp4(buf)) {
+    console.error(`video-ingest reject: not mp4 (head ${Array.from(buf.slice(0, 12)).map((b) => b.toString(16).padStart(2, '0')).join(' ')})`);
     return json({ error: { code: 'VIDEO_REJECTED', message: 'mp4 only' } }, 400);
   }
 
   // ★ 위치 메타데이터 잔존 검증 — 클라이언트 재인코딩을 신뢰하지 않는다 (PRD §12.2)
   const leak = findLocationMetadata(buf);
   if (leak) {
+    console.error(`video-ingest reject: location metadata (${leak})`);
     return json(
       { error: { code: 'VIDEO_REJECTED', message: `location metadata present (${leak})` } },
       400,
@@ -57,6 +60,7 @@ Deno.serve(async (req) => {
 
   const duration = mp4DurationSeconds(buf);
   if (duration == null || duration <= 0 || duration > 60.5) {
+    console.error(`video-ingest reject: duration ${duration}`);
     return json({ error: { code: 'VIDEO_REJECTED', message: 'duration must be <= 60s' } }, 400);
   }
 

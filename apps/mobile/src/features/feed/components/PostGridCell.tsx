@@ -12,7 +12,7 @@ const MEDIA_BASE = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/pu
 /** 셀이 실제로 읽는 최소 형태 — 펫 Post와 길동물 AnimalPost가 모두 구조적으로 맞는다 */
 export interface GridPost {
   body: string | null;
-  post_media: { storage_path: string; media_type: 'image' | 'video' }[];
+  post_media: { storage_path: string; media_type: 'image' | 'video'; poster_path?: string | null }[];
 }
 
 export function PostGridCell({
@@ -37,7 +37,14 @@ export function PostGridCell({
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={onPress ? '게시물 크게 보기' : undefined}
     >
-      {media?.media_type === 'video' ? (
+      {media?.media_type === 'video' && media.poster_path ? (
+        <View style={styles.gridVideoCell}>
+          <Image source={{ uri: MEDIA_BASE + media.poster_path }} style={styles.gridImage} />
+          <View style={styles.gridPosterBadge}>
+            <Text style={styles.gridVideoPlay}>▶</Text>
+          </View>
+        </View>
+      ) : media?.media_type === 'video' ? (
         <View style={styles.gridVideoCell}>
           <Text style={styles.gridVideoPlay}>▶</Text>
           <Text style={styles.gridVideoLabel}>숏폼</Text>
@@ -66,6 +73,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.darkCard,
   },
   gridVideoPlay: { color: '#ffffff', fontSize: 22 },
+  gridPosterBadge: {
+    position: 'absolute',
+    right: 6,
+    bottom: 6,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   gridVideoLabel: { color: colors.darkTextSub, fontSize: 11, fontFamily: fonts.regular },
   gridTextCell: {
     flex: 1,
