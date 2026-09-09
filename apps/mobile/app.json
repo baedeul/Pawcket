@@ -31,12 +31,7 @@
       },
       "permissions": [
         "android.permission.RECORD_AUDIO"
-      ],
-      "config": {
-        "googleMaps": {
-          "apiKey": "${EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY}"
-        }
-      }
+      ]
     },
     "plugins": [
       "expo-sqlite",

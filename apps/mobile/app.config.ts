@@ -20,6 +20,15 @@ const KAKAO_APP_KEY = process.env.EXPO_PUBLIC_KAKAO_APP_KEY;
  */
 const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 
+/**
+ * Google Maps Android 키. app.json에 `${EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY}` 리터럴로 두면
+ * app.json은 env를 치환하지 않아 매니페스트 병합이 `requires a placeholder substitution`으로
+ * 죽는다(2026-09-08 Android 빌드 실측). 키가 있을 때만 `android.config.googleMaps`를 만들고,
+ * 없으면 아예 빼서 meta-data 자체가 생기지 않게 한다 — 지도 타일만 안 뜨고 빌드는 통과한다
+ * (Android E2E 01~06은 지도를 쓰지 않는다).
+ */
+const GOOGLE_MAPS_ANDROID_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY;
+
 /** `123-abc.apps.googleusercontent.com` → `com.googleusercontent.apps.123-abc` */
 function reversedClientId(clientId: string): string {
   return `com.googleusercontent.apps.${clientId.replace(/\.apps\.googleusercontent\.com$/, '')}`;
@@ -45,6 +54,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins,
     android: {
       ...(config.android ?? {}),
+      config: GOOGLE_MAPS_ANDROID_KEY
+        ? { ...(config.android?.config ?? {}), googleMaps: { apiKey: GOOGLE_MAPS_ANDROID_KEY } }
+        : config.android?.config,
       // Android App Links — 이게 없으면 assetlinks.json이 정상이어도 링크가 앱을 열지 못한다.
       // 서버는 이미 준비돼 있었고(도메인의 .well-known/assetlinks.json 200 + 실제 지문)
       // 앱만 "이 도메인을 받겠다"고 선언하지 않고 있었다.

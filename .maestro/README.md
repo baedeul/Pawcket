@@ -304,12 +304,11 @@ xcrun simctl addmedia booted /tmp/sample-70s.mp4
 - **카카오 SDK Maven 저장소**: `@react-native-seoul/kakao-login`은 `devrepo.kakao.com` 저장소가 있어야
   Gradle 의존성이 풀린다. `app.json`의 `expo-build-properties` 플러그인에 `extraMavenRepos`로 넣어 뒀다
   (없으면 `Could not find com.kakao.sdk:v2-common`으로 죽는다).
-- **Google Maps 키 플레이스홀더**: `app.json`의 `android.config.googleMaps.apiKey`가
-  `${EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY}` 리터럴이라 매니페스트 병합에서
-  `requires a placeholder substitution`으로 실패한다(app.json은 env를 치환하지 않는다). 로컬 검증은
-  생성된 `android/app/build.gradle`의 `defaultConfig`에 `manifestPlaceholders = [EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY: ""]`를
-  넣어 우회했다(`android/`는 gitignore). **EAS Android 빌드도 같은 이유로 실패할 것** — app.config.js로 옮겨
-  `process.env`를 읽게 하는 것이 정석(미해결).
+- **Google Maps 키**: `app.config.ts`가 `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY`가 있을 때만
+  `android.config.googleMaps`를 만든다(2026-09-10). 예전처럼 app.json에 `${...}` 리터럴을 두면
+  app.json은 env를 치환하지 않아 매니페스트 병합이 `requires a placeholder substitution`으로 죽는다.
+  키가 없으면 meta-data 자체가 안 생겨 빌드는 통과하고 지도 타일만 비어 보인다. EAS Android 빌드는
+  eas.json env 또는 EAS 시크릿으로 이 변수를 넣어야 지도가 뜬다.
 - 에뮬레이터 GPU: `-gpu host`(Metal 변환기)는 이 호스트에서 qemu가 크래시했고, `-gpu swiftshader_indirect`는
   동작하지만 CPU를 260%+ 먹어 호스트가 바쁘면 System UI/런처가 ANR을 낸다. 편집 화면의 프레임 추출
   (MediaMetadataRetriever)도 에뮬레이터에서는 12장에 수 분이 걸린다 — 실기기 기준으로 판단할 것.
