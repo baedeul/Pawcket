@@ -3,7 +3,7 @@
 // 갤러리에서 고른 원본을 받아 ShortDraft를 내보낸다. 이 화면은 파일을 만들지 않는다 —
 // FFmpeg는 업로드 시점(shortsService.upload)에 한 번만 돈다. 미리보기는 expo-video,
 // 프레임 스트립은 react-native-video-trim getFrameAt(저해상 JPEG 12장).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -74,11 +74,13 @@ function Editor({ source, onClose, onNext }: { source: ShortSource; onClose: () 
 
   const player = useVideoPlayer(uri, (p) => {
     p.loop = false;
-    p.timeUpdateEventInterval = 0.1;
+    p.timeUpdateEventInterval = 0.25;
     p.play();
   });
 
-  // 선택 구간 안에서 루프 — 끝에 닿으면 시작으로
+  // 선택 구간 안에서 루프 — 끝에 닿으면 시작으로. 플레이헤드 갱신은 250ms 단위로만
+  // (매 이벤트마다 setState하면 썸네일 24장이 함께 리렌더돼 저사양·에뮬레이터에서 터치가 밀린다)
+  const lastShownMs = useRef(-1);
   useEffect(() => {
     const onTime = player.addListener('timeUpdate', ({ currentTime }) => {
       const ms = currentTime * 1000;
@@ -86,7 +88,10 @@ function Editor({ source, onClose, onNext }: { source: ShortSource; onClose: () 
       if (ms >= r.endMs || ms < r.startMs - 500) {
         player.currentTime = r.startMs / 1000;
       }
-      setCurrentMs(ms);
+      if (Math.abs(ms - lastShownMs.current) >= 200) {
+        lastShownMs.current = ms;
+        setCurrentMs(ms);
+      }
     });
     const onEnd = player.addListener('playToEnd', () => {
       player.currentTime = rangeRef.current.startMs / 1000;
@@ -139,6 +144,10 @@ function Editor({ source, onClose, onNext }: { source: ShortSource; onClose: () 
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
+      // Android: 부모 ScrollView가 이동 중 응답자를 빼앗아 드래그가 끊긴다(에뮬레이터 실측) —
+      // 종료 요청을 거부하고 네이티브 응답자를 막는다
+      onPanResponderTerminationRequest: () => false,
+      onShouldBlockNativeResponder: () => true,
       onPanResponderGrant: () => {
         originMs.current = handle === 'start' ? rangeRef.current.startMs : rangeRef.current.endMs;
         setPlaying(false);
@@ -168,6 +177,8 @@ function Editor({ source, onClose, onNext }: { source: ShortSource; onClose: () 
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: (e) => setCoverMs(clampCover(xToMs(e.nativeEvent.locationX), rangeRef.current)),
         onPanResponderMove: (e) => setCoverMs(clampCover(xToMs(e.nativeEvent.locationX), rangeRef.current)),
       }),
@@ -290,7 +301,7 @@ function Editor({ source, onClose, onNext }: { source: ShortSource; onClose: () 
   );
 }
 
-function FrameStrip({ frames }: { frames: string[] }) {
+const FrameStrip = memo(function FrameStrip({ frames }: { frames: string[] }) {
   return (
     <View style={styles.frames} pointerEvents="none">
       {Array.from({ length: STRIP_COUNT }, (_, i) =>
@@ -302,7 +313,7 @@ function FrameStrip({ frames }: { frames: string[] }) {
       )}
     </View>
   );
-}
+});
 
 const STRIP_H = 56;
 
