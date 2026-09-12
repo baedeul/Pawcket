@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { flushQueue, type FlushHandler, type QueueStore } from '@/lib/offline-queue';
 import { err, ok, type Result } from '@/domain/result';
 import { reported } from '@/services/error-reporter';
+import { track } from '@/services/analytics';
 
 /**
  * 서버 응답을 기다리는 상한.
@@ -62,7 +63,11 @@ export const queueFlushHandler: FlushHandler = async (item) => {
   const { error } = result;
   if (!error) return 'done';
   // 도메인 오류(hint 존재)는 재시도해도 같은 결과다. 네트워크성 오류만 재시도.
-  return error.hint ? 'drop' : 'retry';
+  if (!error.hint) return 'retry';
+  // 폐기는 계측한다 — 0038의 slot_date ±3일 창이 실제 오프라인 체류 분포와 맞는지
+  // 이 이벤트의 hint·kind 분포로 판단한다 (창을 조이거나 넓히는 근거).
+  track('queue_item_dropped', { kind: item.kind, hint: error.hint });
+  return 'drop';
 };
 
 /** 재접속·포그라운드 복귀 시 호출. 종류와 무관하게 큐 전체를 비운다. */

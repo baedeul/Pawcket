@@ -18,14 +18,16 @@ Deno.serve(async (req) => {
   const { data: due, error } = await admin.rpc('due_notifications', { p_window_minutes: 5 });
   if (error) return new Response(error.message, { status: 500 });
 
-  let sent = 0;
+  // TODO(게이트 1 출시 전): FCM HTTP v1 / APNs 발송 연동 (env: FCM_SERVICE_ACCOUNT)
+  // 현재는 발송 대상 산출까지만 구현 — 실제 발송은 FCM 프로젝트 생성 후 연결.
+  // 응답은 정직하게: 실제로 보낸 건 없으므로 sent=0, 대상 수는 would_send로 따로 보고한다
+  // (이전엔 로그만 찍고 sent를 올려 모니터링이 "발송 정상"으로 읽었다 — 외부 점검 #18).
+  let wouldSend = 0;
   for (const n of due ?? []) {
-    // TODO(게이트 1 출시 전): FCM HTTP v1 / APNs 발송 연동 (env: FCM_SERVICE_ACCOUNT)
-    // 현재는 발송 대상 산출까지 구현 — 실제 발송은 FCM 프로젝트 생성 후 연결
     console.log('would send push', n);
-    sent += 1;
+    wouldSend += 1;
   }
-  return new Response(JSON.stringify({ data: { sent } }), {
+  return new Response(JSON.stringify({ data: { sent: 0, would_send: wouldSend } }), {
     headers: { 'Content-Type': 'application/json' },
   });
 });

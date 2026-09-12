@@ -42,8 +42,24 @@ export const authService = {
   onAuthStateChange(callback: Parameters<typeof supabase.auth.onAuthStateChange>[0]) {
     return supabase.auth.onAuthStateChange(callback);
   },
-  async hasProfile(): Promise<boolean> {
-    const { data } = await supabase.from('profiles').select('user_id').maybeSingle();
+  /**
+   * 내 프로필 존재 여부. `null`은 "확인 실패"(네트워크·서버 오류)다 — 호출부는 이때
+   * 가입 화면으로 보내지 말고 재시도해야 한다.
+   *
+   * user_id 필터가 없던 시절엔 profiles RLS가 공동 보호자 행까지 돌려줘 maybeSingle()이
+   * "2행" 오류를 냈고, 그 오류를 false로 접어 기존 회원이 가입 화면으로 튕겼다
+   * (외부 점검 #14/#15, 2026-09-12).
+   */
+  async hasProfile(userId: string): Promise<boolean | null> {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('user_id')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) {
+      reported(err('NETWORK', error.message, { cause: error, report: true }));
+      return null;
+    }
     return data != null;
   },
   async signOut(): Promise<void> {

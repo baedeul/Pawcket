@@ -17,6 +17,7 @@ import { initSentry } from '@/lib/sentry';
 import { authService } from '@/features/auth/services/auth-service';
 import { routineService } from '@/features/routines/services/routine-service-instance';
 import { OnboardingScreen, type OnboardingExit } from '@/features/auth/screens/OnboardingScreen';
+import { ProfileCheckFailedScreen } from '@/features/auth/screens/ProfileCheckFailedScreen';
 import { ActivePetProvider } from '@/features/pets/active-pet-context';
 import { PendingInviteClaimer } from '@/features/follow/components/PendingInviteClaimer';
 import { SharedLinkViewer } from '@/features/feed/components/SharedLinkViewer';
@@ -34,6 +35,9 @@ export default function App() {
   });
   const [session, setSession] = useState<Session | null>(null);
   const [hasProfile, setHasProfile] = useState<boolean | null>(null);
+  // 프로필 확인이 오류로 끝났다 — 온보딩(가입)으로 보내지 않고 재시도 화면을 띄운다 (#14/#15)
+  const [profileCheckFailed, setProfileCheckFailed] = useState(false);
+  const [profileCheckAttempt, setProfileCheckAttempt] = useState(0);
   // 온보딩 Ready 분기 — "첫 미션"은 오늘 탭, 기본은 홈 (Design v2.0 §5.3)
   const [initialTab, setInitialTab] = useState<OnboardingExit>('홈');
 
@@ -78,10 +82,21 @@ export default function App() {
   useEffect(() => {
     if (!session) {
       setHasProfile(null);
+      setProfileCheckFailed(false);
       return;
     }
-    authService.hasProfile().then(setHasProfile);
-  }, [session]);
+    // 확인 중 세션이 바뀌면(로그아웃·계정 전환) 늦게 온 결과를 버린다
+    let cancelled = false;
+    setProfileCheckFailed(false);
+    void authService.hasProfile(session.user.id).then((result) => {
+      if (cancelled) return;
+      if (result === null) setProfileCheckFailed(true);
+      else setHasProfile(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, profileCheckAttempt]);
 
   // hasProfile은 조회 전 null이다. `hasProfile === false`로만 판단하면 그 사이
   // MainTabs가 잠깐 렌더되고, TodayScreen이 마운트되며 알림 권한 Alert을 띄운다.
@@ -99,7 +114,9 @@ export default function App() {
           {/* 초대 링크 클레임 (FR-28) — 세션·활성 펫 준비 시점에 자동 맞팔 */}
           <PendingInviteClaimer signedIn={session != null} />
           <NavigationContainer>
-            {onboarding ? (
+            {session && profileCheckFailed ? (
+              <ProfileCheckFailedScreen onRetry={() => setProfileCheckAttempt((n) => n + 1)} />
+            ) : onboarding ? (
               <OnboardingScreen
                 signedIn={session != null}
                 onProfileCreated={(tab) => {

@@ -11,6 +11,8 @@ export type AnalyticsEvent =
   | 'pet_memorialized'
   | 'routine_completed'
   | 'routine_undone'
+  // 오프라인 큐 항목이 서버 도메인 오류로 폐기됨 (0038 날짜 창 계측, 2026-09-12)
+  | 'queue_item_dropped'
   | 'guardian_invited'
   | 'guardian_joined'
   | 'post_created'

@@ -264,6 +264,9 @@ create table pet_badges (
 --   기존 호출(`rpc('get_streak', { p_pet_id })`)을 그대로 통과시킨다(오버로드 모호성 회피).
 
 -- complete_routine v2: 기존 로직 끝에 XP append 추가 — 시그니처·멱등키·슬롯 유니크 불변
+-- complete_routine v3 (0038, 2026-09-12 외부 점검 #13): 멱등키 흡수 뒤 입력 검증 — 루틴이 p_pet_id 소속(FORBIDDEN)·
+--   active(INVALID_TRANSITION)·slot_key가 스킴 정의 안('daily' | 'per_time:HH:mm' ∈ slots, FORBIDDEN)·
+--   slot_date가 current_date(UTC) ±3일(FORBIDDEN). 창은 클라 계측 queue_item_dropped 분포로 조정한다.
 --   신규 삽입 시에만: pet_xp_ledger(+10, 'mission_complete', 'routine_log', log.id)
 -- undo_routine v2: 포인트 반대 원장에 더해 XP 반대 원장(-10, 'mission_undo') append
 ```
@@ -374,7 +377,7 @@ memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알�
 | posts | published 공개(차단 필터: actor_user_id 축) | INSERT: actor=uid ∧ is_guardian(author_pet) ∧ pet active |
 | likes | 게시물 가시성 상속 | 본인(actor=uid ∧ guardian) — 계정당 1회 유니크 |
 | comments | 〃 | 〃 |
-| pet_xp_ledger | guardian만 (합계는 pet_level 공개) | **클라이언트 쓰기 금지** — RPC만 |
+| pet_xp_ledger | guardian만 (합계는 pet_level 공개) | **클라이언트 쓰기 금지** — RPC만. 유니크키는 `(pet_id, source_type, source_id, reason)` (0037 — 펫이 달라도 같은 챌린지 원천이라 두 번째 펫 XP가 사라지던 #17 수정, 소급 적립 포함) |
 | badges / pet_badges | 공개 | service role·RPC만 |
 | challenges | 공개(draft 제외) | service role만 |
 | challenge_participants | 공개 | join_challenge RPC만 |
@@ -447,6 +450,7 @@ create table public.animal_aliases (
 |------|------|------|------|
 | RPC v2 | `create_pet(name, species, handle, breed?, bio?, avatar_path?)` | 기존(owner 등록+루틴 시드) + 프로필 필드. handle 충돌 시 `HANDLE_TAKEN` | 시그니처 확장 — 기존 호출부 동시 수정 |
 | RPC v2 | `complete_routine(...)` / `undo_routine(...)` | 기존 로직 + XP 원장 append(동일 트랜잭션) | **시그니처·멱등키 불변** — 오프라인 큐 무수정 |
+| RPC v3 (0038) | `complete_routine(...)` | 루틴 소속·active·slot_key 정의·slot_date ±3일 검증 (pgTAP 27) | 거부는 hint 있는 오류 → 클라는 큐에 넣지 않고(온라인) / flush 시 폐기 + `queue_item_dropped` 계측 |
 | RPC ★ | `join_challenge(challenge_id, pet_id)` | 참가 멱등 등록 + 참가 XP. 기간 위반 `CHALLENGE_CLOSED` | security definer |
 | RPC ★ | `for_you_feed(pet_id, before?, limit?)` | 휴리스틱 점수 정렬 피드 (keyset) | **security invoker** — RLS 필터 상속 |
 | RPC ★ | `get_streak(pet_id, as_of?)` | 연속 활동일 (서버 단일 소스). `as_of`는 0033 추가 — default `now()`, 기존 클라 호출 무수정 | stable |
@@ -455,7 +459,7 @@ create table public.animal_aliases (
 | RPC ★ | `claim_badges(pet_id)` | 배지 판정·부여(멱등) — 미션 완료·팔로우 후 클라이언트 호출, 신규 부여 코드 반환 | Act-1 역동기화: 0016 신설·0017 재정의(challenge_finisher) |
 | EF ★ | `video-ingest` | 영상 수신 → 크기(≤60MB)·길이(≤60s)·rate limit(5/h) 검증 → **MP4 위치 atom 바이너리 스캔(잔존 시 `VIDEO_REJECTED`)** → Storage 저장 | media-ingest 골격 복제. ffmpeg 불사용. **Act-1 역동기화: poster 추출은 서버 미구현(디코딩 없이 불가) — 클라이언트가 첫 프레임 또는 media-ingest 이미지로 poster_path를 채우는 사양으로 확정** |
 | EF ★ | `og-card` | `/p/{post_id}`·`/@{handle}` → OG 태그 HTML (공개 뷰 조회) | 미설치 스토어 / 설치 딥링크 |
-| 유지 | `signup_complete`, `invite_guardian`, `accept_invite`, `transfer_pet`, `point_balance`, `delete_sole_guardian_pets`, `due_notifications`, media-ingest, account-delete, push-dispatch | 변경 없음 | account-delete는 펫 소셜 자산 처리(§22.3) 동작 점검만 |
+| 유지 | `signup_complete`, `invite_guardian`, `accept_invite`, `transfer_pet`, `point_balance`, `delete_sole_guardian_pets`, `due_notifications`, media-ingest, account-delete, push-dispatch(응답 `{sent:0, would_send}` — 실제 발송 전까지 sent를 올리지 않는다, #18) | 변경 없음 | account-delete는 펫 소셜 자산 처리(§22.3) 동작 점검만 |
 
 **에러 규약**: v0.1 승계(`raise exception ... hint = 'CODE'` → 클라 `result.ts` SERVER_CODES 매핑). 신규 코드는 §6.1.
 

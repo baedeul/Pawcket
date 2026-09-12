@@ -1,6 +1,8 @@
 # Pawcket 외부 점검(2026-09) 결함 처리 계획
 
-> 상태: **계획 — 검토 대기** (2026-09-12). 착수 전 사용자 검토 후 배치 단위로 진행한다.
+> 상태: **검토 확정, Batch 1 완료** (2026-09-12). Batch 2부터 순서대로 진행한다.
+>
+> Batch 1 결과: 0037(XP 키 + 소급 적립, pgTAP 26 7건) · 0038(complete_routine 검증, pgTAP 27 13건) · `hasProfile(userId)` + 확인 실패 재시도 화면(vitest 3건) · flush 폐기 계측 `queue_item_dropped` · push-dispatch `{sent:0, would_send}`. 날짜 창은 ±3일로 시작(계획 §5). 원격(preview·production) 적용은 별도 확인 후.
 > 대상: 전달받은 점검 보고서의 #13~#33 + 의존성 경고 + "추가 검증 필요" 4건. **#1~#12는 전달되지 않아 이 계획에 없다.**
 
 ## 1. 교차 확인 결과
