@@ -1,0 +1,100 @@
+# Pawcket 외부 점검(2026-09) 결함 처리 계획
+
+> 상태: **계획 — 검토 대기** (2026-09-12). 착수 전 사용자 검토 후 배치 단위로 진행한다.
+> 대상: 전달받은 점검 보고서의 #13~#33 + 의존성 경고 + "추가 검증 필요" 4건. **#1~#12는 전달되지 않아 이 계획에 없다.**
+
+## 1. 교차 확인 결과
+
+보고서 항목을 저장소 코드로 대조했다. 아래 표의 "확인"은 이 계획을 쓰며 코드를 직접 읽어 사실임을 본 것이다.
+
+| # | 심각도 | 요지 | 확인 | 근거 |
+|---|---|---|---|---|
+| 13 | P1 | `complete_routine`이 guardian만 검사 — 루틴 소속·활성·slot_key·날짜 미검증 → 임의 slot_key로 포인트/XP farming | ✅ | 0016:195~ |
+| 14 | P1 | `hasProfile`이 user_id 필터 없이 `maybeSingle()` — 공동 보호자면 2행 → 오류 → false → 가입 화면 | ✅ | auth-service.ts:45 |
+| 15 | P2 | 같은 함수가 네트워크/서버 오류도 false로 → 미가입 오인 | ✅ | auth-service.ts:46 |
+| 16 | P2 | 생년월일 `toISOString().slice(0,10)` → KST 자정이 UTC 전날 | ✅ | auth-service.ts:258 |
+| 17 | P1 | `pet_xp_ledger unique(source_type, source_id, reason)`에 pet_id 없음 → 챌린지 참가 XP가 첫 펫만 | ✅ | 0016:19, 0017:104 |
+| 18 | P1 | push-dispatch가 `console.log`만 하고 sent 증가 | ✅ (TODO 명시) | push-dispatch:23 |
+| 19 | P2 | 돌봄 알림 시간 편집이 `Alert.prompt`(iOS 전용) | ✅ | AnimalProfileScreen:165 |
+| 20 | P2 | 알림 교체가 DELETE→INSERT 2요청, 실패 시 기존 소실 | ✅ | care-service.ts:574 |
+| 21 | P2 | 위치 동의를 받지만 동의 관리 화면이 location 계열을 항상 숨김 | ✅ | ConsentSettingsScreen:45 |
+| 22 | P2 | `profiles.timezone` 무제약 text → `due_notifications`의 `at time zone` 전체 오류 | ✅ | 0032:155 |
+| 23 | P2 | 숏폼 신고 `.then`이 `result.ok` 미검사 → 실패도 "접수" | ✅ | ShortsScreen:229 |
+| 24 | P2 | 공유 링크 PostCard의 좋아요·댓글·작성자 이동이 빈 함수 | ✅ | SharedLinkViewer:94 |
+| 25 | P2 | PostCard·CommentsModal이 video를 `<Image>`로 그림 | ✅ | PostCard:86 |
+| 26 | P2 | 프로필 게시물 20개·댓글 100개 이후 미로드 | ✅ | feed-service.ts:144,361 |
+| 27 | P2 | posts INSERT 뒤 post_media INSERT 실패 시 빈 게시물 잔존(숏폼 동일) | ✅ | feed-service.ts:202 |
+| 28 | P2 | 초대 클레임 일시 오류에도 pending 코드 삭제 | ✅ | PendingInviteClaimer:49 |
+| 29 | P2 | 반려동물 없이 길동물만 돌보면 전환기 숨김 | ✅ | GlobalPetSwitcher:61 |
+| 30 | P2 | 오프라인 큐 flush가 앱 활성 전환에서만, 20개 1배치, backoff 미연결 | ✅ | App.tsx:59, offline-queue.ts |
+| 31 | P2 | video-ingest 파서가 ftyp offset·첫 `mvhd` 문자열만 봄 | ✅ | video-ingest:81 |
+| 32 | P2 | reports INSERT 정책이 reporter_id만 → status/resolved_at 위조 가능 | ✅ | 0003:252 |
+| 33 | P2 | 댓글 신고·본인 댓글 삭제 UI 부재 | ✅ | CommentsModal:120 |
+
+## 2. 배치와 순서
+
+원칙: **서버 무결성(돈·XP·권한) → 인증/온보딩 → 클라 UX** 순. 각 배치는 독립 커밋 + 마이그레이션 번호 고정 + pgTAP/vitest/E2E 회귀 후 다음 배치.
+
+### Batch 1 — P1 (마이그레이션 0037·0038, 하루)
+
+**#13 complete_routine 검증 강화 (0037)**
+- `routines`(=`pet_routines`) 조회로 `routine_id`가 `p_pet_id` 소속이고 `active`인지 확인, 아니면 `FORBIDDEN`.
+- `p_slot_key`는 루틴의 슬롯 정의(0002/0016의 `slots` 배열 또는 시간대 키)에 포함될 때만 허용 — 허용 집합은 루틴 행에서 읽는다. 자유 문자열 금지.
+- `p_slot_date`는 `current_date` 기준 ±1일(사용자 timezone 반영)만 허용 — 과거 대량 삽입 차단.
+- 멱등키는 `(pet, routine, date, slot)` 유니크가 이미 있으므로 유지. 검증 실패는 `P0001/FORBIDDEN`.
+- pgTAP 26: 타 펫 루틴·비활성 루틴·정의 밖 slot_key·이틀 전 날짜 각각 거부, 정상 경로 유지, 포인트 원장 증가 없음.
+- 클라 영향: TodayScreen이 보내는 slot_key/날짜가 규칙 안인지 확인(오프라인 큐가 며칠 뒤 flush하는 경우 ±1일 창을 넘길 수 있다 → **큐 항목은 기록 당시 날짜를 보내므로 창을 넘기면 서버가 거부** — 이 경우 큐가 영구 실패로 남지 않게 클라가 `FORBIDDEN`을 폐기 처리해야 한다. 기존 flush 로직의 오류 분류 확인 필요).
+
+**#17 XP 원장 유니크키에 pet_id (0038)**
+- `alter table pet_xp_ledger drop constraint …_source_type_source_id_reason_key; add unique (pet_id, source_type, source_id, reason)`.
+- `join_challenge`의 `on conflict` 절을 새 키로. `complete_routine`/`undo_routine`의 XP insert도 동일 절 수정(source_id가 log id라 실질 영향 없지만 절이 키와 일치해야 컴파일된다).
+- **데이터 보정**: 이미 참가했지만 XP를 못 받은 펫(참가 행은 있고 원장 행이 없는 조합)에 `challenge_join` 원장을 소급 삽입 — 마이그레이션에 포함(idempotent).
+- point_transactions 유니크는 user 단위라 무관(확인).
+- pgTAP: 두 펫이 같은 챌린지 참가 → 원장 2행, 같은 펫 재참가 → 1행.
+
+**#14/#15 hasProfile**
+- `.eq('user_id', uid).maybeSingle()`로 본인 행만. 오류는 `null`(미확정)로 반환하고 App.tsx가 `hasProfile === null`일 때 온보딩으로 보내지 않고 **재시도/대기 상태**를 유지(현재도 null 동안은 온보딩에 머무는 구조라, 오류 시 "연결을 확인해 주세요 · 다시 시도" 화면 필요 — OnboardingScreen 앞단의 얇은 상태).
+- vitest: auth-service 테스트에 2행/오류 케이스. E2E 05(가족 초대) 뒤 공동 보호자 재로그인 시나리오는 두 계정이 필요해 E2E 범위 밖 → 시뮬레이터 실측으로 대체.
+
+### Batch 2 — 서버 무결성 P2 (0039, 하루)
+
+- **#16 생년월일**: 로컬 날짜 → `YYYY-MM-DD` 직렬화 유틸(`src/domain/date.ts`, vitest: KST 자정 케이스). 서버 `is_minor`도 date라 형식만 맞추면 된다.
+- **#22 timezone**: `profiles.timezone`에 `check (timezone in (select name from pg_timezone_names))`는 불가(함수 호출 비결정) → `signup_complete`/`update_profile`에서 `perform now() at time zone p_timezone` 시도로 검증하고 실패 시 `INVALID_TIMEZONE`. `due_notifications`는 `pr.timezone`을 `coalesce(nullif(valid, ''), 'UTC')`로 감싸고, 계산을 사용자별 서브쿼리로 분리해 한 행 오류가 전체를 죽이지 않게(`exception when others` 래핑 함수).
+- **#32 reports**: INSERT 정책 `with check (reporter_id = auth.uid() and status = 'pending' and resolved_at is null and resolved_by is null)` + BEFORE INSERT 트리거에서 강제 초기화(정책이 못 잡는 default 우회 대비). pgTAP: actioned로 넣으면 거부.
+- **#27 게시물+미디어 원자성**: RPC `create_post(p_body, p_kind, p_challenge_id, p_media jsonb)` 한 트랜잭션. 클라 `feedService.createPost`·`shortsService.upload`가 RPC 호출로 교체(영상은 EF 저장 후 RPC). 기존 INSERT 정책은 유지(RPC는 definer 아님, invoker로 RLS 통과).
+- **#31 MP4 파서**: 최상위 box 워크(size/type, 64bit size 지원) → `moov` 안의 `mvhd`에서만 duration, `trak/mdia/hdlr = 'vide'` 트랙 1개 이상 필수, `mdat` 존재. 위치 스캔은 유지. vitest 통합 테스트에 48바이트 가짜 입력 거부 케이스 추가.
+
+### Batch 3 — 클라 UX P2 (여러 커밋, 2~3일)
+
+- **#23** 숏폼 신고 `result.ok` 검사(홈 피드와 동일 처리).
+- **#28** 클레임 성공·`INVITE_INVALID`·`INVITE_SELF`일 때만 저장 코드 삭제, 일시 오류는 보존 + 다음 활성화에 재시도.
+- **#20** 알림 교체를 RPC(`set_care_reminder`)로 한 트랜잭션, 화면에서 HH:MM 검증.
+- **#19** Android 시간 입력: `Alert.prompt` 대신 공용 `TimeInputSheet`(BottomSheet + 시/분 피커) — iOS도 통일.
+- **#24/#25** SharedLinkViewer에 likes/saves 조회·토글·댓글 모달·작성자 프로필 연결; PostCard·CommentsModal에 `media_type === 'video'`면 `VideoView`(muted, 탭 재생) — poster_path 우선 표시.
+- **#26** `listPetPosts` keyset 페이지네이션 + 프로필 그리드 `onEndReached`; 댓글은 최신순 + "이전 댓글 더 보기".
+- **#29** 전환기는 `active || activeAnimal || cared.length > 0`이면 표시.
+- **#30** `@react-native-community/netinfo` 없이: 큐 flush 실패 시 `backoffMs`로 재예약(타이머), flush는 큐가 빌 때까지 배치 반복. 네이티브 의존성 추가는 하지 않는다.
+- **#21** 동의 관리에서 location 계열 표시(돌봄 기능이 열렸으므로) — 철회 시 `useCareLocation`이 좌표 사용을 멈추는지 확인.
+- **#33** 댓글 행에 신고(`report('comment')`)·본인 삭제 메뉴.
+
+### 제외·보류
+
+- **#18 푸시 발송**: FCM 프로젝트·서비스 계정·APNs 키가 필요(외부). 코드는 `sent` 대신 `would_send`로 정직하게 바꾸는 최소 수정만 Batch 1에 포함.
+- **의존성 경고**: `npm audit`의 fixAvailable 자동 적용 금지. Vitest 2→3, Vite 5→6은 별도 브랜치에서 테스트 스위트 전체 통과를 조건으로 승격. image-size/postcss는 Expo 상위 버전에 묶여 있어 Expo SDK 업그레이드 트랙에서 처리.
+
+## 3. "추가 검증 필요" 4건 — 확인 방법
+
+1. **숏폼 탭 이탈 시 재생 지속**: `useIsFocused()`를 재생 조건에 AND — 실측: 소리 켠 채 탭 전환. 저비용이라 Batch 3에 포함.
+2. **토큰 평문 저장**: `expo-secure-store`로 세션 KV 이전은 네이티브 의존성 추가(재빌드) → 별도 결정. 현재는 OS 샌드박스에 의존.
+3. **SQLite 실패 시 메모리 큐 폴백**: 폴백 진입 시 사용자 배너("오프라인 기록이 이 세션에만 저장돼요") + Sentry 보고. 실기기 DB 실패 주입은 어렵고, vitest로 폴백 분기만 검증.
+4. **미션 대상 vs 게시 주체 불일치**: TodayScreen의 fallback 펫을 PostEditor 초기값으로 명시 전달(`initial.petId`) — Batch 3.
+
+## 4. 회귀 시나리오(보고서 제안 순)
+
+가족 공동 보호자 재로그인(#14) · 계정 A→B 전환 · 오프라인 5회 복귀/돌봄 중복(#13 창 규칙과 충돌 여부) · 두 펫 동일 챌린지 참가(#17) · 신고 후 작성자 재공개(#32) · 첨부 저장 실패(#27) · 계정 삭제 1,001개 미디어 보존.
+
+## 5. 리스크
+
+- 0037의 slot_key/날짜 검증은 **오프라인 큐의 늦은 flush를 거부**할 수 있다 — 창을 ±1일이 아니라 ±3일로 시작하고 계측(`routine_complete_rejected`)으로 실제 분포를 본 뒤 조인다.
+- 0038 유니크키 교체는 production 원장에 중복이 없어야 한다(현재 구조상 중복 불가 — 마이그레이션에 사전 assert).
+- RPC로의 전환(#27·#20)은 클라 배포와 서버 적용 순서가 자유롭도록 기존 INSERT 경로를 한 버전 동안 유지한다.
