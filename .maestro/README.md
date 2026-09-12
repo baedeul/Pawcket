@@ -309,6 +309,18 @@ xcrun simctl addmedia booted /tmp/sample-70s.mp4
   app.json은 env를 치환하지 않아 매니페스트 병합이 `requires a placeholder substitution`으로 죽는다.
   키가 없으면 meta-data 자체가 안 생겨 빌드는 통과하고 지도 타일만 비어 보인다. EAS Android 빌드는
   eas.json env 또는 EAS 시크릿으로 이 변수를 넣어야 지도가 뜬다.
+- **Maps 키 발급·등록 절차** (아직 발급 전, 2026-09-12 기준):
+  1. Google Cloud Console → 프로젝트 선택 → *API 및 서비스 → 라이브러리* → **Maps SDK for Android** 사용 설정.
+  2. *사용자 인증 정보 → 사용자 인증 정보 만들기 → API 키* → 이름 `pawcket-android-maps`.
+  3. 키 제한: *애플리케이션 제한사항 = Android 앱* → 패키지 `app.pawcket.mobile` + SHA-1을 **셋** 등록
+     (로컬 디버그 `~/.android/debug.keystore`: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`,
+     EAS 키스토어: `npx eas-cli credentials -p android` → 프로필 → Keystore → SHA-1,
+     Play 앱 서명 키: Play Console → 앱 무결성). *API 제한사항 = Maps SDK for Android*만.
+  4. 등록: `apps/mobile/eas.json`의 `preview`·`production` `env`에 `"EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY": "AIza…"`
+     (다른 공개 키와 같은 관례 — Android 키는 SHA-1 제한이 걸려 있어 바이너리 노출이 전제다),
+     로컬 Android 검증은 `apps/mobile/.env.local`에 같은 변수. app.config.ts가 env를 읽어 매니페스트에 넣는다.
+  5. 확인: `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY=… npx expo config --json | jq .android.config` 에 키가 보이고,
+     EAS Android 빌드 후 발견 탭 지도 타일이 뜨면 끝.
 - 에뮬레이터 GPU: `-gpu host`(Metal 변환기)는 이 호스트에서 qemu가 크래시했고, `-gpu swiftshader_indirect`는
   동작하지만 CPU를 260%+ 먹어 호스트가 바쁘면 System UI/런처가 ANR을 낸다. 편집 화면의 프레임 추출
   (MediaMetadataRetriever)도 에뮬레이터에서는 12장에 수 분이 걸린다 — 실기기 기준으로 판단할 것.
