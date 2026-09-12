@@ -197,27 +197,17 @@ export const feedService = {
       media = (data as { data: UploadedMedia | null }).data;
     }
 
-    const uid = await currentUserId();
-    if (!uid.ok) return uid;
-    const { data: post, error } = await supabase
-      .from('posts')
-      .insert({
-        actor_user_id: uid.value,
-        author_pet_id: input.petId,
-        body: input.body,
-        kind: input.kind ?? 'photo',
-        challenge_id: input.challengeId ?? null,
-      })
-      .select('id')
-      .single();
+    // 게시물 + 미디어를 한 트랜잭션으로 (0039 create_post) — 미디어 삽입이 실패하면
+    // 게시물도 남지 않는다. 이전엔 두 요청이라 사진 없는 빈 게시물이 피드에 남았다 (#27).
+    const { data: postId, error } = await supabase.rpc('create_post', {
+      p_pet_id: input.petId,
+      p_body: input.body,
+      p_kind: input.kind ?? 'photo',
+      p_challenge_id: input.challengeId ?? null,
+      p_media: media,
+    });
     if (error) return reported(err('NETWORK', error.message, { cause: error }));
-
-    if (media) {
-      const { error: mediaError } = await supabase
-        .from('post_media')
-        .insert({ post_id: post.id, ...media });
-      if (mediaError) return reported(err('UNKNOWN', mediaError.message, { report: true }));
-    }
+    const post = { id: postId as string };
     track('post_created', {
       kind: input.kind ?? 'photo',
       has_media: media != null,

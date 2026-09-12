@@ -32,6 +32,8 @@ export type AppErrorCode =
   | 'NOT_CONTRIBUTOR'
   /** 제안자 본인이 자기 수정 제안을 승인 시도 (migration 0027 Wiki) */
   | 'SELF_APPROVE_FORBIDDEN'
+  /** profiles.timezone이 IANA 이름이 아님 (migration 0039 트리거) */
+  | 'INVALID_TIMEZONE'
   /** 같은 필드에 이미 pending 제안이 있거나 이미 처리된 제안 (migration 0027) */
   | 'EDIT_CONFLICT'
   /** 클라이언트 사전 검증 실패(길이·형식) — 서버 제약과 같은 규칙의 친절한 선반영 */
@@ -117,6 +119,7 @@ const SERVER_CODES: readonly AppErrorCode[] = [
   'NOT_CONTRIBUTOR',
   'SELF_APPROVE_FORBIDDEN',
   'EDIT_CONFLICT',
+  'INVALID_TIMEZONE',
 ];
 
 const asServerCode = (value: unknown): AppErrorCode =>

@@ -7,7 +7,6 @@ import { coverTimeInOutput, editSummary, needsTrim, type ShortDraft } from '@/do
 import { codeFromErrorBody, err, messageFromErrorBody, ok, type Result } from '@/domain/result';
 import { track } from '@/services/analytics';
 import { reported } from '@/services/error-reporter';
-import { currentUserId } from '@/services/session';
 import type { Post } from '@/features/feed/services/feed-service';
 
 export const SHORTS_PAGE_SIZE = 10;
@@ -103,30 +102,21 @@ export const shortsService = {
       // 2.5) 커버 — 편집 결과 파일에서 프레임을 뽑아 media-ingest(EXIF 소거)로. 실패해도 업로드는 계속(poster null).
       const posterPath = await uploadCover(workingUri, coverTimeInOutput(draft.coverMs, draft.range), temp);
 
-      // 3) 게시물 생성
-      const uid = await currentUserId();
-      if (!uid.ok) return uid;
-      const { data: post, error: postError } = await supabase
-        .from('posts')
-        .insert({
-          actor_user_id: uid.value,
-          author_pet_id: input.petId,
-          body: input.body,
-          kind: 'short',
-          challenge_id: input.challengeId ?? null,
-        })
-        .select('id')
-        .single();
-      if (postError) return reported(err('NETWORK', postError.message, { cause: postError }));
-
-      const { error: mediaError } = await supabase.from('post_media').insert({
-        post_id: post.id,
-        storage_path: media.storage_path,
-        media_type: 'video',
-        duration_seconds: media.duration_seconds,
-        poster_path: posterPath,
+      // 3) 게시물 + 미디어 원자 생성 (0039 create_post — 미디어 실패 시 빈 게시물 없음, #27)
+      const { data: postId, error: postError } = await supabase.rpc('create_post', {
+        p_pet_id: input.petId,
+        p_body: input.body,
+        p_kind: 'short',
+        p_challenge_id: input.challengeId ?? null,
+        p_media: {
+          storage_path: media.storage_path,
+          media_type: 'video',
+          duration_seconds: media.duration_seconds,
+          poster_path: posterPath,
+        },
       });
-      if (mediaError) return reported(err('UNKNOWN', mediaError.message, { report: true }));
+      if (postError) return reported(err('NETWORK', postError.message, { cause: postError }));
+      const post = { id: postId as string };
 
       const summary = editSummary(draft);
       track('short_edited', { ...summary, duration: media.duration_seconds });

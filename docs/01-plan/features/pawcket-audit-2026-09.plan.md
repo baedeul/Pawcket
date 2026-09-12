@@ -1,8 +1,10 @@
 # Pawcket 외부 점검(2026-09) 결함 처리 계획
 
-> 상태: **검토 확정, Batch 1 완료** (2026-09-12). Batch 2부터 순서대로 진행한다.
+> 상태: **검토 확정, Batch 1·2 완료** (2026-09-12). Batch 3(클라 UX)부터 진행한다.
 >
-> Batch 1 결과: 0037(XP 키 + 소급 적립, pgTAP 26 7건) · 0038(complete_routine 검증, pgTAP 27 13건) · `hasProfile(userId)` + 확인 실패 재시도 화면(vitest 3건) · flush 폐기 계측 `queue_item_dropped` · push-dispatch `{sent:0, would_send}`. 날짜 창은 ±3일로 시작(계획 §5). 원격(preview·production) 적용은 별도 확인 후.
+> Batch 1 결과: 0037(XP 키 + 소급 적립, pgTAP 26 7건) · 0038(complete_routine 검증, pgTAP 27 13건) · `hasProfile(userId)` + 확인 실패 재시도 화면(vitest 3건) · flush 폐기 계측 `queue_item_dropped` · push-dispatch `{sent:0, would_send}`. 날짜 창은 ±3일로 시작(계획 §5). 0037·0038은 preview·production에 적용 완료(함수 md5 3환경 일치).
+>
+> Batch 2 결과: 0039(timezone 트리거 + `local_time_safe` + reports 강제 + `create_post` RPC, pgTAP 28 15건) · 생년월일 `toLocalISODate`(vitest 4건) · video-ingest `mp4.ts` 박스 워크(deno test 7건, 통합 픽스처 갱신) · 클라 게시물/숏폼 생성이 RPC 사용. 발견: `profiles_update_own` 정책의 자기 서브쿼리가 authenticated UPDATE에서 42P17 재귀 — 앱은 직접 UPDATE를 안 해 잠재, 별도 작업으로 분리.
 > 대상: 전달받은 점검 보고서의 #13~#33 + 의존성 경고 + "추가 검증 필요" 4건. **#1~#12는 전달되지 않아 이 계획에 없다.**
 
 ## 1. 교차 확인 결과

@@ -4,6 +4,7 @@
 //       서버는 "위치 정보가 남은 파일은 저장되지 않는다"를 강제한다 (§12.2 개정 원칙).
 // media-ingest 골격 복제. ffmpeg 불사용 — MP4 box 파서(순수 바이너리 스캔)로 충분하다.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { inspectMp4, isMp4 } from './mp4.ts';
 
 const MAX_BYTES = 60 * 1024 * 1024; // 60MB (PRD §21 — 720p·60초 상한과 정합)
 
@@ -58,7 +59,13 @@ Deno.serve(async (req) => {
     );
   }
 
-  const duration = mp4DurationSeconds(buf);
+  // 박스 트리를 실제로 걷는다 (#31): moov 직속 mvhd의 길이 + 'vide' 트랙 존재
+  const info = inspectMp4(buf);
+  if (!info.hasMoov || !info.hasVideoTrack) {
+    console.error(`video-ingest reject: structure moov=${info.hasMoov} video=${info.hasVideoTrack}`);
+    return json({ error: { code: 'VIDEO_REJECTED', message: 'not a playable mp4 (no video track)' } }, 400);
+  }
+  const duration = info.durationSeconds;
   if (duration == null || duration <= 0 || duration > 60.5) {
     console.error(`video-ingest reject: duration ${duration}`);
     return json({ error: { code: 'VIDEO_REJECTED', message: 'duration must be <= 60s' } }, 400);
@@ -78,14 +85,6 @@ Deno.serve(async (req) => {
   return json({ data: { storage_path: path, duration_seconds: duration } }, 201);
 });
 
-/** ftyp 시그니처 확인 (offset 4~8이 'ftyp') */
-function isMp4(buf: Uint8Array): boolean {
-  return (
-    buf.byteLength > 12 &&
-    buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70
-  );
-}
-
 /**
  * 위치 메타데이터 스캔:
  * - ISO 6709 좌표 atom '©xyz'(0xA9 78 79 7A) — iOS·Android 촬영 영상의 표준 위치 태그
@@ -97,23 +96,6 @@ function findLocationMetadata(buf: Uint8Array): string | null {
   const appleKey = new TextEncoder().encode('com.apple.quicktime.location');
   if (indexOfBytes(buf, appleKey) >= 0) return 'quicktime location key';
   return null;
-}
-
-/** mvhd atom에서 재생 시간(초) 추출. version 0(32bit)·1(64bit) 지원. 못 찾으면 null. */
-function mp4DurationSeconds(buf: Uint8Array): number | null {
-  const idx = indexOfBytes(buf, new TextEncoder().encode('mvhd'));
-  if (idx < 0 || idx + 28 > buf.byteLength) return null;
-  const view = new DataView(buf.buffer, buf.byteOffset + idx + 4);
-  const version = view.getUint8(0);
-  if (version === 1) {
-    if (idx + 4 + 28 + 8 > buf.byteLength) return null;
-    const timescale = view.getUint32(20);
-    const duration = Number(view.getBigUint64(24));
-    return timescale > 0 ? duration / timescale : null;
-  }
-  const timescale = view.getUint32(12);
-  const duration = view.getUint32(16);
-  return timescale > 0 ? duration / timescale : null;
 }
 
 function indexOfBytes(haystack: Uint8Array, needle: Uint8Array): number {

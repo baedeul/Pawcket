@@ -4,8 +4,8 @@
 //   MEDIA_INGEST_TOKEN  (테스트 사용자 JWT — EXIF 테스트와 공유)
 // 미설정 시 skip — CI db 잡에서 EXIF 테스트와 함께 실행한다.
 //
-// 픽스처는 재생 가능한 영상이 아니라 video-ingest가 실제로 파싱하는 구조(ftyp 시그니처·
-// mvhd 길이·바이너리 부분열)를 정확히 재현한 최소 바이트다 — 검증 대상이 그 파서다.
+// 픽스처는 재생 가능한 영상이 아니라 video-ingest가 실제로 파싱하는 구조(ftyp → moov{mvhd, trak/mdia/hdlr 'vide'} →
+// mdat 박스 트리·바이너리 부분열)를 정확히 재현한 최소 바이트다 — 검증 대상이 그 파서다 (0039 시점에 박스 워크로 강화, #31).
 import { describe, expect, it } from 'vitest';
 
 // user worker 콜드스타트(Deno 컴파일)가 요청당 수 초 걸린다 — 여유 타임아웃
@@ -16,34 +16,31 @@ const TOKEN = process.env.MEDIA_INGEST_TOKEN;
 /** 이 머신은 storage-api 컨테이너가 부팅 불가(로그 0줄) — 저장 성공 케이스는 CI에서 돈다 */
 const STORAGE = process.env.STORAGE_AVAILABLE === '1';
 
-/** ftyp 헤더 (isMp4: offset 4~8 == 'ftyp') */
-function ftyp(): number[] {
-  return [
-    0x00, 0x00, 0x00, 0x10, 0x66, 0x74, 0x79, 0x70, // size=16, 'ftyp'
-    0x69, 0x73, 0x6f, 0x6d, 0x00, 0x00, 0x00, 0x00, // 'isom' + minor
-  ];
-}
+const u32 = (n: number) => [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
+const cc = (s: string) => s.split('').map((c) => c.charCodeAt(0));
+/** size(4)+type(4)+payload — video-ingest의 mp4.ts가 걷는 실제 박스 형태 */
+const box = (type: string, payload: number[]) => [...u32(8 + payload.length), ...cc(type), ...payload];
 
-/** mvhd v0: version(1)+flags(3)+creation(4)+modification(4)+timescale(4)+duration(4) */
+/** mvhd v0: version+flags(4) creation(4) modification(4) timescale(4) duration(4) */
 function mvhd(timescale: number, duration: number): number[] {
-  const u32 = (n: number) => [(n >> 24) & 0xff, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
-  return [
-    0x6d, 0x76, 0x68, 0x64, // 'mvhd'
-    0x00, 0x00, 0x00, 0x00, // version 0 + flags
-    ...u32(0), ...u32(0),   // creation, modification
-    ...u32(timescale), ...u32(duration),
-  ];
+  return box('mvhd', [0, 0, 0, 0, ...u32(0), ...u32(0), ...u32(timescale), ...u32(duration)]);
+}
+/** 재생 가능 판정에 필요한 최소 트랙: trak → mdia → hdlr('vide') */
+function videoTrack(): number[] {
+  return box('trak', box('mdia', box('hdlr', [0, 0, 0, 0, 0, 0, 0, 0, ...cc('vide'), 0, 0, 0, 0])));
 }
 
 function buildMp4(input: { seconds: number; withLocationAtom?: boolean }): Uint8Array {
-  const bytes = [...ftyp(), ...mvhd(1000, Math.round(input.seconds * 1000))];
+  const bytes = [
+    ...box('ftyp', [...cc('isom'), 0, 0, 0, 0]),
+    ...box('moov', [...mvhd(1000, Math.round(input.seconds * 1000)), ...videoTrack()]),
+  ];
   if (input.withLocationAtom) {
-    // iOS·Android 촬영 영상의 ISO 6709 위치 태그 '©xyz'
+    // iOS·Android 촬영 영상의 ISO 6709 위치 태그 '©xyz' (위치 스캔은 부분열 검색이라 위치 무관)
     bytes.push(0xa9, 0x78, 0x79, 0x7a, 0x00, 0x0c, 0x15, 0xc7);
     bytes.push(...new TextEncoder().encode('+37.56+126.97/'));
   }
-  // mdat 패딩 (최소 크기 요건 없음 — 형태만)
-  bytes.push(0x00, 0x00, 0x00, 0x08, 0x6d, 0x64, 0x61, 0x74);
+  bytes.push(...box('mdat', [0, 0, 0, 0]));
   return Uint8Array.from(bytes);
 }
 

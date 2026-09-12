@@ -11,6 +11,7 @@ import {
   ok,
   type Result,
 } from '@/domain/result';
+import { toLocalISODate } from '@/domain/date';
 import { identify, track } from '@/services/analytics';
 import { reported } from '@/services/error-reporter';
 
@@ -271,7 +272,7 @@ export const authService = {
       return err('AGE_RESTRICTED', '만 14세 이상만 가입할 수 있어요.');
     }
     const { data, error } = await supabase.rpc('signup_complete', {
-      p_birthdate: input.birthdate.toISOString().slice(0, 10),
+      p_birthdate: toLocalISODate(input.birthdate), // UTC 절단은 KST 자정을 전날로 만든다 (#16)
       p_handle: input.handle,
       p_display_name: input.displayName,
       p_timezone: input.timezone,
@@ -292,7 +293,9 @@ export const authService = {
             ? '만 14세 이상만 가입할 수 있어요.'
             : code === 'CONSENT_REQUIRED'
               ? '필수 약관 동의가 필요해요.'
-              : '가입을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.';
+              : code === 'INVALID_TIMEZONE'
+                ? '기기의 시간대 설정을 확인해 주세요.'
+                : '가입을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.';
       return reported(err(code, friendly, { cause: error }));
     }
     for (const c of input.consents) {
