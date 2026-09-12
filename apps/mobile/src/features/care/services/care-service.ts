@@ -568,23 +568,11 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
     async setCareReminder(subject: SubjectRef, fireTime: string): Promise<Result<void>> {
       const id = animalId(subject);
       if (!id.ok) return id;
-      const uid = await currentUserId();
-      if (!uid.ok) return uid;
-
-      // 알림은 아이 하나에 하나다. upsert 대신 지우고 넣는다 — 부분 유니크 인덱스를
-      // 걸면 0002의 펫 알림(하루 여러 개)까지 제약을 받는다.
-      const { error: delError } = await supabase
-        .from('notification_schedules')
-        .delete()
-        .eq('animal_id', id.value)
-        .eq('category', 'care_task');
-      if (delError) return reported(err('NETWORK', delError.message, { cause: delError }));
-
-      const { error } = await supabase.from('notification_schedules').insert({
-        animal_id: id.value,
-        user_id: uid.value,
-        category: 'care_task',
-        fire_time: fireTime,
+      // 알림은 아이 하나에 하나다. 지우고 넣는 일을 서버 함수(0040) 한 트랜잭션으로 —
+      // 두 요청이면 첫 요청만 성공했을 때 기존 알림이 사라진 채 새 알림이 없다 (#20).
+      const { error } = await supabase.rpc('set_care_reminder', {
+        p_animal_id: id.value,
+        p_fire_time: fireTime,
       });
       if (error) return reported(err(codeFromRpcHint(error.hint ?? undefined), error.message));
       track('care_reminder_set');
@@ -592,11 +580,10 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
     },
 
     async clearCareReminder(animalIdValue: string): Promise<Result<void>> {
-      const { error } = await supabase
-        .from('notification_schedules')
-        .delete()
-        .eq('animal_id', animalIdValue)
-        .eq('category', 'care_task');
+      const { error } = await supabase.rpc('set_care_reminder', {
+        p_animal_id: animalIdValue,
+        p_fire_time: null,
+      });
       if (error) return reported(err('NETWORK', error.message, { cause: error }));
       return ok(undefined);
     },

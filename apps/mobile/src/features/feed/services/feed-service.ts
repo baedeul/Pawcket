@@ -25,6 +25,8 @@ export interface Post {
     height: number | null;
     /** 'video'면 그리드가 <Image> 대신 재생 표식을 그린다 (0019) */
     media_type: 'image' | 'video';
+    /** 영상 커버 (편집 화면에서 뽑은 프레임) — 목록·카드 첫 화면 */
+    poster_path?: string | null;
   }[];
   /** 작성 펫 공개 프로필 (뷰 조인 — 펫 삭제 시 null) */
   author_pet: { handle: string; name: string; avatar_path: string | null } | null;
@@ -42,6 +44,8 @@ export interface Comment {
 }
 
 export const PAGE_SIZE = 20;
+/** 댓글 한 페이지 — 최신순으로 받고 화면이 오래된 순으로 뒤집는다 (#26) */
+export const COMMENTS_PAGE_SIZE = 50;
 
 interface UploadedMedia {
   storage_path: string;
@@ -339,18 +343,31 @@ export const feedService = {
     }
   },
 
-  async listComments(postId: string): Promise<Result<Comment[]>> {
-    const { data, error } = await supabase
+  /**
+   * 댓글 한 페이지 — 최신 COMMENTS_PAGE_SIZE개를 받아 오래된 순으로 돌려준다.
+   * `before`(가장 오래된 댓글의 created_at)를 주면 그보다 이전 페이지. 100개에서 끊기던 결함(#26).
+   */
+  async listComments(postId: string, before?: string): Promise<Result<Comment[]>> {
+    let query = supabase
       .from('comments')
       .select(
         'id, actor_user_id, author_pet_id, body, created_at, author_pet:pet_public_profiles!comments_author_pet_id_fkey(handle, name)',
       )
       .eq('post_id', postId)
       .eq('status', 'published')
-      .order('created_at', { ascending: true })
-      .limit(100);
+      .order('created_at', { ascending: false })
+      .limit(COMMENTS_PAGE_SIZE);
+    if (before) query = query.lt('created_at', before);
+    const { data, error } = await query;
     if (error) return reported(err('NETWORK', error.message, { cause: error }));
-    return ok(data as unknown as Comment[]);
+    return ok((data as unknown as Comment[]).reverse());
+  },
+
+  /** 내 댓글 삭제 — comments_delete_own(actor_user_id = auth.uid()), 카운터는 트리거가 정정 (#33) */
+  async deleteComment(commentId: string): Promise<Result<void>> {
+    const { error } = await supabase.from('comments').delete().eq('id', commentId);
+    if (error) return reported(err('NETWORK', error.message, { cause: error }));
+    return ok(undefined);
   },
 
   /** 댓글 — 활성 펫 명의 (author_pet_id 필수, INSERT 정책이 guardian 강제) */

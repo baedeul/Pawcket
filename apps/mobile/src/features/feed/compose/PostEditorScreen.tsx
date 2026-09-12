@@ -37,6 +37,8 @@ import { colors, fonts, radius, shadow } from '@/theme';
 
 export interface ComposeInitial {
   kind?: 'photo' | 'routine_proof';
+  /** 게시 주체 펫 — 없으면 활성 펫. 미션 인증샷은 미션을 완료한 펫으로 고정한다 */
+  petId?: string | null;
   photoUri?: string | null;
   body?: string;
   challengeId?: string | null;
@@ -94,7 +96,8 @@ export function PostEditorScreen({ initial, onClose, onPosted }: Props) {
   const selected = challenges.find((c) => c.id === challengeId) ?? null;
 
   const submit = async () => {
-    if (!activePetId) {
+    const postPetId = initial?.petId ?? activePetId;
+    if (!postPetId) {
       Alert.alert('반려동물을 먼저 등록해 주세요', '프로필 탭에서 등록하면 활동할 수 있어요.');
       return;
     }
@@ -105,7 +108,7 @@ export function PostEditorScreen({ initial, onClose, onPosted }: Props) {
     setPosting(true);
     const result = await feedService.createPost({
       body: body.trim() || null,
-      petId: activePetId,
+      petId: postPetId,
       photo: photoUri ? { uri: photoUri } : null,
       challengeId,
       kind,

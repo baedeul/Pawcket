@@ -1,7 +1,7 @@
 // Presentation: 오늘 탭 — 미션·스트릭 (PRD v2.0 §7.2, Design v2.0 §5.1)
 // v2.0 재포장: 루틴 엔진(낙관적 UI·오프라인 큐·가족 동시성)은 무수정, 표기를 "미션"으로.
 // 스트릭·XP는 서버 단일 소스(get_streak·pet_xp_ledger — 0016), 완료 후 배지 판정 호출.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -9,6 +9,7 @@ import { routineService } from '../services/routine-service-instance';
 import type { Routine } from '../services/routine-service';
 import { RoutineCard } from '../components/RoutineCard';
 import { PostEditorScreen, type ComposeInitial, type PostedInfo } from '@/features/feed/compose/PostEditorScreen';
+import { isQueueMemoryFallback } from '@/lib/queue-singleton';
 import { PublishSuccessScreen } from '@/features/feed/compose/PublishSuccessScreen';
 import { track } from '@/services/analytics';
 import { Center } from '@/components/Center';
@@ -62,6 +63,7 @@ export function TodayScreen() {
   const [postingMissionLabel, setPostingMissionLabel] = useState<string | null>(null);
   // "오늘 기록하기" → 편집 화면(인증 모드) → 등록 완료 화면
   const [compose, setCompose] = useState<ComposeInitial | null>(null);
+  const warnedMemoryQueue = useRef(false);
   const [posted, setPosted] = useState<PostedInfo | null>(null);
 
   // 알림 권한: 필요성 설명 후 요청 (PRD 8.4). 노출 여부는 user_settings에 영구 저장 —
@@ -225,6 +227,10 @@ export function TodayScreen() {
         return next;
       });
       Alert.alert('오류', result.error.message);
+    } else if (result.value.offline && isQueueMemoryFallback() && !warnedMemoryQueue.current) {
+      // sqlite를 못 열어 메모리 큐인 세션 — 앱을 닫으면 이 기록이 사라진다는 것을 한 번은 알린다
+      warnedMemoryQueue.current = true;
+      Alert.alert('오프라인 기록 안내', '지금은 기록이 이 세션에만 보관돼요. 앱을 닫기 전에 인터넷에 연결해 주세요.');
     } else if (!result.value.isNew && result.value.completedBy !== 'me') {
       Alert.alert('이미 완료됐어요', `${nameOf(result.value.completedBy)}님이 먼저 완료했어요.`);
     } else if (result.value.isNew) {
@@ -252,6 +258,7 @@ export function TodayScreen() {
     setPostingMissionLabel(mission);
     setCompose({
       kind: 'routine_proof',
+      petId: pet.id, // 미션을 완료한 그 펫 명의로 — 활성 펫과 어긋나지 않게 (점검 추가 위험 4)
       body: `오늘의 미션 완료! 📸${mission ? ` (${mission})` : ''}`,
     });
   };

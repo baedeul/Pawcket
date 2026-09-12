@@ -12,6 +12,7 @@ import {
   type ViewToken,
 } from 'react-native';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsFocused } from '@react-navigation/native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 
 import { shortsService, SHORTS_PAGE_SIZE, type ShortPost } from '../services/shorts-service';
@@ -109,6 +110,8 @@ export function ShortsScreen() {
   // 영상 선택 → 편집(트림·커버·음소거) → 업로드 시트 — ShortComposeFlow가 3단계를 잇는다
 
   const shorts = buildShortsLoop<ShortPost>({ fresh, cycles, lastSeenAt, minUniqueForRecycle: 5 });
+  // 탭을 떠나면 재생을 멈춘다 — 다른 탭에서 소리·배터리가 계속 나가던 문제 (점검 추가 위험 1)
+  const isFocused = useIsFocused();
 
   return (
     <Screen>
@@ -142,7 +145,7 @@ export function ShortsScreen() {
                 <ShortItem
                   post={item}
                   height={listHeight}
-                  active={index === activeIndex}
+                  active={isFocused && index === activeIndex}
                   liked={likesQuery.data?.has(item.id) ?? false}
                   onLike={async () => {
                     if (!activePetId) {
@@ -226,9 +229,10 @@ export function ShortsScreen() {
           const target = reportPost;
           setReportPost(null);
           if (target) {
-            void feedService.report('post', target.id, reason).then(() => {
-              Alert.alert('신고가 접수됐어요');
-              refresh();
+            // 결과를 보고 알린다 — 실패도 "접수"로 안내하던 결함 (#23)
+            void feedService.report('post', target.id, reason).then((r) => {
+              Alert.alert(r.ok ? '신고가 접수됐어요' : '신고하지 못했어요', r.ok ? undefined : r.error.message);
+              if (r.ok) refresh();
             });
           }
         }}

@@ -2,13 +2,13 @@
 // 공개 뷰(pet_public_profiles)만 읽는다 — 돌봄 필드는 애초에 조회 경로에 없다.
 import { useState } from 'react';
 import { Alert, Button, FlatList, Image, Modal, StyleSheet, Text, View } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { petService } from '../services/pet-service';
 import { useActivePet } from '../active-pet-context';
 import { followService } from '@/features/follow/services/follow-service';
 import { xpService } from '@/features/xp/services/xp-service';
-import { feedService } from '@/features/feed/services/feed-service';
+import { PAGE_SIZE as POSTS_PAGE_SIZE, feedService } from '@/features/feed/services/feed-service';
 import { PostGridCell } from '@/features/feed/components/PostGridCell';
 import { ReportSheet } from '@/features/feed/components/ReportSheet';
 import { Center } from '@/components/Center';
@@ -52,14 +52,18 @@ export function PetPublicProfileModal({ petId, onClose }: Props) {
     },
   });
 
-  const postsQuery = useQuery({
+  const postsQuery = useInfiniteQuery({
     queryKey: ['pet-posts', petId],
     enabled: petId != null,
-    queryFn: async () => {
-      const result = await feedService.listPetPosts(petId!);
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const result = await feedService.listPetPosts(petId!, pageParam);
       return result.ok ? result.value : [];
     },
+    getNextPageParam: (last) =>
+      last.length === POSTS_PAGE_SIZE ? last[last.length - 1]!.created_at : undefined,
   });
+  const publicPosts = postsQuery.data?.pages.flat() ?? [];
 
   const profile = profileQuery.data;
   const isSelf = petId != null && petId === activePetId;
@@ -99,7 +103,11 @@ export function PetPublicProfileModal({ petId, onClose }: Props) {
           <Center text={profileQuery.isLoading ? '불러오는 중…' : '프로필을 찾을 수 없어요'} />
         ) : (
           <FlatList
-            data={postsQuery.data ?? []}
+            data={publicPosts}
+            onEndReachedThreshold={0.6}
+            onEndReached={() => {
+              if (postsQuery.hasNextPage && !postsQuery.isFetchingNextPage) void postsQuery.fetchNextPage();
+            }}
             keyExtractor={(p) => p.id}
             numColumns={GRID_COLUMNS}
             ListHeaderComponent={

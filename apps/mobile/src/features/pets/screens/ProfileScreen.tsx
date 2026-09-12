@@ -15,7 +15,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 
 
 import { petService, type Pet, type PetPublicProfile } from '../services/pet-service';
@@ -26,6 +26,7 @@ import { isValidHandle } from '@/domain/pet-handle';
 import { authService } from '@/features/auth/services/auth-service';
 import { feedService } from '@/features/feed/services/feed-service';
 import { PostGridCell } from '@/features/feed/components/PostGridCell';
+import { PAGE_SIZE as POSTS_PAGE_SIZE } from '@/features/feed/services/feed-service';
 import { careService } from '@/features/care/care-singleton';
 import type { AnimalPost, CaredAnimal } from '@/features/care/services/care-service';
 import { AnimalProfileScreen } from '@/features/care/screens/AnimalProfileScreen';
@@ -106,14 +107,19 @@ export function ProfileScreen() {
     }
   }, [hydrated, petsQuery.data, activePetId, setActivePetId]);
 
-  const postsQuery = useQuery({
+  // 20개에서 끊기던 그리드 — keyset(created_at) 페이지로 끝까지 (#26)
+  const postsQuery = useInfiniteQuery({
     queryKey: ['pet-posts', activePet?.id],
     enabled: activePet != null,
-    queryFn: async () => {
-      const result = await feedService.listPetPosts(activePet!.id);
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const result = await feedService.listPetPosts(activePet!.id, pageParam);
       return result.ok ? result.value : [];
     },
+    getNextPageParam: (last) =>
+      last.length === POSTS_PAGE_SIZE ? last[last.length - 1]!.created_at : undefined,
   });
+  const profilePosts = postsQuery.data?.pages.flat() ?? [];
 
   // 게임화 표시 — 값의 출처는 전부 서버 (0016: pet_level·get_streak·pet_badges)
   const levelQuery = useQuery({
@@ -266,7 +272,13 @@ export function ProfileScreen() {
   return (
     <Screen style={styles.container}>
       <FlatList
-        data={tab === 'posts' ? (postsQuery.data ?? []) : []}
+        data={tab === 'posts' ? profilePosts : []}
+        onEndReachedThreshold={0.6}
+        onEndReached={() => {
+          if (tab === 'posts' && postsQuery.hasNextPage && !postsQuery.isFetchingNextPage) {
+            void postsQuery.fetchNextPage();
+          }
+        }}
         keyExtractor={(p) => p.id}
         numColumns={GRID_COLUMNS}
         contentContainerStyle={hs.listContent}

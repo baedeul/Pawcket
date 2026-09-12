@@ -58,23 +58,24 @@ export function GlobalPetSwitcher() {
     ? (cared.find((a) => a.id === activeAnimalId) ?? null)
     : null;
 
-  // 펫이 없거나 컨텍스트 복원 전이면 그리지 않는다 (온보딩·로딩 중 오버레이 방지)
-  if (!hydrated || !active) return null;
+  // 컨텍스트 복원 전이거나 펫도 돌보는 길동물도 없으면 그리지 않는다 (온보딩·로딩 중 오버레이 방지).
+  // 펫 없이 길동물만 돌보는 사용자도 전환기가 있어야 그 아이로 갈 수 있다 (#29).
+  if (!hydrated || (!active && cared.length === 0)) return null;
 
   return (
     <>
       <Pressable
         testID="global-pet-switcher"
-        accessibilityLabel={`활성 펫 전환 — 지금은 ${activeAnimal?.display_name ?? active.name}`}
+        accessibilityLabel={`활성 펫 전환 — 지금은 ${activeAnimal?.display_name ?? active?.name ?? '길동물'}`}
         onPress={() => setOpen(true)}
         style={[styles.fab, { top: insets.top + 8 }, activeAnimal != null && styles.fabAnimal]}
       >
         {activeAnimal ? (
           <Text style={styles.caredEmoji}>{activeAnimal.species === 'cat' ? '🐈' : '🐕'}</Text>
-        ) : active.avatar_path ? (
+        ) : active?.avatar_path ? (
           <Image source={{ uri: MEDIA_BASE + active.avatar_path }} style={styles.avatar} />
         ) : (
-          <Text style={styles.avatarInitial}>{active.name.slice(0, 1)}</Text>
+          <Text style={styles.avatarInitial}>{active ? active.name.slice(0, 1) : '🐾'}</Text>
         )}
       </Pressable>
 
@@ -110,7 +111,7 @@ export function GlobalPetSwitcher() {
                   )}
                   <Text style={styles.rowName}>{item.name}</Text>
                   {/* ✓는 항상 하나 — 길동물 선택 중이면 펫 쪽엔 표시하지 않는다 */}
-                  {activeAnimalId == null && item.id === active.id ? (
+                  {activeAnimalId == null && item.id === active?.id ? (
                     <Text style={styles.rowCheck}>✓</Text>
                   ) : null}
                 </Pressable>

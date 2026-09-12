@@ -10,13 +10,15 @@
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { CommentsModal } from './CommentsModal';
 import { PostCard } from './PostCard';
 import { ReportSheet } from './ReportSheet';
 import { feedService, type Post } from '../services/feed-service';
 import { PetPublicProfileModal } from '@/features/pets/components/PetPublicProfileModal';
 import { petService } from '@/features/pets/services/pet-service';
+import { useActivePet } from '@/features/pets/active-pet-context';
 import { parseDeepLink, type DeepLinkTarget } from '@/domain/deep-link';
 import { type ReportReason } from '@/domain/report-tiers';
 import { Center } from '@/components/Center';
@@ -28,6 +30,11 @@ export function SharedLinkViewer() {
   // 공유 링크로 들어온 단일 게시물은 피드 목록 밖이라 FeedScreen의 신고 상태를 못 쓴다 —
   // 이 뷰어 안에서 독립적으로 시트를 띄우고 제출한다 (신고 진입점 부재 — C-22·FR-11).
   const [reportPost, setReportPost] = useState<Post | null>(null);
+  // 좋아요·댓글·작성자 이동 — 카드 콜백이 빈 함수라 공유 링크로 온 사람은 아무것도 못 했다 (#24)
+  const { activePetId } = useActivePet();
+  const queryClient = useQueryClient();
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [authorPet, setAuthorPet] = useState<string | null>(null);
 
   // 콜드 스타트(getInitialURL)와 실행 중 수신(url 이벤트) 모두 받는다 —
   // 초대 코드 처리(PendingInviteClaimer)와 같은 구조다. 두 관심사가 한 링크에 함께
@@ -78,7 +85,89 @@ export function SharedLinkViewer() {
 
   const post = postQuery.data;
   return (
-    <Modal visible animationType="slide" onRequestClose={() => setTarget(null)}>
+    <SharedPostView
+      post={post ?? null}
+      loading={postQuery.isLoading}
+      insets={insets}
+      activePetId={activePetId}
+      onClose={() => setTarget(null)}
+      onRefetch={() => {
+        void postQuery.refetch();
+        void queryClient.invalidateQueries({ queryKey: ['feed'] });
+      }}
+      reportPost={reportPost}
+      setReportPost={setReportPost}
+      commentsOpen={commentsOpen}
+      setCommentsOpen={setCommentsOpen}
+      authorPet={authorPet}
+      setAuthorPet={setAuthorPet}
+    />
+  );
+}
+
+function SharedPostView({
+  post,
+  loading,
+  insets,
+  activePetId,
+  onClose,
+  onRefetch,
+  reportPost,
+  setReportPost,
+  commentsOpen,
+  setCommentsOpen,
+  authorPet,
+  setAuthorPet,
+}: {
+  post: Post | null;
+  loading: boolean;
+  insets: { top: number; bottom: number };
+  activePetId: string | null;
+  onClose: () => void;
+  onRefetch: () => void;
+  reportPost: Post | null;
+  setReportPost: (p: Post | null) => void;
+  commentsOpen: boolean;
+  setCommentsOpen: (v: boolean) => void;
+  authorPet: string | null;
+  setAuthorPet: (id: string | null) => void;
+}) {
+  const postId = post?.id ?? null;
+  const likedQuery = useQuery({
+    queryKey: ['my-likes', postId],
+    enabled: postId != null,
+    queryFn: async () => {
+      const r = await feedService.listMyLikes([postId!]);
+      return r.ok ? r.value.has(postId!) : false;
+    },
+  });
+  const savedQuery = useQuery({
+    queryKey: ['my-saves', postId],
+    enabled: postId != null,
+    queryFn: async () => {
+      const r = await feedService.listMySaves([postId!]);
+      return r.ok ? r.value.has(postId!) : false;
+    },
+  });
+  const requirePet = (): string | null => {
+    if (!activePetId) Alert.alert('반려동물을 먼저 등록해 주세요', '좋아요는 내 펫 명의로 남아요.');
+    return activePetId;
+  };
+  const like = async () => {
+    const petId = requirePet();
+    if (!petId || !postId) return;
+    await feedService.toggleLike(postId, petId);
+    await likedQuery.refetch();
+    onRefetch();
+  };
+  const save = async () => {
+    if (!postId) return;
+    await feedService.toggleSave(postId);
+    await savedQuery.refetch();
+  };
+
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose}>
       <ScrollView
         contentContainerStyle={[
           styles.container,
@@ -86,24 +175,26 @@ export function SharedLinkViewer() {
         ]}
         testID="shared-post"
       >
-        {postQuery.isLoading ? (
+        {loading ? (
           <Center text="불러오는 중…" />
         ) : post ? (
           <PostCard
             post={post}
-            liked={false}
-            saved={false}
-            onLike={() => {}}
-            onComments={() => {}}
+            liked={likedQuery.data ?? false}
+            saved={savedQuery.data ?? false}
+            onLike={() => void like()}
+            onSave={() => void save()}
+            onComments={() => setCommentsOpen(true)}
+            onPressBody={() => setCommentsOpen(true)}
             onReport={() => setReportPost(post)}
-            onAuthorPress={() => {}}
-            onChanged={() => void postQuery.refetch()}
+            onAuthorPress={() => post.author_pet_id && setAuthorPet(post.author_pet_id)}
+            onChanged={onRefetch}
           />
         ) : (
           // 삭제됐거나 비공개로 바뀐 게시물. 링크는 남아 있어도 내용은 사라질 수 있다.
           <Center text="게시물을 찾을 수 없어요. 삭제됐을 수 있어요." />
         )}
-        <Pressable style={styles.close} onPress={() => setTarget(null)} testID="shared-post-close">
+        <Pressable style={styles.close} onPress={onClose} testID="shared-post-close">
           <Text style={styles.closeText}>닫기</Text>
         </Pressable>
       </ScrollView>
@@ -116,6 +207,13 @@ export function SharedLinkViewer() {
           if (target) void submitReport(target, reason);
         }}
       />
+      <CommentsModal
+        postId={commentsOpen ? postId : null}
+        post={post}
+        onClose={() => setCommentsOpen(false)}
+        onChanged={onRefetch}
+      />
+      <PetPublicProfileModal petId={authorPet} onClose={() => setAuthorPet(null)} />
     </Modal>
   );
 }

@@ -1,7 +1,7 @@
 // Application: 초대 링크 클레임 (FR-28) — 렌더 없는 리스너 컴포넌트.
 // universal link(https://pawcketapp.com/@handle?invite=CODE)나 스킴(pawcket://...?invite=CODE)으로
 // 들어온 코드를 저장해 두고, 세션·활성 펫이 준비되는 순간(가입 직후 포함) 클레임한다.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 
 import { inviteService } from '../services/invite-service';
@@ -43,13 +43,24 @@ export function PendingInviteClaimer({ signedIn }: { signedIn: boolean }) {
   }, []);
 
   // 클레임 — 세션 + 활성 펫이 준비되면 1회. 가입 완료 직후에도 이 경로로 이어진다.
+  const transientRetries = useRef(0);
   useEffect(() => {
     if (!pending || !signedIn || !hydrated || !activePetId) return;
     const code = pending;
     setPending(null);
     void (async () => {
       const result = await inviteService.claimInvite(code, activePetId);
-      await authStorage.removeItem(PENDING_KEY).catch(() => {});
+      // 저장 코드는 결말이 난 경우에만 지운다. 네트워크 등 일시 오류에도 지우면 초대가
+      // 조용히 사라진다 (#28) — 보관해 두고 잠시 뒤 재시도, 남으면 다음 실행에서 이어진다.
+      const settled =
+        result.ok || result.error.code === 'INVITE_SELF' || result.error.code === 'INVITE_INVALID';
+      if (settled) {
+        await authStorage.removeItem(PENDING_KEY).catch(() => {});
+      } else if (transientRetries.current < 3) {
+        const delay = 5_000 * 2 ** transientRetries.current;
+        transientRetries.current += 1;
+        setTimeout(() => setPending(code), delay);
+      }
       if (result.ok) {
         Alert.alert('🐾 친구가 되었어요!', '초대한 친구와 서로 팔로우 중이에요.');
       } else if (result.error.code === 'INVITE_SELF') {

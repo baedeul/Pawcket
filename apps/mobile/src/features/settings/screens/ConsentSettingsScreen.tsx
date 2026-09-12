@@ -42,10 +42,9 @@ export function ConsentSettingsScreen({ onClose }: { onClose: () => void }) {
     queryClient.invalidateQueries({ queryKey: ['consents'] });
   };
 
-  // 위치 계열은 게이트 3(돌봄) 개방 시 수집 — 그 전에는 미표시 (PRD 8.3)
-  const visibleTypes = (Object.keys(CONSENT_LABELS) as ConsentType[]).filter(
-    (t) => t !== 'location' && t !== 'location_third_party',
-  );
+  // 위치 계열도 보여준다 — 돌봄(게이트 3)이 열려 실제로 동의를 받고 있는데 철회할 곳이 없었다 (#21).
+  // 철회하면 use-care-location이 다음 사용 시 동의 여부를 다시 확인한다.
+  const visibleTypes = Object.keys(CONSENT_LABELS) as ConsentType[];
 
   return (
     <Screen withBottom>

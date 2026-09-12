@@ -26,6 +26,7 @@ import { pickPhoto as pickFromLibrary } from '@/lib/pick-photo';
 import { track } from '@/services/analytics';
 import { currentUserId } from '@/services/session';
 import { Center } from '@/components/Center';
+import { TimeInputSheet } from '@/components/TimeInputSheet';
 import { SwipeBack } from '@/components/SwipeBack';
 import { IcArrowLeft } from '@/components/icons';
 import { colors, fonts, radius } from '@/theme';
@@ -159,30 +160,28 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
     queryClient.invalidateQueries({ queryKey: ['care-nearby'] });
   };
 
-  /** 돌봄 알림 — 이 아이에게 갈 시간을 자기 자신에게 건다 (0029) */
+  /** 돌봄 알림 — 이 아이에게 갈 시간을 자기 자신에게 건다 (0029).
+   *  Alert.prompt는 iOS 전용이라 Android에선 아무것도 뜨지 않았다 → 공용 시트 (#19) */
+  const [reminderSheet, setReminderSheet] = useState(false);
   const editReminder = () => {
     if (!animalId) return;
-    Alert.prompt?.(
-      '돌봄 알림',
-      '몇 시에 알려드릴까요? (예: 18:30 — 비우면 알림을 끕니다)',
-      async (value?: string) => {
-        const raw = value?.trim() ?? '';
-        const result = raw
-          ? await careService.setCareReminder({ type: 'community_animal', id: animalId }, `${raw}:00`)
-          : await careService.clearCareReminder(animalId);
-        if (!result.ok) {
-          // 기록 전이면 Contributor가 아니라 RLS가 막는다 — 그 사정을 그대로 알려준다
-          Alert.alert(
-            '알림을 설정하지 못했어요',
-            `${result.error.message}\n\n이 아이를 한 번이라도 기록하면 알림을 걸 수 있어요.`,
-          );
-          return;
-        }
-        queryClient.invalidateQueries({ queryKey: ['care-reminder', animalId] });
-      },
-      'plain-text',
-      reminderQuery.data ?? '',
-    );
+    setReminderSheet(true);
+  };
+  const submitReminder = async (value: string | null) => {
+    setReminderSheet(false);
+    if (!animalId) return;
+    const result = value
+      ? await careService.setCareReminder({ type: 'community_animal', id: animalId }, `${value}:00`)
+      : await careService.clearCareReminder(animalId);
+    if (!result.ok) {
+      // 기록 전이면 Contributor가 아니라 RLS가 막는다 — 그 사정을 그대로 알려준다
+      Alert.alert(
+        '알림을 설정하지 못했어요',
+        `${result.error.message}\n\n이 아이를 한 번이라도 기록하면 알림을 걸 수 있어요.`,
+      );
+      return;
+    }
+    queryClient.invalidateQueries({ queryKey: ['care-reminder', animalId] });
   };
 
   const propose = async (field: string, value: string) => {
@@ -482,6 +481,15 @@ export function AnimalProfileScreen({ animalId, onClose }: Props) {
         onSubmit={(value) => void propose(editing!.field, value)}
       />
 
+      <TimeInputSheet
+        visible={reminderSheet}
+        title="돌봄 알림"
+        description="몇 시에 알려드릴까요?"
+        initial={reminderQuery.data ?? null}
+        clearLabel={reminderQuery.data ? '알림 끄기' : undefined}
+        onSubmit={(v) => void submitReminder(v)}
+        onClose={() => setReminderSheet(false)}
+      />
       <ReportSheet
         visible={reporting}
         onClose={() => setReporting(false)}

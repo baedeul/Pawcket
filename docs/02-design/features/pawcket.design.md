@@ -452,6 +452,7 @@ create table public.animal_aliases (
 |------|------|------|------|
 | RPC v2 | `create_pet(name, species, handle, breed?, bio?, avatar_path?)` | 기존(owner 등록+루틴 시드) + 프로필 필드. handle 충돌 시 `HANDLE_TAKEN` | 시그니처 확장 — 기존 호출부 동시 수정 |
 | RPC v2 | `complete_routine(...)` / `undo_routine(...)` | 기존 로직 + XP 원장 append(동일 트랜잭션) | **시그니처·멱등키 불변** — 오프라인 큐 무수정 |
+| 신규 (0040) | `set_care_reminder(p_animal_id, p_fire_time time)` | 길동물 돌봄 알림 DELETE+INSERT를 한 트랜잭션으로 (invoker, notif_own 정책 적용; null이면 해제) (pgTAP 29) | 클라 `careService.setCareReminder/clearCareReminder`가 사용 (#20) |
 | 신규 (0039) | `create_post(p_pet_id, p_body, p_kind, p_challenge_id, p_media jsonb)` → uuid | posts + post_media 한 트랜잭션, **security invoker**라 기존 INSERT 정책이 그대로 적용 (pgTAP 28) | 미디어가 정책에 걸리면 게시물도 롤백 (#27). 클라 `feedService.createPost`·`shortsService.upload`가 사용, 직접 INSERT 경로는 구버전 호환용으로 유지 |
 | RPC v3 (0038) | `complete_routine(...)` | 루틴 소속·active·slot_key 정의·slot_date ±3일 검증 (pgTAP 27) | 거부는 hint 있는 오류 → 클라는 큐에 넣지 않고(온라인) / flush 시 폐기 + `queue_item_dropped` 계측 |
 | RPC ★ | `join_challenge(challenge_id, pet_id)` | 참가 멱등 등록 + 참가 XP. 기간 위반 `CHALLENGE_CLOSED` | security definer |

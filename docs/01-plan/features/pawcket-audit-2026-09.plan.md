@@ -1,10 +1,12 @@
 # Pawcket 외부 점검(2026-09) 결함 처리 계획
 
-> 상태: **검토 확정, Batch 1·2 완료** (2026-09-12). Batch 3(클라 UX)부터 진행한다.
+> 상태: **검토 확정, Batch 1·2·3 완료** (2026-09-12). 남은 것은 제외·보류 항목(#18 FCM, 의존성, 토큰 저장)뿐.
 >
 > Batch 1 결과: 0037(XP 키 + 소급 적립, pgTAP 26 7건) · 0038(complete_routine 검증, pgTAP 27 13건) · `hasProfile(userId)` + 확인 실패 재시도 화면(vitest 3건) · flush 폐기 계측 `queue_item_dropped` · push-dispatch `{sent:0, would_send}`. 날짜 창은 ±3일로 시작(계획 §5). 0037·0038은 preview·production에 적용 완료(함수 md5 3환경 일치).
 >
 > Batch 2 결과: 0039(timezone 트리거 + `local_time_safe` + reports 강제 + `create_post` RPC, pgTAP 28 15건) · 생년월일 `toLocalISODate`(vitest 4건) · video-ingest `mp4.ts` 박스 워크(deno test 7건, 통합 픽스처 갱신) · 클라 게시물/숏폼 생성이 RPC 사용. 발견: `profiles_update_own` 정책의 자기 서브쿼리가 authenticated UPDATE에서 42P17 재귀 — 앱은 직접 UPDATE를 안 해 잠재, 별도 작업으로 분리.
+>
+> Batch 3 결과: #23 숏폼 신고 결과 검사 · #28 초대 클레임 일시 오류 시 코드 보존 + 5s/10s/20s 재시도 · #20 0040 `set_care_reminder` RPC(pgTAP 29 7건) · #19 `TimeInputSheet`(시·분 칩, iOS/Android 공통) · #24 공유 뷰어에 좋아요·저장·댓글·작성자 프로필 · #25 `PostVideo`(expo-video, 커버+탭 재생)로 카드·상세의 영상 · #26 프로필 그리드 keyset 무한 스크롤 + 댓글 50개 페이지 '이전 댓글 더 보기' · #29 펫 없이 길동물만 돌봐도 전환기 표시 · #30 flush가 큐를 비울 때까지 반복 + 오프라인은 `later`(attempts 미소모) + backoff 타이머 재시도(vitest 4건) · #21 동의 관리에 위치 계열 노출 · #33 댓글 신고·본인 삭제 · 추가1 숏폼 `useIsFocused` · 추가3 sqlite 폴백 Sentry 보고 + 1회 안내 · 추가4 미션 인증샷은 완료한 펫 명의 고정.
 > 대상: 전달받은 점검 보고서의 #13~#33 + 의존성 경고 + "추가 검증 필요" 4건. **#1~#12는 전달되지 않아 이 계획에 없다.**
 
 ## 1. 교차 확인 결과

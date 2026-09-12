@@ -17,7 +17,11 @@ export interface QueueStore {
   size(): Promise<number>;
 }
 
-export type FlushHandler = (item: QueueItem) => Promise<'done' | 'retry' | 'drop'>;
+/**
+ * - later: 서버에 닿지 못함(오프라인) — attempts를 올리지 않고 이번 flush를 멈춘다.
+ *   재시도 타이머가 짧아져도(#30) 오프라인 체류 시간이 MAX_ATTEMPTS를 소모하지 않게.
+ */
+export type FlushHandler = (item: QueueItem) => Promise<'done' | 'retry' | 'drop' | 'later'>;
 
 export const MAX_ATTEMPTS = 5;
 export const BASE_BACKOFF_MS = 1_000;
@@ -36,19 +40,24 @@ export async function flushQueue(
   store: QueueStore,
   handler: FlushHandler,
   options?: { batchSize?: number; onDrop?: (item: QueueItem) => void },
-): Promise<{ done: number; retried: number; dropped: number }> {
+): Promise<{ done: number; retried: number; dropped: number; deferred: number }> {
   const batchSize = options?.batchSize ?? 20;
   let done = 0;
   let retried = 0;
   let dropped = 0;
+  let deferred = 0;
 
   const batch = await store.peekBatch(batchSize);
   for (const item of batch) {
-    let outcome: 'done' | 'retry' | 'drop';
+    let outcome: 'done' | 'retry' | 'drop' | 'later';
     try {
       outcome = await handler(item);
     } catch {
       outcome = 'retry';
+    }
+    if (outcome === 'later') {
+      deferred = batch.length - done - retried - dropped;
+      break;
     }
     if (outcome === 'done') {
       await store.remove(item.id);
@@ -62,7 +71,7 @@ export async function flushQueue(
       retried += 1;
     }
   }
-  return { done, retried, dropped };
+  return { done, retried, dropped, deferred };
 }
 
 /** 테스트·초기 개발용 인메모리 저장소. 실기기에서는 sqlite-queue-store로 교체. */

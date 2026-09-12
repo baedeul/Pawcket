@@ -5,7 +5,7 @@
 // 그 RPC가 hint 있는 도메인 오류를 내고 → 'drop' → 기록이 조용히 사라진다.
 // 종류별 RPC 매핑을 한 곳에 두고, 모르는 종류는 남의 RPC로 보내지 않는다.
 import { supabase } from '@/lib/supabase';
-import { flushQueue, type FlushHandler, type QueueStore } from '@/lib/offline-queue';
+import { backoffMs, flushQueue, type FlushHandler, type QueueStore } from '@/lib/offline-queue';
 import { err, ok, type Result } from '@/domain/result';
 import { reported } from '@/services/error-reporter';
 import { track } from '@/services/analytics';
@@ -59,7 +59,7 @@ export const queueFlushHandler: FlushHandler = async (item) => {
   if (!fn) return 'retry';
 
   const result = await withTimeout(supabase.rpc(fn, item.payload), RPC_TIMEOUT_MS);
-  if (result === TIMED_OUT) return 'retry'; // 아직 오프라인 — 다음 flush에서 재시도
+  if (result === TIMED_OUT) return 'later'; // 아직 오프라인 — attempts 소모 없이 다음 flush로
   const { error } = result;
   if (!error) return 'done';
   // 도메인 오류(hint 존재)는 재시도해도 같은 결과다. 네트워크성 오류만 재시도.
@@ -70,13 +70,71 @@ export const queueFlushHandler: FlushHandler = async (item) => {
   return 'drop';
 };
 
-/** 재접속·포그라운드 복귀 시 호출. 종류와 무관하게 큐 전체를 비운다. */
+export const FLUSH_BATCH_SIZE = 20;
+/** 한 번의 flush에서 도는 최대 배치 수 — 큐가 아주 커도 유한하게 끝난다 */
+const MAX_BATCHES = 25;
+
+export interface FlushTotals {
+  done: number;
+  retried: number;
+  dropped: number;
+  deferred: number;
+}
+
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let consecutiveRetries = 0;
+
+/** 테스트용 — 예약된 재시도를 지운다 */
+export function cancelScheduledFlush(): void {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+  consecutiveRetries = 0;
+}
+
+/**
+ * 재시도 예약 — 서버에 닿지 못했거나(deferred) 일시 오류(retried)가 있으면 backoff 뒤 다시 flush.
+ * 이전엔 앱이 다시 활성화될 때까지 아무것도 안 했다 (#30). 성공하면 카운터를 초기화한다.
+ */
+function scheduleRetry(getStore: () => Promise<QueueStore>, totals: FlushTotals): void {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+  if (totals.retried === 0 && totals.deferred === 0) {
+    consecutiveRetries = 0;
+    return;
+  }
+  const delay = backoffMs(consecutiveRetries);
+  consecutiveRetries += 1;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void flushPendingQueue(getStore);
+  }, delay);
+}
+
+/**
+ * 재접속·포그라운드 복귀 시 호출. 종류와 무관하게 큐 전체를 비운다 — 20개씩 한 배치만
+ * 보내던 것을 큐가 빌 때까지 반복하고(#30), 못 보낸 게 남으면 backoff로 재시도를 건다.
+ */
 export async function flushPendingQueue(
   getStore: () => Promise<QueueStore>,
-): Promise<Result<{ done: number; retried: number; dropped: number }>> {
+): Promise<Result<FlushTotals>> {
   try {
     const store = await getStore();
-    return ok(await flushQueue(store, queueFlushHandler));
+    const totals: FlushTotals = { done: 0, retried: 0, dropped: 0, deferred: 0 };
+    for (let i = 0; i < MAX_BATCHES; i++) {
+      const r = await flushQueue(store, queueFlushHandler, { batchSize: FLUSH_BATCH_SIZE });
+      totals.done += r.done;
+      totals.retried += r.retried;
+      totals.dropped += r.dropped;
+      totals.deferred += r.deferred;
+      // 오프라인(later)·일시 오류가 섞이면 멈춘다 — 같은 항목을 한 flush 안에서 반복 시도하며
+      // attempts를 태우지 않게. 배치가 가득 찼고 전부 처리됐을 때만 다음 배치.
+      if (r.deferred > 0 || r.retried > 0) break;
+      if (r.done + r.dropped < FLUSH_BATCH_SIZE) break;
+    }
+    scheduleRetry(getStore, totals);
+    return ok(totals);
   } catch (cause) {
     return reported(
       err('UNKNOWN', '대기 중인 기록을 전송하지 못했어요.', { cause, report: true }),

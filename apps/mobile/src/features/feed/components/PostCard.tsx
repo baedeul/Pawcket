@@ -6,6 +6,7 @@
 import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Post } from '../services/feed-service';
+import { PostVideo } from './PostVideo';
 import {
   IcBookmark,
   IcComment,
@@ -83,13 +84,19 @@ export function PostCard({
         {post.challenge && (
           <Text style={styles.challengeLabel}>🏆 {post.challenge.title} 인증</Text>
         )}
-        {media && (
+        {media && media.media_type === 'video' ? (
+          <PostVideo
+            uri={MEDIA_BASE + media.storage_path}
+            poster={media.poster_path ? MEDIA_BASE + media.poster_path : null}
+            style={styles.image}
+          />
+        ) : media ? (
           <Image
             source={{ uri: MEDIA_BASE + media.storage_path }}
             style={styles.image}
             resizeMode="cover"
           />
-        )}
+        ) : null}
         {post.body != null && <Text style={styles.body}>{post.body}</Text>}
       </Pressable>
       <View style={styles.actions}>

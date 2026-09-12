@@ -144,7 +144,7 @@ export function createRoutineService(getStore: () => Promise<QueueStore>, timezo
       * 호출부가 `void`라 거부되면 unhandled rejection이 된다 — sqlite가 손상되면
       * 포그라운드로 돌아올 때마다 터진다. Result로 감싼다 (§6.2).
       */
-    async flush(): Promise<Result<{ done: number; retried: number; dropped: number }>> {
+    async flush(): Promise<Result<{ done: number; retried: number; dropped: number; deferred: number }>> {
       // 큐는 하나이고 소비자는 여럿이다 — 종류별 RPC 라우팅은 공유 디스패처가 한다.
       // (이전엔 종류를 무시하고 complete_routine으로 보내 돌봄 기록이 drop됐다)
       return flushPendingQueue(getStore);

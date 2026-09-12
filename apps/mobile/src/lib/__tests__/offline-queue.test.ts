@@ -28,7 +28,7 @@ describe('offline queue (Design §2.2 — 재전송은 서버 멱등키가 흡�
     await store.enqueue(item('a1'));
     await store.enqueue(item('a2'));
     const result = await flushQueue(store, async (it) => (it.id === 'a1' ? 'done' : 'retry'));
-    expect(result).toEqual({ done: 1, retried: 1, dropped: 0 });
+    expect(result).toEqual({ done: 1, retried: 1, dropped: 0, deferred: 0 });
     expect(await store.size()).toBe(1);
   });
 
@@ -69,5 +69,22 @@ describe('offline queue (Design §2.2 — 재전송은 서버 멱등키가 흡�
     expect(backoffMs(0)).toBe(1_000);
     expect(backoffMs(3)).toBe(8_000);
     expect(backoffMs(10)).toBe(60_000);
+  });
+
+  it("'later'는 attempts를 올리지 않고 그 자리에서 멈춘다 (오프라인 체류가 MAX_ATTEMPTS를 소모하지 않게)", async () => {
+    const store = createMemoryQueueStore();
+    await store.enqueue(item('l1'));
+    await store.enqueue(item('l2'));
+    await store.enqueue(item('l3'));
+    const seen: string[] = [];
+    const result = await flushQueue(store, async (it) => {
+      seen.push(it.id);
+      return it.id === 'l1' ? 'done' : 'later';
+    });
+    expect(result).toEqual({ done: 1, retried: 0, dropped: 0, deferred: 2 });
+    expect(seen).toEqual(['l1', 'l2']); // l3는 시도조차 하지 않는다
+    expect(await store.size()).toBe(2);
+    const [next] = await store.peekBatch(1);
+    expect(next!.attempts).toBe(0);
   });
 });
