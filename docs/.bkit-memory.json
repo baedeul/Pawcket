@@ -9,14 +9,14 @@
   "pdcaHistory": [
     {
       "feature": "pawcket",
-      "phase": "check",
-      "matchRate": 86.5,
+      "phase": "completed",
+      "matchRate": 90.8,
       "iterationCount": 7,
       "analysisDoc": "docs/03-analysis/pawcket.analysis.md",
       "planDoc": "docs/01-plan/features/pawcket.plan.md",
       "designDoc": "docs/02-design/features/pawcket.design.md",
       "baseline": "docs/pawcket-PRD-v1.1.md",
-      "updatedAt": "2026-09-20T00:00:00.000Z",
+      "updatedAt": "2026-09-20T18:00:00.000Z",
       "matchRateHistory": [
         61,
         90,
@@ -26,15 +26,18 @@
         84.7,
         85.1,
         92.8,
-        86.5
+        86.5,
+        89.9,
+        90.8
       ],
-      "note": "v2.9.0 86.5% — 2026-09 외부 점검(#13~#33) 반영으로 분모 167→207. 서버(0037~0041)는 pgTAP 26~30으로 굳었으나 Batch 3 클라 12종은 테스트·흐름 0. 🔴#16 신규: 0039가 0027의 T1 위치 킬스위치를 삭제(pgTAP 18 ㉑㉒㉓ 실패 상태여야 함). 90% 복귀는 클라 검증 +6.0점·회귀수정 +1.0점·코드 2건 +2.0점으로 가능(92.9%).",
+      "note": "v2.9.2 90.8% — 90% 게이트 통과(188/186.3, +1.7점). 커밋 1a82bf4로 ❌→✅ 2건(video-ingest mdat 거부, 설계 §4.1 create_post 모순 해소). 전달 5건 중 3건은 부분 반영이라 ⚠️ 유지(H-36 §5.7 약 20종 잔여+죽은 ★-birthdate-input, I-36 §5.6.3 activeIndex, I-39 §8.2 poster·§2.2 :87). 잔여 ❌은 FR-14 푸시 하나(외부 FCM·APNs·pg_cron). 다음 +2.0점은 전부 문서 편집(91.8%).",
       "gapSummary": {
-        "high": 3,
-        "medium": 17,
+        "high": 0,
+        "medium": 11,
         "low": 7
       },
-      "reportDoc": "docs/04-report/features/pawcket.report.md"
+      "reportDoc": "docs/04-report/pawcket.report.md",
+      "completedAt": "2026-09-20T18:30:00.000Z"
     },
     {
       "feature": "lobit-landing",
