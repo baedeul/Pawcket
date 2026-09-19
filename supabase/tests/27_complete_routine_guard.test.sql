@@ -14,6 +14,11 @@ select plan(13);
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'g1@test.local'),
   ('00000000-0000-0000-0000-000000000002', 'g2@test.local');
+-- 0043: 사용자 데이터 INSERT는 프로필(가입 완료)을 요구한다 — 테스트 사용자에게 프로필을 준다
+insert into public.profiles (user_id, handle, display_name, birthdate)
+select id, 'u_' || substr(replace(id::text, '-', ''), 25, 8), 'U', '1990-01-01' from auth.users
+where id::text like '00000000-0000-0000-0000-%'
+on conflict do nothing;
 
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}';

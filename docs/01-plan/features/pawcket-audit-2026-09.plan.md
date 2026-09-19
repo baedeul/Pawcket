@@ -105,7 +105,7 @@
 - 0038 유니크키 교체는 production 원장에 중복이 없어야 한다(현재 구조상 중복 불가 — 마이그레이션에 사전 assert).
 - RPC로의 전환(#27·#20)은 클라 배포와 서버 적용 순서가 자유롭도록 기존 INSERT 경로를 한 버전 동안 유지한다.
 
-## 6. 추가 전달분 #1~#12 (2026-09-20 접수, 코드 대조 완료) — 상태: **계획, 검토 대기**
+## 6. 추가 전달분 #1~#12 (2026-09-20 접수, 코드 대조 완료) — 상태: **검토 확정, Batch 4 완료 · Batch 5·6 진행 예정**
 
 보고서 기준일(09-10) 이후 Batch 1~3이 들어갔지만 #1~#12는 그대로 남아 있음을 현재 코드로 확인했다. #11만 부분 완화(`later` 결과·onDrop 계측).
 
@@ -124,7 +124,9 @@
 | 11 | P1 | 5회 재시도 후 영구 삭제, 사용자 미고지 | 부분 완화 | Batch 3: TIMED_OUT은 `later`(attempts 미소모), MAX_ATTEMPTS 폐기는 계측+Sentry. **비타임아웃 네트워크 오류('retry')는 여전히 소모, 사용자 고지 없음** |
 | 12 | P1 | log_care `logged:false`(90분 중복 확인 필요)를 flush가 done으로 처리 → 기록 소실 | ✅ | queue-flush.ts 핸들러가 error만 검사, 0027:100 |
 
-### Batch 4 — 서버 정책·RPC (마이그레이션 0043, pgTAP 31)
+### Batch 4 — 서버 정책·RPC (마이그레이션 0043, pgTAP 31) — ✅ 완료 (2026-09-20)
+
+구현 차이: #1·#2 가드는 `pawcket.internal` 플래그 대신 `current_user = 'authenticated'` 판정(definer 함수는 current_user가 달라 자동 통과, auth.uid()는 definer 안에서도 같아 기준 불가). #4는 RPC 재정의 대신 14테이블 BEFORE INSERT 트리거. #3 정책 서브쿼리가 RLS를 타는 문제로 `post_author_blocked` definer 헬퍼 추가. `for_you_feed` 방어 항은 비음수 제약으로 대체.
 
 - **#1 카운터 보호**: `posts` BEFORE UPDATE 트리거에서 `like_count`·`comment_count`·`featured`가 `auth.uid()` 세션(=일반 사용자)에서 바뀌면 거부(`FORBIDDEN`). 카운터 트리거(`tg_like_count`·`tg_comment_count`)는 definer라 `auth.uid()`가 있어도 통과해야 하므로 **세션 변수 `pawcket.counter_update`를 세우는 방식** 대신 단순 규칙: 카운터 트리거 함수가 `set_config('pawcket.internal','1',true)`를 켜고, 보호 트리거는 그 값이 없을 때만 막는다. 추가로 `check (like_count >= 0 and comment_count >= 0)` 제약. `for_you_feed`는 `ln(1+greatest(like_count,0))`로 방어.
 - **#2 상태 되돌림 차단**: 같은 트리거에서 `old.status in ('hidden_pending','removed')`이면 일반 세션의 status 변경 거부, `featured` 변경 거부. 정책의 `status in ('published','deleted')`는 유지.

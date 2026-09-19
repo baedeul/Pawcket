@@ -377,6 +377,9 @@ memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알�
 | posts | published 공개(차단 필터: actor_user_id 축) | INSERT: actor=uid ∧ is_guardian(author_pet) ∧ pet active |
 | likes | 게시물 가시성 상속 | 본인(actor=uid ∧ guardian) — 계정당 1회 유니크 |
 | comments | 〃 | 〃 |
+| posts (UPDATE, 0043) | 작성자 본인 | `posts_guard_client_update` BEFORE UPDATE: `current_user='authenticated'`(PostgREST 직접)에서 like_count·comment_count·featured 변경과 hidden_pending/removed → 재공개를 거부(P0001/FORBIDDEN, 삭제는 허용). definer 트리거·RPC·service_role은 통과. `posts_counters_nonneg` 체크 (#1·#2, pgTAP 31) |
+| posts/comments SELECT · comments/likes INSERT (0043) | 차단 양방향 | `is_blocked_either(a,b)`·`post_author_blocked(post_id)` definer 헬퍼로 판정 — blocks RLS는 본인 행만 보여 정책 안 NOT EXISTS가 한 방향만 걸렸고, 정책 서브쿼리는 RLS를 타서 차단된 글을 못 봤다 (#3). 차단당한 사실은 비노출 유지 |
+| 사용자 데이터 14테이블 INSERT (0043) | 가입 완료 필요 | `require_profile` BEFORE INSERT — auth.uid() 세션에 profiles 행이 없으면 P0001/CONSENT_REQUIRED (pets·pet_guardians·posts·comments·likes·saves·follows·community_animals·animal_sightings·animal_contributors·routine_logs·challenge_participants·reports·pet_invites). RPC 재정의 없이 강제 (#4) |
 | profiles (UPDATE) | 본인 행만 (`user_id = auth.uid()`) | 0041: 옛 WITH CHECK의 자기 서브쿼리(42P17 재귀) 제거, 생년월일 불변은 `profiles_birthdate_immutable` 트리거(P0001/FORBIDDEN)가 강제 (pgTAP 30) |
 | profiles.timezone | — | `profiles_timezone_check` 트리거(0039)가 INSERT/UPDATE에서 IANA 이름만 허용 → `INVALID_TIMEZONE`. `due_notifications`는 `local_time_safe()`로 깨진 값을 UTC 대체해 한 행이 전체를 못 죽인다 (#22) |
 | reports | reporter 본인 INSERT/SELECT | INSERT 정책 `status='open' and resolved_at is null` + triage 트리거가 status/resolved_at/created_at을 강제 (0039, #32) |
@@ -453,6 +456,7 @@ create table public.animal_aliases (
 |------|------|------|------|
 | RPC v2 | `create_pet(name, species, handle, breed?, bio?, avatar_path?)` | 기존(owner 등록+루틴 시드) + 프로필 필드. handle 충돌 시 `HANDLE_TAKEN` | 시그니처 확장 — 기존 호출부 동시 수정 |
 | RPC v2 | `complete_routine(...)` / `undo_routine(...)` | 기존 로직 + XP 원장 append(동일 트랜잭션) | **시그니처·멱등키 불변** — 오프라인 큐 무수정 |
+| 재정의 (0043) | `get_sighting_coords(p_sighting_id)` | 0026 본문 + 동물 상태 검사 — suspended면 `ANIMAL_SUSPENDED`, 종결이면 `ANIMAL_NOT_ACTIVE` (본인·trusted 무관, #5) | 공개면 마스킹(0027)과 같은 규칙 |
 | 신규 (0040) | `set_care_reminder(p_animal_id, p_fire_time time)` | 길동물 돌봄 알림 DELETE+INSERT를 한 트랜잭션으로 (invoker, notif_own 정책 적용; null이면 해제) (pgTAP 29) | 클라 `careService.setCareReminder/clearCareReminder`가 사용 (#20) |
 | 신규 (0039) | `create_post(p_pet_id, p_body, p_kind, p_challenge_id, p_media jsonb)` → uuid | posts + post_media 한 트랜잭션, **security invoker**라 기존 INSERT 정책이 그대로 적용 (pgTAP 28) | 미디어가 정책에 걸리면 게시물도 롤백 (#27). 클라 `feedService.createPost`·`shortsService.upload`가 사용, 직접 INSERT 경로는 구버전 호환용으로 유지 |
 | RPC v3 (0038) | `complete_routine(...)` | 루틴 소속·active·slot_key 정의·slot_date ±3일 검증 (pgTAP 27) | 거부는 hint 있는 오류 → 클라는 큐에 넣지 않고(온라인) / flush 시 폐기 + `queue_item_dropped` 계측 |
@@ -826,7 +830,7 @@ iOS 스위트 14흐름 = 01~05·07~15 (`e2e.sh ios` FLOWS), Android 스위트 = 
 5. **부분 실행** `E2E_FLOWS="01-onboarding-signup 09-shorts" ./scripts/e2e.sh ios` — **01을 맨 앞에**(02~15는 01 세션 의존; 빼면 전부 로그인 화면에서 `tab-*` 단언 실패)
 6. 로컬 스택에 storage-api·edge-runtime이 없어(colima x86_64) 사진·영상 업로드 완주는 preview 빌드 실기 QA. 08·12는 로컬 DB 과부하 시 statement timeout(환경 이슈 — 재시작으로 해소)
 
-#### 8.4.2 pgTAP (`supabase/tests/` — 30파일, `select plan()` 합계 329 — 2026-09-20 전 파일 실행 329 ok / 0 not ok)
+#### 8.4.2 pgTAP (`supabase/tests/` — 31파일, `select plan()` 합계 344 — 2026-09-20 전 파일 실행 344 ok / 0 not ok. 0043부터 사용자 데이터 INSERT가 프로필을 요구하므로 각 파일이 `auth.users` 시드 직후 테스트 사용자 프로필을 시드한다)
 
 | 파일 | plan | 고정하는 계약 |
 |---|---|---|
@@ -842,6 +846,7 @@ iOS 스위트 14흐름 = 01~05·07~15 (`e2e.sh ios` FLOWS), Android 스위트 = 
 | 27 `complete_routine_guard` | 13 | **0038** — 남의 펫·비활성 루틴·정의 밖 slot_key·±3일 밖 날짜 거부, 거부 경로는 기록·XP 없음, 멱등키 재전송은 비활성화 뒤에도 흡수 |
 | 28 `integrity_batch2` | 15 | **0039** — timezone 트리거·`due_notifications` 깨진 timezone 격리·reports status/resolved_at 강제·`create_post` 원자성(미디어 정책 위반 시 게시물 롤백) |
 | 29 `set_care_reminder` | 7 | **0040** — 설정/재설정 1행 유지·null 해제·caretaker 아니면 42501 |
+| 31 `content_integrity` | 14 | **0043** — 카운터·featured·재공개 거부 + 좋아요 경로 정상 / 양방향 차단(글 0행·댓글·좋아요 42501·차단 행 비노출) / 프로필 없는 create_pet 거부 / suspended 원좌표 거부 |
 | 30 `profiles_update_policy` | 7 | **0041** — authenticated UPDATE 재귀 없음, 생년월일 불변 트리거, 남의 행·user_id 바꿔치기 차단 |
 | 01~11·13~16 | — | v2.0 §8.2 승계(RLS·동시성·상태머신·신고·XP·챌린지·For You·페이지네이션·초대·first_reaction·badges). 18 ㉑~㉓은 0042(길동물 T1 킬스위치 복원)의 회귀 단언이다 |
 
@@ -964,6 +969,7 @@ pawcket_landing_web/   # +AASA, assetlinks.json, /p/·/@ 라우팅(og-card 연�
 | Batch 3 (클라 UX) | `3fb6124` | 0040 `set_care_reminder` / `TimeInputSheet` / `PostVideo` / 댓글 페이지·신고·삭제 / 공유 뷰어 액션 / 프로필 그리드 무한 스크롤 / 전환기 / flush 배치 반복·`later`·backoff / 동의 위치 노출 / 숏폼 포커스 / sqlite 폴백 안내 / 인증샷 펫 고정 | §4·§5.6·§6.2 |
 | 잠재 결함 | `42f13be` | 0041 `profiles_update_own` 자기 서브쿼리 재귀 제거, 생년월일 불변 트리거 | §3.4 |
 | Check v2.9.0 G1·G5 | (이번 커밋) | **0042** 0039가 지운 길동물 T1 킬스위치(0027) 복원 — pgTAP 18 ㉑~㉓ 재green, 전 파일 329 ok / MAX_ATTEMPTS 폐기도 `queue_item_dropped` + Sentry | §3.4·§6.2·§8.4.2 |
+| Batch 4 (#1~#5) | (이번 커밋) | **0043** posts 서버 소유 열 가드 + 비음수 제약 / 양방향 차단 헬퍼 정책 / `require_profile` 14테이블 / `get_sighting_coords` 상태 검사 — pgTAP 31, 전 파일 344 ok. 기존 30파일에 프로필 시드 추가 | §3.4·§4·§8.4.2 |
 | 실기기 확인 | preview `f2099ff5` | [device-qa-audit-2026-09.md](../../qa/device-qa-audit-2026-09.md) | §8.4 |
 
 **규약 추가**: 함수·트리거를 `create or replace`로 재정의할 때는 **마지막 마이그레이션의 본문**에서 시작하고(`grep -n "function public.<name>" supabase/migrations/*.sql`), 적용 후엔 그 이름을 단언하는 pgTAP 파일을 전부 돌린다(`grep -l "<name>" supabase/tests`). 0042의 교훈.

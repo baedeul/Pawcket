@@ -7,6 +7,11 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'a@test.local'),
   ('00000000-0000-0000-0000-000000000002', 'b@test.local'),
   ('00000000-0000-0000-0000-000000000003', 'c@test.local');
+-- 0043: 사용자 데이터 INSERT는 프로필(가입 완료)을 요구한다 — 테스트 사용자에게 프로필을 준다
+insert into public.profiles (user_id, handle, display_name, birthdate)
+select id, 'u_' || substr(replace(id::text, '-', ''), 25, 8), 'U', '1990-01-01' from auth.users
+where id::text like '00000000-0000-0000-0000-%'
+on conflict do nothing;
 
 -- A: 강아지 초코 / B: 고양이 나비 / C: 강아지 콩이
 set local role authenticated;
