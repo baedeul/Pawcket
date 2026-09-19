@@ -340,7 +340,7 @@ $$;
 alter table post_media
   add column media_type       text not null default 'image' check (media_type in ('image','video')),
   add column duration_seconds numeric(5,1),
-  add column poster_path      text;            -- 목록 썸네일 (video-ingest가 생성)
+  add column poster_path      text;            -- 목록 썸네일 — 클라 편집 화면이 뽑은 프레임을 media-ingest로 올린 커버 (§5.6.9)
 
 -- posts.kind check 재작성: ('photo','routine_proof','short')
 
@@ -470,13 +470,13 @@ create table public.animal_aliases (
 
 ### 4.1 v2.1 보강 — 게시물 수정·삭제(soft delete)·미션 인증 게시물·오류 문구·길동물 RPC 재정의
 
-클라이언트 정본은 `apps/mobile/src/features/feed/services/feed-service.ts`(펫 게시물)와 `features/care/services/care-service.ts`(길동물). 별도 RPC 없이 PostgREST + 0015 정책으로 동작한다.
+클라이언트 정본은 `apps/mobile/src/features/feed/services/feed-service.ts`(펫 게시물)와 `features/care/services/care-service.ts`(길동물). 수정·삭제는 별도 RPC 없이 PostgREST + 0015 정책으로 동작하고, **생성은 0039부터 `create_post` RPC(§4 표)** — posts + post_media 한 트랜잭션, invoker라 같은 INSERT 정책이 적용된다.
 
 | 유형 | 이름 | 역할 | 비고 |
 |------|------|------|------|
 | PostgREST | `posts` UPDATE `status='deleted'` — `feedService.deletePost(postId)` | **소유자 soft delete**. 0015 `posts_update_own`: `using actor_user_id = auth.uid()` / `with check actor_user_id = auth.uid() and status in ('published','deleted')`. posts에 DELETE 정책이 없어 하드 삭제 경로 자체가 없다. 클라가 `.eq('actor_user_id', uid)`를 병기해 남의 글이면 RLS 에러 대신 0행 no-op | 진입점: `PostCard` 소유자 메뉴(`post-menu`, MenuAlt03 아이콘 → Alert "내 게시물" → 수정/삭제 → 2차 확인 "게시물을 삭제할까요? 피드에서 사라져요.") / `ShortsScreen` `short-menu`("내 영상"). 성공 시 `['feed']`·`['pet-posts']`·`['shorts']` 무효화. 계측 `post_deleted{post_id}`. Maestro 08 마지막 단계가 인증 게시물을 이 경로로 지운다(멱등 정리) |
 | PostgREST | `posts` UPDATE `body` — `feedService.updatePostBody(postId, body)` | 소유자 본문 수정(펫 게시물만). 길동물 공동 피드 게시물은 0031 `posts_animal_feed_lock` 트리거가 서버에서 거부(`FORBIDDEN`)하고 UI 진입점도 없다 | `EditPostModal`(`edit-post-sheet`·`edit-post-input`·`edit-post-save`·`edit-post-cancel`). 계측 `post_edited` |
-| PostgREST | `posts` INSERT `kind='routine_proof'` — `feedService.createPost({ kind:'routine_proof', petId, body, photo?, challengeId? })` | **미션 완료 인증 게시물**. `posts.kind` check는 0003 `('photo','routine_proof')` → 0019 재작성 `('photo','routine_proof','short')`. 오늘 탭 완료 시트 "오늘 기록하기" → `PostEditorScreen`(인증 모드: 제목 "미션 인증하기", 본문 프리필 `오늘의 미션 완료! 📸 ({미션명})`, 사진 안내 "인증샷을 추가해 주세요") → 게시 → `PublishSuccessScreen`(칩 "미션 인증샷 🐾") | 사진은 media-ingest 경유(EXIF 소거) — 기존 파이프라인. 계측 `post_created{kind, has_media, is_challenge_proof}` + `routine_proof_posted{routine_label}`(TodayScreen) |
+| RPC `create_post` (0039; 이전엔 PostgREST INSERT) | `kind='routine_proof'` — `feedService.createPost({ kind:'routine_proof', petId, body, photo?, challengeId? })` → `p_media`에 media-ingest 결과 | **미션 완료 인증 게시물**. `posts.kind` check는 0003 `('photo','routine_proof')` → 0019 재작성 `('photo','routine_proof','short')`. 오늘 탭 완료 시트 "오늘 기록하기" → `PostEditorScreen`(인증 모드: 제목 "미션 인증하기", 본문 프리필 `오늘의 미션 완료! 📸 ({미션명})`, 사진 안내 "인증샷을 추가해 주세요") → 게시 → `PublishSuccessScreen`(칩 "미션 인증샷 🐾") | 사진은 media-ingest 경유(EXIF 소거) — 기존 파이프라인. 계측 `post_created{kind, has_media, is_challenge_proof}` + `routine_proof_posted{routine_label}`(TodayScreen) |
 | 오류 문구 | `createPost` `MEDIA_REJECTED` 한국어화 | 사진 읽기 실패 → `'사진을 읽지 못했어요.'` / media-ingest 실패 → `'사진을 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.'` — SDK 원문("Edge Function returned a non-2xx status code")이 사용자에게 그대로 뜨던 결함 수정(care-service `uploadPhoto`와 동일 처리) | `reported()`로 Sentry 보고는 유지. 이외 PostgREST 오류는 `NETWORK` + 서버 message |
 | RPC v2 | `register_community_animal(…)` | 0032 재정의 — 공용 이름 := handle, `p_name` → 등록자 별명 (§3.5.2) | 시그니처 불변 — 클라 `registerAnimal` 무수정 |
 | RPC v2 | `due_notifications(p_window_minutes)` | 0032 — `pet_name` 수신자 별명 우선 (§3.5.2) | service_role 전용 |
@@ -530,7 +530,7 @@ create table public.animal_aliases (
 | 펫 행 | `testID="pet-switch-{id}"`, 라벨 `${name}(으)로 전환`, ✓는 `activeAnimalId == null && id === active.id`일 때만(✓는 항상 하나) |
 | 길동물 행 | 푸터 "돌보는 길동물" 아래, `testID="cared-animal-{handle}"`, 라벨 alias ? `${alias} (공용 이름 ${name})(으)로 전환` : `${name}(으)로 전환`, 표시명 `display_name`, 점선 아바타(내 소유가 아니라 돌보는 아이 표시), ✓는 `id === activeAnimalId` |
 | 데이터 | `['pets']`(active만) + `['my-cared-animals']`(`retry: 2`, 실패 throw → 직전 데이터 유지 §6.4). cared 로딩 중엔 activeAnimal null → 펫으로 폴백 |
-| 렌더 조건 | `hydrated && active` — 온보딩·로딩 중 오버레이 금지 |
+| 렌더 조건 | `hydrated && (active \|\| cared.length > 0)` — 온보딩·로딩 중 오버레이 금지. 펫 없이 길동물만 돌보는 사용자도 전환기가 보인다(#29, FAB는 🐾) |
 
 ### 5.3 온보딩 v2
 
@@ -638,7 +638,7 @@ PRD v2.3 전면 리디자인(시안 15장: 크림 배경·딥그린·코랄·민
 | 모달 | 명세 |
 |---|---|
 | `PetPublicProfileModal` (`features/pets/components/`) | Modal + `SwipeBack` + `ScreenHeader(title=펫 이름, back testID="public-profile-close")` — 닫기 버튼 대신 **좌상단 뒤로 화살표**(2026-08-22, testID는 E2E 호환 유지). `public-profile-name`·`public-profile-follow`·`public-profile-report`, 3열 그리드 → `CommentsModal` |
-| `CommentsModal` (`features/feed/components/`) — **게시물 상세형** | Modal slide → `SwipeBack` → `Screen withBottom` → `KeyboardAvoidingView`(iOS `padding` — 입력 바가 키보드에 가려져 전송 탭이 받아쓰기 키에 떨어지던 흐름 09 결함) → `ScreenHeader` 제목 "게시물"(post 있음)/"댓글" + 우측 "닫기". `post`를 주면 상단에 게시물 카드(작성자 아바타·이름·@handle, 이미지(image만), 본문, `♥ N · 💬 N`), "댓글 N", 입력 `comment-input`(placeholder "따뜻한 댓글을 남겨주세요") + `comment-submit`(코랄 `IcSend`). 숏폼은 `post` 없이 연다. 펫 없으면 Alert "반려동물을 먼저 등록해 주세요 — 댓글은 내 펫 명의로 남아요." |
+| `CommentsModal` (`features/feed/components/`) — **게시물 상세형** | Modal slide → `SwipeBack` → `Screen withBottom` → `KeyboardAvoidingView`(iOS `padding` — 입력 바가 키보드에 가려져 전송 탭이 받아쓰기 키에 떨어지던 흐름 09 결함) → `ScreenHeader` 제목 "게시물"(post 있음)/"댓글" + 우측 "닫기". `post`를 주면 상단에 게시물 카드(작성자 아바타·이름·@handle, 이미지 또는 `PostVideo`(video — 커버 + 탭 재생), 본문, `♥ N · 💬 N`), "댓글 N"(`post.comment_count`), 최신 50개 페이지 + "이전 댓글 더 보기"(`comments-load-older`, #26), 댓글 행 우측에 남의 댓글은 신고(`comment-report-{id}` → `ReportSheet` → `report('comment')`)·내 댓글은 삭제(`comment-delete-{id}` → 확인 → `deleteComment`) (#33), 입력 `comment-input`(placeholder "따뜻한 댓글을 남겨주세요") + `comment-submit`(코랄 `IcSend`). 숏폼은 `post` 없이 연다. 펫 없으면 Alert "반려동물을 먼저 등록해 주세요 — 댓글은 내 펫 명의로 남아요." |
 | `ChallengeDetailModal` | §5.6.1 |
 | `ChallengeListScreen` | §5.6.1 — 홈 "모두 보기" |
 | `AnimalProfileScreen` (`features/care/screens/`) | `animal-profile`, back `animal-profile-close`, `SwipeBack`; 헤더 표기 §3.5.3; 탭 일상/돌봄(`animal-tab-care`, `care-log-fed`·`care-log-watered`)/정보(`animal-tab-info`, `animal-info-*`, `info-edit-sheet/submit/clear`, `animal-edit-mine-*`/`animal-edit-approve-*`); 작성창 `animal-composer(-body/-submit)` — 본체는 pawcket-care.design §4 |
@@ -687,6 +687,7 @@ SNS에서 콘텐츠가 끊기면 흥미가 즉시 떨어진다 — **본 것을 
 |---|---|---|
 | 탭바 | ★`tab-home` · ★`tab-today` · ★`tab-shorts` · ★`tab-discover` · ★`tab-profile` | 01~14 |
 | 온보딩 | ★`onboarding-title` · ★`-email-input` · ★`-otp-input` · ★`-login-submit` · ★`-profile-title` · ★`-displayname-input` · ★`-birthdate-input` · ★`-consent-tos`/★`-consent-privacy` · ★`-profile-submit` · ★`-pet-title` · ★`-pet-name-input` · ★`-handle-input` · ★`-species-dog` · ★`-pet-submit` · ★`-ready` · ★`-ready-start` | 01 |
+| 점검 대응·최근 추가 (v2.2) | `post-video` · `time-sheet` · `time-sheet-hour-{h}` · `time-sheet-minute-{m}` · `time-sheet-save` · `time-sheet-clear` · `profile-check-failed` · `profile-check-retry` · `shared-post` · `shared-post-close` · `care-reminder` | — (흐름 미사용; 15·16은 `profile-manage`·`profile-bell` 경유) |
 | 오늘 | ★`routine-card-{0..4}` · ★`today-progress` · ★`today-xp-toast` · ★`today-streak` · ★`today-pet-name` · ★`today-offline-badge` · ★`proof-modal` · ★`proof-skip` · `proof-confirm` | 01·02·06·08 |
 | 홈·작성 | `home-greeting` · ★`home-search` · ★`home-search-close` · `home-challenges-all` · ★`compose-fab` · `compose-sheet` · `compose-photo`/`compose-video`/★`compose-text` · `compose-close` · ★`post-editor` · ★`composer-body-input` · `composer-add-photo` · ★`composer-challenge-open` · ★`challenge-select-sheet` · `challenge-select-search` · ★`composer-challenge-{slug}` · `challenge-select-confirm` · ★`composer-submit` · ★`publish-success` · ★`publish-home` · `publish-view` · ★`post-menu` · `post-share` · `post-report` · `share-sheet`/`share-{send,link,challenge,report,save}` · `edit-post-sheet`/`-input`/`-save`/`-cancel` | 08 |
 | 챌린지 | ★`challenge-join-{slug}` · `challenge-list(-back)` · `challenge-detail(-back/-join)` · `challenge-checkin(-photo/-text)` | 08 |

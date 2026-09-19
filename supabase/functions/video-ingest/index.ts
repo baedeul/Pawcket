@@ -61,9 +61,9 @@ Deno.serve(async (req) => {
 
   // 박스 트리를 실제로 걷는다 (#31): moov 직속 mvhd의 길이 + 'vide' 트랙 존재
   const info = inspectMp4(buf);
-  if (!info.hasMoov || !info.hasVideoTrack) {
-    console.error(`video-ingest reject: structure moov=${info.hasMoov} video=${info.hasVideoTrack}`);
-    return json({ error: { code: 'VIDEO_REJECTED', message: 'not a playable mp4 (no video track)' } }, 400);
+  if (!info.hasMoov || !info.hasVideoTrack || !info.hasMdat) {
+    console.error(`video-ingest reject: structure moov=${info.hasMoov} video=${info.hasVideoTrack} mdat=${info.hasMdat}`);
+    return json({ error: { code: 'VIDEO_REJECTED', message: 'not a playable mp4 (no video track or media data)' } }, 400);
   }
   const duration = info.durationSeconds;
   if (duration == null || duration <= 0 || duration > 60.5) {
