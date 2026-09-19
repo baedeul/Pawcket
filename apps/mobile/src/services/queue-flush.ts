@@ -9,6 +9,7 @@ import { backoffMs, flushQueue, MAX_ATTEMPTS, type FlushHandler, type QueueItem,
 import { err, ok, type Result } from '@/domain/result';
 import { reported } from '@/services/error-reporter';
 import { track } from '@/services/analytics';
+import { currentSessionUserId } from '@/services/session';
 
 /**
  * 서버 응답을 기다리는 상한.
@@ -60,13 +61,27 @@ export const queueFlushHandler: FlushHandler = async (item) => {
 
   const result = await withTimeout(supabase.rpc(fn, item.payload), RPC_TIMEOUT_MS);
   if (result === TIMED_OUT) return 'later'; // 아직 오프라인 — attempts 소모 없이 다음 flush로
-  const { error } = result;
-  if (!error) return 'done';
-  // 도메인 오류(hint 존재)는 재시도해도 같은 결과다. 네트워크성 오류만 재시도.
-  if (!error.hint) return 'retry';
+  const { data, error } = result;
+  if (!error) {
+    // log_care는 최근 90분 내 같은 기록이 있으면 오류 없이 logged:false를 돌려준다(0027).
+    // 온라인 경로는 확인 시트를 띄우지만 큐에서는 사용자에게 물을 수 없다 — done으로 삼키지 않고
+    // 큐에서 내리되 "다시 기록해 주세요" 안내 목록에 남긴다 (#12).
+    if (item.kind === 'log_care' && (data as { logged?: boolean } | null)?.logged === false) {
+      recordDropped(item, 'needs_confirm');
+      return 'drop';
+    }
+    return 'done';
+  }
+  if (!error.hint) {
+    // 서버가 정의한 오류(hint)가 아니면 대개 연결·게이트웨이 문제다 — attempts를 소모하지 않는다 (#11).
+    // 단 PostgREST 스키마·SQL 오류(코드 PGRST*/22*/23*/42*)는 재시도해도 같으니 retry로 소진시킨다.
+    const code = (error as { code?: string }).code ?? '';
+    return /^(PGRST|22|23|42)/.test(code) ? 'retry' : 'later';
+  }
   // 폐기는 계측한다 — 0038의 slot_date ±3일 창이 실제 오프라인 체류 분포와 맞는지
   // 이 이벤트의 hint·kind 분포로 판단한다 (창을 조이거나 넓히는 근거).
   track('queue_item_dropped', { kind: item.kind, hint: error.hint });
+  recordDropped(item, 'rejected');
   return 'drop';
 };
 
@@ -83,6 +98,25 @@ export interface FlushTotals {
 
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let consecutiveRetries = 0;
+
+/** 큐에서 내려간 기록 — 오늘 탭 배너가 사용자에게 알린다 (#11·#12). 세션 메모리, 확인하면 비운다. */
+export interface DroppedItem {
+  id: string;
+  kind: string;
+  reason: 'rejected' | 'max_attempts' | 'needs_confirm';
+  createdAt: number;
+}
+const droppedItems: DroppedItem[] = [];
+function recordDropped(item: QueueItem, reason: DroppedItem['reason']): void {
+  if (droppedItems.some((d) => d.id === item.id)) return;
+  droppedItems.push({ id: item.id, kind: item.kind, reason, createdAt: item.createdAt });
+}
+export function getDroppedItems(): DroppedItem[] {
+  return [...droppedItems];
+}
+export function clearDroppedItems(): void {
+  droppedItems.length = 0;
+}
 
 /** 테스트용 — 예약된 재시도를 지운다 */
 export function cancelScheduledFlush(): void {
@@ -118,6 +152,7 @@ function scheduleRetry(getStore: () => Promise<QueueStore>, totals: FlushTotals)
  */
 function onDrop(item: QueueItem): void {
   if (item.attempts + 1 < MAX_ATTEMPTS) return;
+  recordDropped(item, 'max_attempts');
   track('queue_item_dropped', { kind: item.kind, hint: 'MAX_ATTEMPTS' });
   reported(
     err('UNKNOWN', `오프라인 큐 항목 폐기 (${item.kind}, ${MAX_ATTEMPTS}회 실패)`, { report: true }),
@@ -132,10 +167,14 @@ export async function flushPendingQueue(
   getStore: () => Promise<QueueStore>,
 ): Promise<Result<FlushTotals>> {
   try {
-    const store = await getStore();
     const totals: FlushTotals = { done: 0, retried: 0, dropped: 0, deferred: 0 };
+    // 지금 로그인한 계정의 기록만 보낸다 — 로그아웃·계정 전환 뒤 남은 항목을 남의 명의로 보내지 않는다 (#10).
+    // 세션이 없으면 아무것도 보내지 않는다. 다른 계정 항목은 그 계정이 다시 로그인하면 전송된다.
+    const ownerId = await currentSessionUserId();
+    if (!ownerId) return ok(totals);
+    const store = await getStore();
     for (let i = 0; i < MAX_BATCHES; i++) {
-      const r = await flushQueue(store, queueFlushHandler, { batchSize: FLUSH_BATCH_SIZE, onDrop });
+      const r = await flushQueue(store, queueFlushHandler, { batchSize: FLUSH_BATCH_SIZE, onDrop, ownerId });
       totals.done += r.done;
       totals.retried += r.retried;
       totals.dropped += r.dropped;

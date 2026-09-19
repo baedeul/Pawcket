@@ -32,3 +32,16 @@ export async function currentUserId(): Promise<Result<string>> {
   if (!id) return err('AUTH_REVERIFY', REVERIFY_MESSAGE);
   return ok(id);
 }
+
+/**
+ * 로컬 세션의 사용자 UUID — 네트워크를 타지 않는다(getSession). 오프라인 큐가 기록 소유자를
+ * 적을 때(#10)와 flush가 "지금 로그인한 계정"을 판정할 때 쓴다. 세션이 없으면 null.
+ */
+export async function currentSessionUserId(): Promise<string | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.user.id ?? null;
+  } catch {
+    return null;
+  }
+}

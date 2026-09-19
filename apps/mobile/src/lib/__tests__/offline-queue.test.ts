@@ -87,4 +87,16 @@ describe('offline queue (Design §2.2 — 재전송은 서버 멱등키가 흡�
     const [next] = await store.peekBatch(1);
     expect(next!.attempts).toBe(0);
   });
+
+  it('ownerId를 주면 그 계정 소유(또는 레거시 null) 항목만 꺼낸다 (#10)', async () => {
+    const store = createMemoryQueueStore();
+    await store.enqueue({ ...item('o1'), userId: 'A' });
+    await store.enqueue({ ...item('o2'), userId: 'B' });
+    await store.enqueue({ ...item('o3'), userId: null });
+    const forA = await store.peekBatch(10, 'A');
+    expect(forA.map((i) => i.id).sort()).toEqual(['o1', 'o3']);
+    const result = await flushQueue(store, async () => 'done', { ownerId: 'A' });
+    expect(result.done).toBe(2);
+    expect(await store.size()).toBe(1); // B의 항목은 남는다
+  });
 });

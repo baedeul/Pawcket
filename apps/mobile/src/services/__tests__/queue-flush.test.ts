@@ -2,12 +2,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.fn();
-vi.mock('@/lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a) } }));
+const sessionUserId = vi.fn(async () => 'u1');
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    rpc: (...a: unknown[]) => rpc(...a),
+    auth: { getSession: async () => ({ data: { session: { user: { id: await sessionUserId() } } } }) },
+  },
+}));
 vi.mock('@/lib/sentry', () => ({ captureAppError: vi.fn() }));
 vi.mock('@/services/analytics', () => ({ track: vi.fn() }));
 
 import { createMemoryQueueStore, type QueueItem } from '@/lib/offline-queue';
-import { cancelScheduledFlush, flushPendingQueue, FLUSH_BATCH_SIZE, TIMED_OUT } from '../queue-flush';
+import { cancelScheduledFlush, clearDroppedItems, flushPendingQueue, FLUSH_BATCH_SIZE, getDroppedItems, TIMED_OUT } from '../queue-flush';
 
 const item = (i: number): QueueItem => ({
   id: `k${i}`,
@@ -24,7 +30,48 @@ describe('flushPendingQueue', () => {
   });
   afterEach(() => {
     cancelScheduledFlush();
+    clearDroppedItems();
     vi.useRealTimers();
+  });
+
+  it('다른 계정이 적재한 항목은 보내지 않고 남긴다 (#10)', async () => {
+    const store = createMemoryQueueStore();
+    await store.enqueue({ ...item(1), userId: 'u1' });
+    await store.enqueue({ ...item(2), userId: 'u2' });
+    rpc.mockResolvedValue({ data: null, error: null });
+    const r = await flushPendingQueue(async () => store);
+    expect(r.ok && r.value.done).toBe(1);
+    expect(await store.size()).toBe(1);
+  });
+
+  it('hint 없는 네트워크성 오류는 later — attempts를 소모하지 않는다 (#11)', async () => {
+    const store = createMemoryQueueStore();
+    await store.enqueue(item(1));
+    rpc.mockResolvedValue({ data: null, error: { message: 'FetchError', code: '' } });
+    const r = await flushPendingQueue(async () => store);
+    expect(r.ok && r.value.deferred).toBe(1);
+    const [first] = await store.peekBatch(1);
+    expect(first!.attempts).toBe(0);
+  });
+
+  it('PostgREST 스키마 오류는 retry로 소진된다', async () => {
+    const store = createMemoryQueueStore();
+    await store.enqueue(item(1));
+    rpc.mockResolvedValue({ data: null, error: { message: 'bad', code: 'PGRST202' } });
+    const r = await flushPendingQueue(async () => store);
+    expect(r.ok && r.value.retried).toBe(1);
+    const [first] = await store.peekBatch(1);
+    expect(first!.attempts).toBe(1);
+  });
+
+  it('log_care logged:false는 done으로 삼키지 않고 needs_confirm으로 내린다 (#12)', async () => {
+    const store = createMemoryQueueStore();
+    await store.enqueue({ ...item(1), kind: 'log_care' });
+    rpc.mockResolvedValue({ data: { logged: false, recent_recorder: 'x' }, error: null });
+    const r = await flushPendingQueue(async () => store);
+    expect(r.ok && r.value.dropped).toBe(1);
+    expect(getDroppedItems().map((d) => d.reason)).toEqual(['needs_confirm']);
+    expect(await store.size()).toBe(0);
   });
 
   it('배치 크기보다 많은 항목도 한 번의 호출로 전부 보낸다', async () => {

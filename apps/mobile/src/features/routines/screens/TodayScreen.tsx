@@ -10,6 +10,7 @@ import type { Routine } from '../services/routine-service';
 import { RoutineCard } from '../components/RoutineCard';
 import { PostEditorScreen, type ComposeInitial, type PostedInfo } from '@/features/feed/compose/PostEditorScreen';
 import { isQueueMemoryFallback } from '@/lib/queue-singleton';
+import { clearDroppedItems, getDroppedItems } from '@/services/queue-flush';
 import { PublishSuccessScreen } from '@/features/feed/compose/PublishSuccessScreen';
 import { track } from '@/services/analytics';
 import { Center } from '@/components/Center';
@@ -176,6 +177,17 @@ export function TodayScreen() {
     },
     refetchInterval: 15_000,
   });
+
+  // 큐에서 내려간 기록(서버 거부·재시도 소진·돌봄 중복 확인 필요) — 조용히 사라지지 않게 알린다 (#11·#12)
+  const droppedQuery = useQuery({
+    queryKey: ['queue-dropped'],
+    queryFn: async () => getDroppedItems(),
+    refetchInterval: 15_000,
+  });
+  const dismissDropped = () => {
+    clearDroppedItems();
+    queryClient.invalidateQueries({ queryKey: ['queue-dropped'] });
+  };
 
   const upcomingQuery = useQuery({
     queryKey: ['care-upcoming', activePets.map((p) => p.id).join(',')],
@@ -352,6 +364,16 @@ export function TodayScreen() {
                 </Text>
               </View>
             )}
+            {(droppedQuery.data?.length ?? 0) > 0 && (
+              <Pressable style={styles.droppedBadge} onPress={dismissDropped} accessibilityRole="button" testID="today-dropped-badge">
+                <Text style={styles.droppedText}>
+                  {droppedQuery.data!.some((d) => d.reason === 'needs_confirm')
+                    ? `전송하지 못한 기록 ${droppedQuery.data!.length}건 — 돌봄 기록은 최근 같은 기록이 있어 저장되지 않았어요. 필요하면 다시 기록해 주세요.`
+                    : `전송하지 못한 기록 ${droppedQuery.data!.length}건 — 다시 기록해 주세요.`}
+                  {' '}(탭하여 닫기)
+                </Text>
+              </Pressable>
+            )}
             <View style={styles.greetingRow}>
               <Text style={styles.greetingTitle}>{greeting()}</Text>
               {(streakQuery.data ?? 0) > 0 && (
@@ -496,6 +518,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   offlineText: { color: colors.streakText, fontSize: 12, fontFamily: fonts.medium },
+  droppedBadge: { backgroundColor: colors.coralSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 8 },
+  droppedText: { color: colors.coralText, fontSize: 12, fontFamily: fonts.medium },
   // marginRight — 우상단 전역 펫 스위처 아바타(40px) 자리. 스트릭 배지가 겹치지 않게.
   greetingRow: { marginRight: 56, flexDirection: 'row', alignItems: 'center', gap: 10 },
   greetingTitle: { flex: 1, fontSize: 30, fontFamily: fonts.bold, color: colors.textPrimary },

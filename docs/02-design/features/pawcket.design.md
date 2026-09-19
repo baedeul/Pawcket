@@ -970,7 +970,8 @@ pawcket_landing_web/   # +AASA, assetlinks.json, /p/·/@ 라우팅(og-card 연�
 | 잠재 결함 | `42f13be` | 0041 `profiles_update_own` 자기 서브쿼리 재귀 제거, 생년월일 불변 트리거 | §3.4 |
 | Check v2.9.0 G1·G5 | (이번 커밋) | **0042** 0039가 지운 길동물 T1 킬스위치(0027) 복원 — pgTAP 18 ㉑~㉓ 재green, 전 파일 329 ok / MAX_ATTEMPTS 폐기도 `queue_item_dropped` + Sentry | §3.4·§6.2·§8.4.2 |
 | Batch 4 (#1~#5) | (이번 커밋) | **0043** posts 서버 소유 열 가드 + 비음수 제약 / 양방향 차단 헬퍼 정책 / `require_profile` 14테이블 / `get_sighting_coords` 상태 검사 — pgTAP 31, 전 파일 344 ok. 기존 30파일에 프로필 시드 추가 | §3.4·§4·§8.4.2 |
-| Batch 5 (#6~#8) | (이번 커밋) | video-ingest 위치 탐지 확장(XMP GPS·loci 박스) / account-delete 미디어 전량 순회·오류 중단·keep_posts 보존 — deno test 17, 두 함수 preview·production 재배포(sha 일치) | §4 |
+| Batch 6 (#9~#12) | (이번 커밋) | App: 사용자 변경 시 `queryClient.clear()` + 큐 재시도 타이머 취소(#9) / 큐 항목 `userId`(sqlite v2 `user_id` 열, 레거시 null) + flush는 로컬 세션 계정 소유 항목만(#10) / hint 없는 네트워크성 오류는 `later`(attempts 미소모), PostgREST·SQL 코드만 `retry`(#11) / `log_care` `logged:false`는 `needs_confirm`으로 내려 오늘 탭 배너 `today-dropped-badge`가 알림(#12) — vitest 큐 15 | §5.6.2·§6.2 |
+| Batch 5 (#6~#8) | `7e642ca` | video-ingest 위치 탐지 확장(XMP GPS·loci 박스) / account-delete 미디어 전량 순회·오류 중단·keep_posts 보존 — deno test 17, 두 함수 preview·production 재배포(sha 일치) | §4 |
 | 실기기 확인 | preview `f2099ff5` | [device-qa-audit-2026-09.md](../../qa/device-qa-audit-2026-09.md) | §8.4 |
 
 **규약 추가**: 함수·트리거를 `create or replace`로 재정의할 때는 **마지막 마이그레이션의 본문**에서 시작하고(`grep -n "function public.<name>" supabase/migrations/*.sql`), 적용 후엔 그 이름을 단언하는 pgTAP 파일을 전부 돌린다(`grep -l "<name>" supabase/tests`). 0042의 교훈.

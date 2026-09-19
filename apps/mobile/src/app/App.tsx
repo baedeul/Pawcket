@@ -1,5 +1,5 @@
 // Presentation: 앱 루트 — 폰트·Sentry·오프라인 큐 flush + 세션에 따라 온보딩 ↔ 메인 탭
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import { identify, initAnalytics, resetAnalytics } from '@/services/analytics';
 import { initSentry } from '@/lib/sentry';
 import { authService } from '@/features/auth/services/auth-service';
 import { routineService } from '@/features/routines/services/routine-service-instance';
+import { cancelScheduledFlush } from '@/services/queue-flush';
 import { OnboardingScreen, type OnboardingExit } from '@/features/auth/screens/OnboardingScreen';
 import { ProfileCheckFailedScreen } from '@/features/auth/screens/ProfileCheckFailedScreen';
 import { ActivePetProvider } from '@/features/pets/active-pet-context';
@@ -40,16 +41,28 @@ export default function App() {
   const [profileCheckAttempt, setProfileCheckAttempt] = useState(0);
   // 온보딩 Ready 분기 — "첫 미션"은 오늘 탭, 기본은 홈 (Design v2.0 §5.3)
   const [initialTab, setInitialTab] = useState<OnboardingExit>('홈');
+  // 마지막으로 본 사용자 — 바뀌면(로그아웃·다른 계정) 전역 캐시를 비운다 (#9).
+  // QueryClient는 앱 수명 동안 하나라, 비우지 않으면 B로 로그인해도 A의 auth-uid·펫·동의가 남는다.
+  const lastUserIdRef = useRef<string | null | undefined>(undefined);
+  const onUserChanged = (userId: string | null) => {
+    if (lastUserIdRef.current !== undefined && lastUserIdRef.current !== userId) {
+      queryClient.clear();
+      cancelScheduledFlush(); // 이전 계정의 큐 재시도 타이머를 끊는다 (#10)
+    }
+    lastUserIdRef.current = userId;
+  };
 
   useEffect(() => {
     initSentry();
     initAnalytics();
     authService.getSession().then(({ data }) => {
       setSession(data.session);
+      onUserChanged(data.session?.user.id ?? null);
       // 복원 세션도 계측 주체를 갖는다 — signup 경로의 identify(auth-service)와 짝 (Design §10)
       if (data.session) identify(data.session.user.id);
     });
     const { data: sub } = authService.onAuthStateChange(async (_event, next) => {
+      onUserChanged(next?.user.id ?? null);
       setSession(next);
       if (next) identify(next.user.id);
       else resetAnalytics(); // 로그아웃 — 익명 상태로 리셋 (계정 간 이벤트 오염 방지)

@@ -7,11 +7,14 @@ export interface QueueItem {
   payload: Record<string, unknown>;
   attempts: number;
   createdAt: number;
+  /** 적재한 계정 — 다른 계정 세션에서는 전송하지 않는다 (#10). 구버전 행은 null(레거시). */
+  userId?: string | null;
 }
 
 export interface QueueStore {
   enqueue(item: QueueItem): Promise<void>;
-  peekBatch(limit: number): Promise<QueueItem[]>;
+  /** ownerId를 주면 그 계정 소유(또는 레거시 null) 항목만 */
+  peekBatch(limit: number, ownerId?: string | null): Promise<QueueItem[]>;
   remove(id: string): Promise<void>;
   bumpAttempts(id: string): Promise<void>;
   size(): Promise<number>;
@@ -39,7 +42,7 @@ export function backoffMs(attempts: number, base: number = BASE_BACKOFF_MS): num
 export async function flushQueue(
   store: QueueStore,
   handler: FlushHandler,
-  options?: { batchSize?: number; onDrop?: (item: QueueItem) => void },
+  options?: { batchSize?: number; onDrop?: (item: QueueItem) => void; ownerId?: string | null },
 ): Promise<{ done: number; retried: number; dropped: number; deferred: number }> {
   const batchSize = options?.batchSize ?? 20;
   let done = 0;
@@ -47,7 +50,7 @@ export async function flushQueue(
   let dropped = 0;
   let deferred = 0;
 
-  const batch = await store.peekBatch(batchSize);
+  const batch = await store.peekBatch(batchSize, options?.ownerId);
   for (const item of batch) {
     let outcome: 'done' | 'retry' | 'drop' | 'later';
     try {
@@ -81,8 +84,11 @@ export function createMemoryQueueStore(): QueueStore {
     async enqueue(item) {
       if (!items.has(item.id)) items.set(item.id, { ...item });
     },
-    async peekBatch(limit) {
-      return [...items.values()].sort((a, b) => a.createdAt - b.createdAt).slice(0, limit);
+    async peekBatch(limit, ownerId) {
+      return [...items.values()]
+        .filter((it) => ownerId == null || it.userId == null || it.userId === ownerId)
+        .sort((a, b) => a.createdAt - b.createdAt)
+        .slice(0, limit);
     },
     async remove(id) {
       items.delete(id);

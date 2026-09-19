@@ -7,7 +7,7 @@
 // 위치 규약: 원좌표는 RPC 인자로만 전달한다. 조회면(카드·돌봄 로그)에는 셀 중심과
 // 반경 버킷만 오며, 정확 좌표는 getPreciseCoords()가 권한을 통과할 때만 돌려준다.
 import { supabase } from '@/lib/supabase';
-import { currentUserId } from '@/services/session';
+import { currentSessionUserId, currentUserId } from '@/services/session';
 import type { QueueStore } from '@/lib/offline-queue';
 import { newIdempotencyKey } from '@/lib/uuid';
 import { codeFromRpcHint, err, ok, type Result } from '@/domain/result';
@@ -157,7 +157,10 @@ export function createCareService(getStore: () => Promise<QueueStore>) {
   ): Promise<Result<void>> {
     try {
       const store = await getStore();
-      await store.enqueue({ id, kind, payload, attempts: 0, createdAt: Date.now() });
+      await store.enqueue({
+        id, kind, payload, attempts: 0, createdAt: Date.now(),
+        userId: await currentSessionUserId(), // 기록 소유자 (#10)
+      });
       return ok(undefined);
     } catch (cause) {
       return reported(

@@ -8,6 +8,7 @@ import { codeFromRpcHint, err, ok, type Result } from '@/domain/result';
 import { track } from '@/services/analytics';
 import { reported } from '@/services/error-reporter';
 import { RPC_TIMEOUT_MS, TIMED_OUT, flushPendingQueue, withTimeout } from '@/services/queue-flush';
+import { currentSessionUserId } from '@/services/session';
 
 export interface CompleteRoutineResult {
   isNew: boolean;
@@ -101,6 +102,7 @@ export function createRoutineService(getStore: () => Promise<QueueStore>, timezo
             payload,
             attempts: 0,
             createdAt: now.getTime(),
+            userId: await currentSessionUserId(), // 기록 소유자 (#10)
           });
         } catch (cause) {
           return reported(

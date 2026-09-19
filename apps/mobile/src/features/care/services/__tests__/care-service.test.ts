@@ -9,12 +9,15 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     rpc: (...args: unknown[]) => rpc(...args),
     from: (...args: unknown[]) => from(...args),
+    // flush는 로컬 세션 계정 소유 항목만 보낸다 (#10) — 세션이 있어야 flush가 돈다
+    auth: { getSession: async () => ({ data: { session: { user: { id: '00000000-0000-0000-0000-0000000000aa' } } } }) },
   },
 }));
 vi.mock('@/lib/sentry', () => ({ captureAppError: vi.fn() }));
 vi.mock('@/services/analytics', () => ({ track: vi.fn() }));
 vi.mock('@/services/session', () => ({
   currentUserId: vi.fn(async () => ({ ok: true, value: '00000000-0000-0000-0000-0000000000aa' })),
+  currentSessionUserId: vi.fn(async () => '00000000-0000-0000-0000-0000000000aa'),
 }));
 
 const { createCareService } = await import('../care-service');

@@ -13,32 +13,40 @@ export async function createSqliteQueueStore(dbName = 'pawcket-queue.db'): Promi
       created_at integer not null
     );
   `);
+  // v2 (#10): 소유 계정 열 — 기존 행은 null(레거시, 어느 계정이든 전송)
+  const cols = await db.getAllAsync<{ name: string }>('pragma table_info(queue)');
+  if (!cols.some((c) => c.name === 'user_id')) {
+    await db.execAsync('alter table queue add column user_id text');
+  }
 
   return {
     async enqueue(item: QueueItem) {
       await db.runAsync(
-        'insert or ignore into queue (id, kind, payload, attempts, created_at) values (?, ?, ?, ?, ?)',
+        'insert or ignore into queue (id, kind, payload, attempts, created_at, user_id) values (?, ?, ?, ?, ?, ?)',
         item.id,
         item.kind,
         JSON.stringify(item.payload),
         item.attempts,
         item.createdAt,
+        item.userId ?? null,
       );
     },
-    async peekBatch(limit: number) {
-      const rows = await db.getAllAsync<{
-        id: string;
-        kind: string;
-        payload: string;
-        attempts: number;
-        created_at: number;
-      }>('select * from queue order by created_at asc limit ?', limit);
+    async peekBatch(limit: number, ownerId?: string | null) {
+      type Row = { id: string; kind: string; payload: string; attempts: number; created_at: number; user_id: string | null };
+      const rows = ownerId == null
+        ? await db.getAllAsync<Row>('select * from queue order by created_at asc limit ?', limit)
+        : await db.getAllAsync<Row>(
+            'select * from queue where user_id is null or user_id = ? order by created_at asc limit ?',
+            ownerId,
+            limit,
+          );
       return rows.map((r) => ({
         id: r.id,
         kind: r.kind,
         payload: JSON.parse(r.payload) as Record<string, unknown>,
         attempts: r.attempts,
         createdAt: r.created_at,
+        userId: r.user_id,
       }));
     },
     async remove(id: string) {
