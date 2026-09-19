@@ -1,6 +1,6 @@
 # Pawcket 외부 점검(2026-09) 결함 처리 계획
 
-> 상태: **검토 확정, Batch 1·2·3 완료** (2026-09-12). 남은 것은 제외·보류 항목(#18 FCM, 의존성, 토큰 저장)뿐.
+> 상태: **검토 확정, Batch 1·2·3 완료 + 실기기 확인** (2026-09-20, preview 빌드 f2099ff5). 남은 것은 제외·보류 항목(#18 FCM, 의존성, 토큰 저장)뿐.
 >
 > Batch 1 결과: 0037(XP 키 + 소급 적립, pgTAP 26 7건) · 0038(complete_routine 검증, pgTAP 27 13건) · `hasProfile(userId)` + 확인 실패 재시도 화면(vitest 3건) · flush 폐기 계측 `queue_item_dropped` · push-dispatch `{sent:0, would_send}`. 날짜 창은 ±3일로 시작(계획 §5). 0037·0038은 preview·production에 적용 완료(함수 md5 3환경 일치).
 >
