@@ -4,7 +4,7 @@
 //       서버는 "위치 정보가 남은 파일은 저장되지 않는다"를 강제한다 (§12.2 개정 원칙).
 // media-ingest 골격 복제. ffmpeg 불사용 — MP4 box 파서(순수 바이너리 스캔)로 충분하다.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { inspectMp4, isMp4 } from './mp4.ts';
+import { findLocationMetadata, inspectMp4, isMp4 } from './mp4.ts';
 
 const MAX_BYTES = 60 * 1024 * 1024; // 60MB (PRD §21 — 720p·60초 상한과 정합)
 
@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
   }
 
   // ★ 위치 메타데이터 잔존 검증 — 클라이언트 재인코딩을 신뢰하지 않는다 (PRD §12.2)
+  //   ©xyz·quicktime 키 + XMP/EXIF GPS 부분열 + udta 'loci' 박스 (#6, mp4.ts)
   const leak = findLocationMetadata(buf);
   if (leak) {
     console.error(`video-ingest reject: location metadata (${leak})`);
@@ -84,29 +85,6 @@ Deno.serve(async (req) => {
   // 별도 이미지 업로드(media-ingest)로 poster_path를 채운다 (Design v2.0 §4)
   return json({ data: { storage_path: path, duration_seconds: duration } }, 201);
 });
-
-/**
- * 위치 메타데이터 스캔:
- * - ISO 6709 좌표 atom '©xyz'(0xA9 78 79 7A) — iOS·Android 촬영 영상의 표준 위치 태그
- * - Apple 'com.apple.quicktime.location.ISO6709' 키 (keys/mdta 경로)
- * 전체 바이너리 부분열 검색 — mdat 내부 오탐 가능성은 낮고, 오탐이어도 거부(보수적)가 안전하다.
- */
-function findLocationMetadata(buf: Uint8Array): string | null {
-  if (indexOfBytes(buf, new Uint8Array([0xa9, 0x78, 0x79, 0x7a])) >= 0) return 'xyz atom';
-  const appleKey = new TextEncoder().encode('com.apple.quicktime.location');
-  if (indexOfBytes(buf, appleKey) >= 0) return 'quicktime location key';
-  return null;
-}
-
-function indexOfBytes(haystack: Uint8Array, needle: Uint8Array): number {
-  outer: for (let i = 0; i <= haystack.byteLength - needle.byteLength; i++) {
-    for (let j = 0; j < needle.byteLength; j++) {
-      if (haystack[i + j] !== needle[j]) continue outer;
-    }
-    return i;
-  }
-  return -1;
-}
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {

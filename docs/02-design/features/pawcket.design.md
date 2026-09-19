@@ -468,7 +468,7 @@ create table public.animal_aliases (
 | RPC ★ | `claim_badges(pet_id)` | 배지 판정·부여(멱등) — 미션 완료·팔로우 후 클라이언트 호출, 신규 부여 코드 반환 | Act-1 역동기화: 0016 신설·0017 재정의(challenge_finisher) |
 | EF ★ | `video-ingest` | 영상 수신 → 크기(≤60MB)·길이(≤60s)·rate limit(5/h) 검증 → **MP4 위치 atom 바이너리 스캔(잔존 시 `VIDEO_REJECTED`)** → Storage 저장 | media-ingest 골격 복제. ffmpeg 불사용. **Act-1 역동기화: poster 추출은 서버 미구현(디코딩 없이 불가) — 클라이언트가 첫 프레임 또는 media-ingest 이미지로 poster_path를 채우는 사양으로 확정** |
 | EF ★ | `og-card` | `/p/{post_id}`·`/@{handle}` → OG 태그 HTML (공개 뷰 조회) | 미설치 스토어 / 설치 딥링크 |
-| 유지 | `signup_complete`, `invite_guardian`, `accept_invite`, `transfer_pet`, `point_balance`, `delete_sole_guardian_pets`, `due_notifications`, media-ingest, account-delete, push-dispatch(응답 `{sent:0, would_send}` — 실제 발송 전까지 sent를 올리지 않는다, #18), video-ingest(`mp4.ts` 박스 워크: 최상위 ftyp → moov{mvhd, trak/mdia/hdlr 'vide'} — 길이는 moov 직속 mvhd만, 'vide' 트랙 필수, #31; `deno test supabase/functions/video-ingest/mp4_test.ts`) | 변경 없음 | account-delete는 펫 소셜 자산 처리(§22.3) 동작 점검만 |
+| 유지 | `signup_complete`, `invite_guardian`, `accept_invite`, `transfer_pet`, `point_balance`, `delete_sole_guardian_pets`, `due_notifications`, media-ingest, account-delete, push-dispatch(응답 `{sent:0, would_send}` — 실제 발송 전까지 sent를 올리지 않는다, #18), video-ingest(`mp4.ts` 박스 워크: 최상위 ftyp → moov{mvhd, trak/mdia/hdlr 'vide'} + mdat — 길이는 moov 직속 mvhd만, 'vide' 트랙 필수, #31; 위치 탐지 `findLocationMetadata`: ©xyz·quicktime 키 + XMP/EXIF GPS(GPSLatitude·GPSLongitude·GPSCoordinates·exif:GPS·Iptc4xmpExt:Location*) 부분열 + moov/udta·trak/udta의 3GPP `loci`·xyz 박스, #6; `deno test supabase/functions/video-ingest/mp4_test.ts` 12건), account-delete(`media.ts`: 사용자 폴더를 1000개씩 끝까지 순회, list/remove 오류는 auth 삭제 **전에** 500으로 중단, keep_posts면 보존 게시물의 storage_path·poster_path와 남은 공동 펫 아바타는 제외, 100개씩 remove — #7·#8; `media_test.ts` 5건) | 변경 없음 | account-delete는 펫 소셜 자산 처리(§22.3) 동작 점검만 |
 
 **에러 규약**: v0.1 승계(`raise exception ... hint = 'CODE'` → 클라 `result.ts` SERVER_CODES 매핑). 신규 코드는 §6.1.
 
@@ -970,6 +970,7 @@ pawcket_landing_web/   # +AASA, assetlinks.json, /p/·/@ 라우팅(og-card 연�
 | 잠재 결함 | `42f13be` | 0041 `profiles_update_own` 자기 서브쿼리 재귀 제거, 생년월일 불변 트리거 | §3.4 |
 | Check v2.9.0 G1·G5 | (이번 커밋) | **0042** 0039가 지운 길동물 T1 킬스위치(0027) 복원 — pgTAP 18 ㉑~㉓ 재green, 전 파일 329 ok / MAX_ATTEMPTS 폐기도 `queue_item_dropped` + Sentry | §3.4·§6.2·§8.4.2 |
 | Batch 4 (#1~#5) | (이번 커밋) | **0043** posts 서버 소유 열 가드 + 비음수 제약 / 양방향 차단 헬퍼 정책 / `require_profile` 14테이블 / `get_sighting_coords` 상태 검사 — pgTAP 31, 전 파일 344 ok. 기존 30파일에 프로필 시드 추가 | §3.4·§4·§8.4.2 |
+| Batch 5 (#6~#8) | (이번 커밋) | video-ingest 위치 탐지 확장(XMP GPS·loci 박스) / account-delete 미디어 전량 순회·오류 중단·keep_posts 보존 — deno test 17, 두 함수 preview·production 재배포(sha 일치) | §4 |
 | 실기기 확인 | preview `f2099ff5` | [device-qa-audit-2026-09.md](../../qa/device-qa-audit-2026-09.md) | §8.4 |
 
 **규약 추가**: 함수·트리거를 `create or replace`로 재정의할 때는 **마지막 마이그레이션의 본문**에서 시작하고(`grep -n "function public.<name>" supabase/migrations/*.sql`), 적용 후엔 그 이름을 단언하는 pgTAP 파일을 전부 돌린다(`grep -l "<name>" supabase/tests`). 0042의 교훈.

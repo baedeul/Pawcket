@@ -1,5 +1,5 @@
 // deno test supabase/functions/video-ingest/mp4_test.ts
-import { inspectMp4, isMp4, readBoxes } from './mp4.ts';
+import { findLocationMetadata, inspectMp4, isMp4, readBoxes } from './mp4.ts';
 
 function u32(n: number): number[] {
   return [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
@@ -74,4 +74,33 @@ Deno.test('64bit largesize 박스와 mvhd v1', () => {
   const info = inspectMp4(buf);
   eq(info.hasVideoTrack, true, 'vide');
   eq(info.durationSeconds, 60, 'v1 duration');
+});
+
+const cleanMp4 = () => [...ftyp, ...box('moov', [...mvhd0(1000, 10_000), ...trak('vide')]), ...mdat];
+
+Deno.test('위치 메타 없음 → null', () => {
+  eq(findLocationMetadata(Uint8Array.from(cleanMp4())), null, 'clean');
+});
+
+Deno.test("XMP GPSLatitude가 uuid 박스 안에 있으면 거부 사유 'xmp/exif gps'", () => {
+  const xmp = box('uuid', [...'<x:xmpmeta><rdf:Description exif:GPSLatitude="37,33.6N"/></x:xmpmeta>'.split('').map((c) => c.charCodeAt(0))]);
+  const buf = Uint8Array.from([...cleanMp4(), ...xmp]);
+  eq(findLocationMetadata(buf), 'xmp/exif gps', 'xmp');
+});
+
+Deno.test("3GPP loci 박스가 moov/udta에 있으면 거부 사유 '3gpp loci box'", () => {
+  const loci = box('loci', [0, 0, 0, 0, 0x15, 0xc7, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const buf = Uint8Array.from([...ftyp, ...box('moov', [...mvhd0(1000, 10_000), ...trak('vide'), ...box('udta', loci)]), ...mdat]);
+  eq(findLocationMetadata(buf), '3gpp loci box', 'loci');
+});
+
+Deno.test("mdat 안의 'loci' 문자열('velocity')은 박스가 아니므로 통과", () => {
+  const text = box('mdat', [...'high velocity clip'.split('').map((c) => c.charCodeAt(0))]);
+  const buf = Uint8Array.from([...ftyp, ...box('moov', [...mvhd0(1000, 10_000), ...trak('vide')]), ...text]);
+  eq(findLocationMetadata(buf), null, 'no false positive');
+});
+
+Deno.test("©xyz atom은 어디에 있든 거부 사유 'xyz atom'", () => {
+  const buf = Uint8Array.from([...cleanMp4(), 0xa9, 0x78, 0x79, 0x7a, 0, 0]);
+  eq(findLocationMetadata(buf), 'xyz atom', 'xyz');
 });

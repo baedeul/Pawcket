@@ -105,7 +105,7 @@
 - 0038 유니크키 교체는 production 원장에 중복이 없어야 한다(현재 구조상 중복 불가 — 마이그레이션에 사전 assert).
 - RPC로의 전환(#27·#20)은 클라 배포와 서버 적용 순서가 자유롭도록 기존 INSERT 경로를 한 버전 동안 유지한다.
 
-## 6. 추가 전달분 #1~#12 (2026-09-20 접수, 코드 대조 완료) — 상태: **검토 확정, Batch 4 완료 · Batch 5·6 진행 예정**
+## 6. 추가 전달분 #1~#12 (2026-09-20 접수, 코드 대조 완료) — 상태: **검토 확정, Batch 4·5 완료 · Batch 6 진행 중**
 
 보고서 기준일(09-10) 이후 Batch 1~3이 들어갔지만 #1~#12는 그대로 남아 있음을 현재 코드로 확인했다. #11만 부분 완화(`later` 결과·onDrop 계측).
 
@@ -134,7 +134,9 @@
 - **#4 가입 완료 강제**: `require_profile()`(profiles 행 존재 검사, 없으면 `CONSENT_REQUIRED` 힌트) 헬퍼를 `create_pet`·`create_post`·`join_challenge`·`register_community_animal`·`log_care`·`confirm_sighting`·`complete_routine` 진입부에 추가. posts/comments/likes INSERT 정책에도 `exists (select 1 from profiles where user_id = auth.uid())` 병기. 클라: `CONSENT_REQUIRED` 수신 시 온보딩 프로필 단계로 이동(App 게이트가 이미 hasProfile로 막고 있어 정상 경로 영향 없음).
 - **#5 suspended 좌표 차단**: `get_sighting_coords`에 동물 status 검사 — `suspended`·종결 상태면 본인 기록이라도 `ANIMAL_SUSPENDED`. pgTAP 18에 케이스 추가.
 
-### Batch 5 — Edge Functions (#6·#7·#8, 재배포)
+### Batch 5 — Edge Functions (#6·#7·#8, 재배포) — ✅ 완료 (2026-09-20)
+
+구현 차이: `loci`는 부분열이 아니라 udta 박스 워크로만 판정(“velocity” 같은 본문 오탐 방지). 삭제 순서는 pets → 보존 경로 → 미디어 → 게시물 → auth. EF 통합 테스트(로컬 storage)는 여전히 CI 잡 범위.
 
 - **#6 위치 메타 스캔 확장**: 패턴 목록으로 정리 — `©xyz`, `com.apple.quicktime.location`, XMP `GPSLatitude`/`GPSLongitude`/`exif:GPS`, `<location`(XMP dc), `loci` atom(3GPP), `uuid` 박스 안 XMP. mp4.ts에 `udta`/`meta` 박스 워크 추가는 후속. deno test에 각 패턴 거부 케이스. 보수적 거부 원칙 유지(오탐은 거부).
 - **#7 미디어 삭제 완결**: `list`를 `offset` 페이지로 전량 순회, list/remove error는 500으로 중단(auth 삭제 전에). 순서를 **미디어 → 게시물 → auth**로 두고 각 단계 실패 시 중단(부분 삭제 상태를 로그에 남김).

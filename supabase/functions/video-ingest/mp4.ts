@@ -110,3 +110,66 @@ export function inspectMp4(buf: Uint8Array): Mp4Info {
     durationSeconds: mvhd ? mvhdDuration(buf, mvhd) : null,
   };
 }
+
+// ============================================================
+// 위치 메타데이터 탐지 (외부 점검 #6, 2026-09-20)
+// 이전엔 '©xyz'·com.apple.quicktime.location 두 부분열만 봤다. XMP(GPSLatitude 등)·3GPP loci
+// 박스는 통과했다. 원칙은 그대로 "의심되면 거부": 부분열 검색 + udta 박스 워크.
+// ============================================================
+const TEXT_PATTERNS: ReadonlyArray<readonly [string, string]> = [
+  ['com.apple.quicktime.location', 'quicktime location key'],
+  ['GPSLatitude', 'xmp/exif gps'],
+  ['GPSLongitude', 'xmp/exif gps'],
+  ['GPSCoordinates', 'xmp/exif gps'],
+  ['exif:GPS', 'xmp/exif gps'],
+  ['Iptc4xmpExt:LocationCreated', 'xmp location'],
+  ['Iptc4xmpExt:LocationShown', 'xmp location'],
+];
+const XYZ_ATOM = new Uint8Array([0xa9, 0x78, 0x79, 0x7a]); // '©xyz' — ISO 6709 좌표 atom
+
+export function indexOfBytes(haystack: Uint8Array, needle: Uint8Array): number {
+  outer: for (let i = 0; i <= haystack.byteLength - needle.byteLength; i++) {
+    for (let j = 0; j < needle.byteLength; j++) {
+      if (haystack[i + j] !== needle[j]) continue outer;
+    }
+    return i;
+  }
+  return -1;
+}
+
+/** moov/udta 및 moov/trak/udta 안의 위치 박스 — 3GPP 'loci', '©xyz', 'xyz ' */
+function findLocationBox(buf: Uint8Array): string | null {
+  const top = readBoxes(buf, 0, buf.byteLength);
+  const moov = top.find((b) => b.type === 'moov');
+  if (!moov) return null;
+  const inspectUdta = (parent: Box): string | null => {
+    const udta = child(buf, parent, 'udta');
+    if (!udta) return null;
+    for (const b of readBoxes(buf, udta.start + udta.header, udta.start + udta.size)) {
+      if (b.type === 'loci') return '3gpp loci box';
+      if (b.type === '\u00a9xyz' || b.type === 'xyz ') return 'xyz box';
+    }
+    return null;
+  };
+  const inMoov = inspectUdta(moov);
+  if (inMoov) return inMoov;
+  for (const trak of readBoxes(buf, moov.start + moov.header, moov.start + moov.size)) {
+    if (trak.type !== 'trak') continue;
+    const inTrak = inspectUdta(trak);
+    if (inTrak) return inTrak;
+  }
+  return null;
+}
+
+/**
+ * 위치 메타데이터 잔존 여부 — 발견하면 사유 문자열, 없으면 null.
+ * 전체 바이너리 부분열 검색은 mdat 오탐 가능성이 있지만, 오탐이어도 거부(보수적)가 안전하다.
+ */
+export function findLocationMetadata(buf: Uint8Array): string | null {
+  if (indexOfBytes(buf, XYZ_ATOM) >= 0) return 'xyz atom';
+  const enc = new TextEncoder();
+  for (const [needle, reason] of TEXT_PATTERNS) {
+    if (indexOfBytes(buf, enc.encode(needle)) >= 0) return reason;
+  }
+  return findLocationBox(buf);
+}
