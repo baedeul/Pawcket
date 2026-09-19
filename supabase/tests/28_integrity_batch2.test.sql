@@ -25,8 +25,8 @@ select lives_ok(
   $$ select signup_complete((current_date - interval '20 years')::date, 'tz_ok', '타임', 'Asia/Seoul',
        '[{"type":"tos","granted":true},{"type":"privacy","granted":true}]'::jsonb) $$,
   '가입: 정상 시간대는 통과');
--- UPDATE 검증은 superuser로 — 기존 profiles_update_own 정책이 자기 테이블을 서브쿼리해
--- authenticated 역할에선 42P17(정책 무한 재귀)이 먼저 난다 (0001의 잠재 결함, 이 배치 범위 밖).
+-- UPDATE 검증은 superuser로 — 작성 당시 profiles_update_own 정책이 자기 테이블을 서브쿼리해
+-- authenticated 역할에선 42P17(정책 무한 재귀)이 먼저 났다 (0041에서 수정, authenticated 경로는 pgTAP 30).
 -- 트리거는 역할과 무관하게 실행되므로 검증 자체는 여기서 고정된다.
 reset role;
 select throws_ok(

@@ -377,6 +377,7 @@ memorial 전환 효과(0002 트리거 — **무수정**): 루틴 비활성·알�
 | posts | published 공개(차단 필터: actor_user_id 축) | INSERT: actor=uid ∧ is_guardian(author_pet) ∧ pet active |
 | likes | 게시물 가시성 상속 | 본인(actor=uid ∧ guardian) — 계정당 1회 유니크 |
 | comments | 〃 | 〃 |
+| profiles (UPDATE) | 본인 행만 (`user_id = auth.uid()`) | 0041: 옛 WITH CHECK의 자기 서브쿼리(42P17 재귀) 제거, 생년월일 불변은 `profiles_birthdate_immutable` 트리거(P0001/FORBIDDEN)가 강제 (pgTAP 30) |
 | profiles.timezone | — | `profiles_timezone_check` 트리거(0039)가 INSERT/UPDATE에서 IANA 이름만 허용 → `INVALID_TIMEZONE`. `due_notifications`는 `local_time_safe()`로 깨진 값을 UTC 대체해 한 행이 전체를 못 죽인다 (#22) |
 | reports | reporter 본인 INSERT/SELECT | INSERT 정책 `status='open' and resolved_at is null` + triage 트리거가 status/resolved_at/created_at을 강제 (0039, #32) |
 | pet_xp_ledger | guardian만 (합계는 pet_level 공개) | **클라이언트 쓰기 금지** — RPC만. 유니크키는 `(pet_id, source_type, source_id, reason)` (0037 — 펫이 달라도 같은 챌린지 원천이라 두 번째 펫 XP가 사라지던 #17 수정, 소급 적립 포함) |
