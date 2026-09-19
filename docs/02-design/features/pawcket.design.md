@@ -700,14 +700,18 @@ SNS에서 콘텐츠가 끊기면 흥미가 즉시 떨어진다 — **본 것을 
 
 ## 6. Error Handling
 
-### 6.1 Error Code Definition (v0.1 7종 + v2.0 신규 3종)
+### 6.1 Error Code Definition (v0.1 7종 + v2.0 신규 3종 + v2.1~2.2 추가 — 정본은 `apps/mobile/src/domain/result.ts`의 `SERVER_CODES`)
 
 | Code | 의미 | 클라이언트 처리 |
 |------|------|----------------|
 | (기존) `AGE_RESTRICTED`, `DUPLICATE_SLOT`, `GUARDIAN_LIMIT`, `INVALID_TRANSITION`, `MEDIA_REJECTED`, `CONSENT_REQUIRED`, `AUTH_REVERIFY` | v0.1 §6.1 승계 | 〃 |
 | `HANDLE_TAKEN` ★ | 펫 handle 중복 | 인라인 검증 메시지 + 대안 제안 |
 | `CHALLENGE_CLOSED` ★ | 챌린지 기간 외 참가 시도 | "종료된 챌린지예요" 안내, 목록 갱신 |
-| `VIDEO_REJECTED` ★ | 영상 검증 실패(크기·길이·위치 메타 잔존) | 사유별 안내(재인코딩 유도), Sentry 미보고(USER_FACING) |
+| `VIDEO_REJECTED` ★ | 영상 검증 실패(크기·길이·위치 메타 잔존·재생 트랙 부재) | 사유별 안내(재인코딩 유도), Sentry 미보고(USER_FACING) |
+| `FORBIDDEN`, `NOT_FOUND`, `RATE_LIMITED` | 공통 — 권한·부재·속도 제한. 0038부터 `complete_routine`의 루틴 소속·slot_key·날짜 창 위반도 `FORBIDDEN` | 안내 후 재시도 없음(큐 flush에서는 폐기 + `queue_item_dropped`) |
+| `INVITE_INVALID`, `INVITE_SELF` (0024) | 초대 코드 미존재·만료 / 자기 초대 | 클레임 종결 → 저장 코드 삭제. 그 외 오류는 코드 보존 후 재시도(#28) |
+| `DUPLICATE_REVIEW_REQUIRED`, `ANIMAL_NOT_ACTIVE`, `ANIMAL_SUSPENDED`, `NOT_CONTRIBUTOR`, `SELF_APPROVE_FORBIDDEN`, `EDIT_CONFLICT` (0026·0027) | 길동물 등록·기록·Wiki 규약 위반 | 화면별 안내 (§5.6.4~§5.6.6) |
+| `INVALID_TIMEZONE` (0039) | `profiles.timezone`이 IANA 이름이 아님 | 가입: "기기의 시간대 설정을 확인해 주세요" |
 
 ### 6.2 클라이언트 규약 (v0.1 승계)
 
@@ -821,7 +825,7 @@ iOS 스위트 14흐름 = 01~05·07~15 (`e2e.sh ios` FLOWS), Android 스위트 = 
 5. **부분 실행** `E2E_FLOWS="01-onboarding-signup 09-shorts" ./scripts/e2e.sh ios` — **01을 맨 앞에**(02~15는 01 세션 의존; 빼면 전부 로그인 화면에서 `tab-*` 단언 실패)
 6. 로컬 스택에 storage-api·edge-runtime이 없어(colima x86_64) 사진·영상 업로드 완주는 preview 빌드 실기 QA. 08·12는 로컬 DB 과부하 시 statement timeout(환경 이슈 — 재시작으로 해소)
 
-#### 8.4.2 pgTAP (`supabase/tests/` — 22파일, `select plan()` 합계 246)
+#### 8.4.2 pgTAP (`supabase/tests/` — 30파일, `select plan()` 합계 329 — 2026-09-20 전 파일 실행 329 ok / 0 not ok)
 
 | 파일 | plan | 고정하는 계약 |
 |---|---|---|
@@ -832,7 +836,13 @@ iOS 스위트 14흐름 = 01~05·07~15 (`e2e.sh ios` FLOWS), Android 스위트 = 
 | 21 `animal_aliases` | 12 | 0031(별명은 나만 본다·caretaker 게이트·anon 0권한·피드 내용 잠금) + **0032 규약**: 등록 때 적은 이름은 등록자의 별명으로 들어간다, 별명을 바꿔도 공용 이름(= handle)은 그대로, `create_pet`과 namespace 공존 |
 | 22 `handle_reports_media` | 18 | `check_handle` 가용성·중복·형식 / `comments.author_pet_id` RLS / `reports target_type='pet'` / 0019 숏폼 DDL(`media_type` check·`duration_seconds` range·`posts.kind`) |
 | 12 `streak` | 8 | get_streak 4대 시나리오(연속·오늘 유예·공백 리셋·가족 완료) + **0033**: `p_as_of` 인자로 23:50/00:10 Asia/Seoul 자정 경계를 결정적으로 재현(연속 유지 대조군 + 완전 공백 리셋 대조군) |
-| 01~11·13~16 | — | v2.0 §8.2 승계(RLS·동시성·상태머신·신고·XP·챌린지·For You·페이지네이션·초대·first_reaction·badges) |
+| 23 `handle_status` · 24 `notifications` · 25 `for_you_seen` | 10 · 16 · 8 | 0034 핸들 상태 / 0035 활동 알림 / 0036 시청 강등 2단 티어 |
+| 26 `xp_ledger_pet_key` | 7 | **0037** — 유니크키 `(pet_id, source_type, source_id, reason)`: 두 펫 같은 챌린지 참가 → 원장 2행, 재참가 멱등, 옛 키 부재, undo 정정 |
+| 27 `complete_routine_guard` | 13 | **0038** — 남의 펫·비활성 루틴·정의 밖 slot_key·±3일 밖 날짜 거부, 거부 경로는 기록·XP 없음, 멱등키 재전송은 비활성화 뒤에도 흡수 |
+| 28 `integrity_batch2` | 15 | **0039** — timezone 트리거·`due_notifications` 깨진 timezone 격리·reports status/resolved_at 강제·`create_post` 원자성(미디어 정책 위반 시 게시물 롤백) |
+| 29 `set_care_reminder` | 7 | **0040** — 설정/재설정 1행 유지·null 해제·caretaker 아니면 42501 |
+| 30 `profiles_update_policy` | 7 | **0041** — authenticated UPDATE 재귀 없음, 생년월일 불변 트리거, 남의 행·user_id 바꿔치기 차단 |
+| 01~11·13~16 | — | v2.0 §8.2 승계(RLS·동시성·상태머신·신고·XP·챌린지·For You·페이지네이션·초대·first_reaction·badges). 18 ㉑~㉓은 0042(길동물 T1 킬스위치 복원)의 회귀 단언이다 |
 
 #### 8.4.3 vitest
 
@@ -942,12 +952,28 @@ pawcket_landing_web/   # +AASA, assetlinks.json, /p/·/@ 라우팅(og-card 연�
 - 로컬 스택 media-ingest·storage-api·edge-runtime 미실행(colima x86_64) — 사진·영상 업로드 완주는 preview 실기 QA 범위(Maestro 09·12 주석).
 - v2.0 항목의 잔여 ⚠️/❌(화면 완성도·FR 일부·실기 QA 항목)은 [analysis v2.5.0](../../03-analysis/pawcket.analysis.md) 참조 — 본 v2.1은 다음 `/pdca analyze pawcket` 재산정의 기준선이다.
 
+### 11.5 v2.2 외부 점검 대응 (2026-09-12 ~ 09-20, main 브랜치)
+
+계획: [pawcket-audit-2026-09.plan.md](../../01-plan/features/pawcket-audit-2026-09.plan.md) (#13~#33 + 추가 위험 4건, #18 FCM 제외). 마이그레이션은 전부 로컬·preview·production 적용, 함수 md5 3환경 대조.
+
+| 구분 | 커밋 | 내용 | 본 문서 |
+|---|---|---|---|
+| Batch 1 (P1) | `985c450` | 0037 XP 원장 키 pet_id + 소급 적립 / 0038 `complete_routine` 검증(±3일 창) / `hasProfile(userId)` + `ProfileCheckFailedScreen` / flush 폐기 계측 / push-dispatch `{sent:0, would_send}` | §3.2·§3.4·§4·§6.1 |
+| Batch 2 (서버 P2) | `939fa4c` | 0039 timezone 트리거·`local_time_safe`·reports 서버 소유·`create_post` / `toLocalISODate` / video-ingest `mp4.ts` 박스 워크 | §3.4·§4·§8.4.2 |
+| Batch 3 (클라 UX) | `3fb6124` | 0040 `set_care_reminder` / `TimeInputSheet` / `PostVideo` / 댓글 페이지·신고·삭제 / 공유 뷰어 액션 / 프로필 그리드 무한 스크롤 / 전환기 / flush 배치 반복·`later`·backoff / 동의 위치 노출 / 숏폼 포커스 / sqlite 폴백 안내 / 인증샷 펫 고정 | §4·§5.6·§6.2 |
+| 잠재 결함 | `42f13be` | 0041 `profiles_update_own` 자기 서브쿼리 재귀 제거, 생년월일 불변 트리거 | §3.4 |
+| Check v2.9.0 G1·G5 | (이번 커밋) | **0042** 0039가 지운 길동물 T1 킬스위치(0027) 복원 — pgTAP 18 ㉑~㉓ 재green, 전 파일 329 ok / MAX_ATTEMPTS 폐기도 `queue_item_dropped` + Sentry | §3.4·§6.2·§8.4.2 |
+| 실기기 확인 | preview `f2099ff5` | [device-qa-audit-2026-09.md](../../qa/device-qa-audit-2026-09.md) | §8.4 |
+
+**규약 추가**: 함수·트리거를 `create or replace`로 재정의할 때는 **마지막 마이그레이션의 본문**에서 시작하고(`grep -n "function public.<name>" supabase/migrations/*.sql`), 적용 후엔 그 이름을 단언하는 pgTAP 파일을 전부 돌린다(`grep -l "<name>" supabase/tests`). 0042의 교훈.
+
 ---
 
 ## Version History
 
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
+| 2.2 | 2026-09-20 | **2026-09 외부 점검 대응(#13~#33) 반영** — §3.2 `complete_routine` v3 검증 / §3.4 RLS 표(profiles UPDATE·timezone·reports·pet_xp_ledger 키) / §4 신규 RPC `create_post`·`set_care_reminder`, push-dispatch 응답, video-ingest 박스 워크 / §5.6·§6.1 코드 정본·§6.2 큐 `later`·backoff / §8.4.2 pgTAP 30파일 329 / §11.5 대응 커밋 표 + 재정의 규약. 마이그레이션 0037~0042 | baedeul + Claude (메인 세션) |
 | 2.1 | 2026-08-23 | **리디자인·길동물 1급 프로필·이름 규약 반영(구현 기준선 갱신)** — §3.5 길동물 개인 별명·공용 이름 규약(0031 `animal_aliases`·0032 `animal_name_is_handle`: 공용 이름 := handle, `p_name` → 별명, `due_notifications` 별명 우선, 표기 규칙·캐시 무효화 규칙) / §4.1 게시물 소유자 soft delete·본문 수정·`routine_proof` 인증 게시물·`createPost` 오류 한국어화·`listFollowing` 내 글 포함·`listForYou` 오프셋 / §5.2.1 `activePetId`(행위 주체) vs `activeAnimalId`(표시 축) 계약 + `GlobalPetSwitcher`(절대 배치 오버레이·라벨 템플릿) / §5.5 디자인 토큰·UI 프리미티브·`Screen`·`SwipeBack`·아이콘·탭바 / §5.6 홈·오늘·숏폼·발견·프로필·모달 화면별 명세(단일 피드, FAB 작성 플로우, 완료 시트, 세그먼트 진행바, 배회 핀, ManageSheet, 길동물 변형) / §5.7 testID 계약 표(★ 흐름 단언) / §6.4 조회 실패 throw·retry·재시도 오버레이·Modal 인셋·250ms·접근성 규약 / §8.4 Maestro 13흐름·실행 규약·pgTAP 17~21(plan 224)·vitest 113 / §11.4 선행 구현 커밋 표·제약(EAS 쿼터·로컬 media-ingest). v2.0 본문은 전량 보존 | baedeul + Claude (메인 세션) |
 | 2.0 | 2026-08-13 | **Animal SNS 전환 설계** — 전환 마이그레이션 0013~0020 DDL(펫 프로필 승격·follows pet↔pet·콘텐츠 주체 전환·XP/배지/스트릭·챌린지·For You·숏폼·시드), RPC v2·신규 7종+EF 2종, 5탭 화면·재사용 매핑, 활성 펫 컨텍스트 규칙, 에러 코드 3종 추가, pgTAP·Maestro 개정 계획, 태소노미 v2(관계 형성 퍼널). v0.1의 게이트 1 설계(§3 원 DDL·상태 머신·EXIF 파이프라인)는 구현 완료 상태로 승계 | baedeul + Claude (메인 세션) |
 | 0.1 | 2026-08-06 | Initial draft — 게이트 1 스키마·상태 머신·파이프라인 설계 | baedeul |

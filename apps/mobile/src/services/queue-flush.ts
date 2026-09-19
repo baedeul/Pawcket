@@ -5,7 +5,7 @@
 // 그 RPC가 hint 있는 도메인 오류를 내고 → 'drop' → 기록이 조용히 사라진다.
 // 종류별 RPC 매핑을 한 곳에 두고, 모르는 종류는 남의 RPC로 보내지 않는다.
 import { supabase } from '@/lib/supabase';
-import { backoffMs, flushQueue, type FlushHandler, type QueueStore } from '@/lib/offline-queue';
+import { backoffMs, flushQueue, MAX_ATTEMPTS, type FlushHandler, type QueueItem, type QueueStore } from '@/lib/offline-queue';
 import { err, ok, type Result } from '@/domain/result';
 import { reported } from '@/services/error-reporter';
 import { track } from '@/services/analytics';
@@ -113,6 +113,18 @@ function scheduleRetry(getStore: () => Promise<QueueStore>, totals: FlushTotals)
 }
 
 /**
+ * MAX_ATTEMPTS 소진으로 버려지는 항목 — 사용자의 오프라인 기록이 사라지는 순간이라 조용히 지나가면 안 된다
+ * (Check v2.9.0 G5). 도메인 오류 폐기는 핸들러가 hint와 함께 이미 계측했다.
+ */
+function onDrop(item: QueueItem): void {
+  if (item.attempts + 1 < MAX_ATTEMPTS) return;
+  track('queue_item_dropped', { kind: item.kind, hint: 'MAX_ATTEMPTS' });
+  reported(
+    err('UNKNOWN', `오프라인 큐 항목 폐기 (${item.kind}, ${MAX_ATTEMPTS}회 실패)`, { report: true }),
+  );
+}
+
+/**
  * 재접속·포그라운드 복귀 시 호출. 종류와 무관하게 큐 전체를 비운다 — 20개씩 한 배치만
  * 보내던 것을 큐가 빌 때까지 반복하고(#30), 못 보낸 게 남으면 backoff로 재시도를 건다.
  */
@@ -123,7 +135,7 @@ export async function flushPendingQueue(
     const store = await getStore();
     const totals: FlushTotals = { done: 0, retried: 0, dropped: 0, deferred: 0 };
     for (let i = 0; i < MAX_BATCHES; i++) {
-      const r = await flushQueue(store, queueFlushHandler, { batchSize: FLUSH_BATCH_SIZE });
+      const r = await flushQueue(store, queueFlushHandler, { batchSize: FLUSH_BATCH_SIZE, onDrop });
       totals.done += r.done;
       totals.retried += r.retried;
       totals.dropped += r.dropped;

@@ -5,35 +5,117 @@
 > **Project**: Pawcket
 > **Version**: 0.1.0 (pre-release)
 > **Analyst**: gap-detector agent — 핵심 판정은 메인 세션에서 코드 재확인
-> **Date**: 2026-08-24 (v2.8.0 — Act-7 반영)
-> **Design Doc**: [pawcket.design.md](../02-design/features/pawcket.design.md) (**v2.1** — §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4·§11.4 신설 / Act-7에서 §3.2 `p_as_of`·§5.3 `onEndEditing`·§8.4 14흐름·22파일 246·§11.4 Act-7 행 갱신)
-> **Plan Doc**: [pawcket.plan.md](../01-plan/features/pawcket.plan.md) (v2.0)
-> **Overall Match Rate**: **92.8%** (✅144 / ⚠️22 / ❌1, 167항목) — **90% 게이트 유지**
-> **산정 이력**: baseline 리셋 → 61.5% → 70.1% → 79.1% → 82.9% → 81.2% (전면 재스캔 하향) → 82.5% (v2.5.0 QA 대행) → 86.8% (v2.6.0 — Design v2.1 기준 재산정) → 90.4% (v2.7.0 — Act-6) → **92.5% (v2.8.0 — Act-7: 흐름 15 신설·흐름 02/08 왕복 완주·`get_streak` as-of 인자 + pgTAP 12 경계 2, ⚠️→✅ 7건 / 분모 불변 167)** → **92.8% (v2.8.1 — H-49 흐름 01 재전송·스팸 카드 단언을 실제로 추가하고 재실행 green, ⚠️→✅ 1건)**
+> **Date**: 2026-09-20 (v2.9.0 — 2026-09 외부 점검 #13~#33 반영)
+> **Design Doc**: [pawcket.design.md](../02-design/features/pawcket.design.md) (**표기는 v2.1이지만 본문은 2026-09-20까지 인플레이스 개정됨** — §3.2 0038 주석·§3.4 RLS 표·§4 API 표가 0037~0041을 반영. 단 §11.4 선행 구현 표와 Version History는 v2.1(2026-08-23)에서 멈춰 있어 **문서 이력만 보면 이번 배치가 존재하지 않는다**)
+> **Plan Doc**: [pawcket.plan.md](../01-plan/features/pawcket.plan.md) (v2.0) + [pawcket-audit-2026-09.plan.md](../01-plan/features/pawcket-audit-2026-09.plan.md) (외부 점검 #13~#33, Batch 1~3 — #18 FCM 제외)
+> **Overall Match Rate**: **86.5%** (✅158 / ⚠️42 / ❌7, 207항목) — **90% 게이트 이탈 (-3.5%p)**
+> **산정 이력**: baseline 리셋 → 61.5% → 70.1% → 79.1% → 82.9% → 81.2% (전면 재스캔 하향) → 82.5% (v2.5.0 QA 대행) → 86.8% (v2.6.0 — Design v2.1 기준 재산정) → 90.4% (v2.7.0 — Act-6) → **92.5% (v2.8.0 — Act-7: 흐름 15 신설·흐름 02/08 왕복 완주·`get_streak` as-of 인자 + pgTAP 12 경계 2, ⚠️→✅ 7건 / 분모 불변 167)** → **92.8% (v2.8.1 — H-49 흐름 01 재전송·스팸 카드 단언을 실제로 추가하고 재실행 green, ⚠️→✅ 1건)** → **86.5% (v2.9.0 — 카테고리 I 40항목 신설. 서버는 pgTAP 26~30으로 굳었고 클라 18항목 중 실행 근거는 4건, 0039 회귀 1건 적발. 기존 167항목은 -1.5점뿐이고 하락의 본체는 분모다)**
 
 ---
 
-## 0. 총괄 Match Rate (v2.8.0 — Act-7 반영)
+## 0. 총괄 Match Rate (v2.9.0 — 2026-09 외부 점검 반영)
 
-| 카테고리 | 항목 | ✅ | ⚠️ | ❌ | 비율 | v2.7 | v2.6 |
+| 카테고리 | 항목 | ✅ | ⚠️ | ❌ | 비율 | v2.8 | v2.7 |
 |---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
-| A. 전환 스키마 (0013~0023) | 20 | 20 | 0 | 0 | **100%** | 100% | 92.5% |
+| A. 전환 스키마 (0013~0023) | 20 | 20 | 0 | 0 | **100%** | 100% | 100% |
 | B. API (RPC v2·신규·EF) | 11 | 9 | 2 | 0 | **90.9%** | 90.9% | 90.9% |
-| C. 화면·컨텍스트 (§5.1~§5.4) | 26 | 23 | 3 | 0 | **94.2%** | 90.4% | 86.5% |
-| D. 에러 처리 (§6.1~§6.3) | 6 | 5 | 1 | 0 | **91.7%** | 91.7% | 83.3% |
-| E. 테스트 계획 (§8.1~§8.3) | 17 | 13 | 4 | 0 | **88.2%** | 85.3% | 85.3% |
-| F. Plan FR-01~28 | 28 | 21 | 6 | 1 | **85.7%** | 83.9% | 82.1% |
-| G. 레이어·컨벤션 (§9) | 9 | 9 | 0 | 0 | **100%** | 100% | 94.4% |
-| **H. v2.1 보강 (§3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4)** | **50** | **44** | **6** | **0** | **94.0%** | 90.0% | 85.9% |
-| **전체** | **167** | **144** | **22** | **1** | **92.8%** | 90.4% | 86.8% |
+| C. 화면·컨텍스트 (§5.1~§5.4) | 26 | 23 | 3 | 0 | **94.2%** | 94.2% | 90.4% |
+| D. 에러 처리 (§6.1~§6.3) | 6 | 5 | 1 | 0 | **91.7%** | 91.7% | 91.7% |
+| E. 테스트 계획 (§8.1~§8.3) | 17 | 13 | 4 | 0 | **88.2%** | 88.2% | 85.3% |
+| F. Plan FR-01~28 | 28 | 21 | 6 | 1 | **85.7%** | 85.7% | 83.9% |
+| G. 레이어·컨벤션 (§9) | 9 | 9 | 0 | 0 | **100%** | 100% | 100% |
+| H. v2.1 보강 (§3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4) | 50 | 41 | 9 | 0 | **91.0%** | 94.0% | 90.0% |
+| **I. 2026-09 외부 점검 (#13~#33·추가 4·0037~0041)** | **40** | **17** | **17** | **6** | **63.8%** | — | — |
+| **전체** | **207** | **158** | **42** | **7** | **86.5%** | 92.8% | 90.4% |
 
-산식(v0.1부터 동일): `(✅ + ⚠️×0.5) / 전체` = (144 + 11) / 167 = 155 / 167 = **92.8%** (v2.8.1 — H-49 반영; v2.8.0 시점은 154.5/167 = 92.5%).
+산식(v0.1부터 동일): `(✅ + ⚠️×0.5) / 전체` = (158 + 21) / 207 = 179 / 207 = **86.5%**.
 
 **분모 불변(167)**: v2.8.0은 항목을 신설하지 않았다 — v2.7.0과 **항목 단위 비교가 그대로 유효**하다.
 
 **분모 변경(163 → 167)**: Design v2.1 §5.6.7(로그인·온보딩 재디자인)을 H-47~H-50 4항목으로 추가했다. 그 밖의 항목 구성은 v2.6.0과 동일하므로 **v2.6.0과의 비교는 항목 단위로 그대로 유효하다**.
 
 **앞선 분모 변경(117 → 163, v2.6.0)**: Design v2.1이 신설한 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4를 카테고리 H로 추가한 결과다. v2.5.0 이전과의 비교는 **카테고리 비율로** 하는 것이 정확하다.
+
+### 2026-09-20 재산정 (v2.9.0 — 2026-09 외부 점검 반영, 92.8% → 86.5%)
+
+**분모 변경(167 → 207)**: 외부 점검 대응(Batch 1~3)과 그것이 만든 마이그레이션 0037~0041·pgTAP 26~30을 **카테고리 I 40항목**으로 신설했다. 기존 167항목은 구성이 그대로라 **v2.8.1과 항목 단위 비교가 유효**하다 — 변동은 H의 3건(✅→⚠️)뿐이고 기존 분모의 점수는 155 → 153.5로 **-1.5점**에 그친다. **하락의 본체는 신설 40항목이 25.5점(63.8%)밖에 못 채운 것이다.**
+
+**이번 재산정의 실행 근거 (전부 이 세션에서 디스크로 실측)**
+- **pgTAP 30파일 · `select plan()` 합계 329** — 26(7)·27(13)·28(15)·29(7)·30(7) 신설. 30개 파일을 전수 합산해 확인했다. **단 전 파일 회귀 실행 기록은 없다**(`supabase test db` docker 마운트 제약 지속)
+- **vitest 26파일** — `date`·`queue-flush`·`auth-service.profile`·`feed-paging`·`shorts-loop`·`video-trim`·`seen-store`·`relative-time` 합류
+- **deno test 7건** — `supabase/functions/video-ingest/mp4_test.ts`
+- **Maestro iOS 15흐름**(`scripts/e2e.sh:31-35` — `16-notification-inbox` 합류). **Batch 1~3이 추가한 UI를 단언하는 흐름은 0건**
+- 계획서 머리말의 "실기기 확인(preview 빌드 f2099ff5)"은 **`docs/qa/`에 기록이 없다**(존재하는 것은 `device-qa-act5.md` 1건뿐) → **판정 근거로 쓰지 않았다**
+
+**서버는 굳었고 클라는 안 굳었다 — 이번 산정의 형태**
+
+카테고리 I의 ✅ 17건 중 **13건이 서버**(pgTAP 26~30 + deno 7)이고, 클라 ✅는 4건(`hasProfile` 필터·`toLocalISODate`·flush 3종·`setCareReminder` 배선)뿐이다. **⚠️ 17건 중 13건이 "코드는 있는데 테스트도 흐름도 없다"** — Batch 3가 추가한 UI 12종(#19·#21·#23·#24·#25·#26·#28·#29·#33·추가1·추가3·추가4)이 그대로 여기 있다. v2.1.0의 "서버 82% / 화면·검증 44%"라는 형태가 **작은 규모로 재현됐다.**
+
+**🔴 신규 — 0039가 0027의 T1 위치 킬스위치를 지웠다 (회귀, 디스크 2중 확인)**
+
+`0039_integrity_batch2.sql:84-109`가 `tg_reports_triage()`를 `create or replace`하면서 **0027이 넣은 `community_animal → suspended` 분기를 잃었다**(`0027_care_log_wiki.sql:373-377` ↔ `0039:106`은 주석 한 줄로 대체). `location_exposed`는 T1(`0003_feed_safety.sql:122`)이므로 **길동물 위치 킬스위치(PRD §17.1)가 무력화**된다 — 신고해도 `suspended`가 되지 않아 좌표·동네 라벨 마스킹도, 돌봄 로그 숨김도 일어나지 않는다. `18_care_log_wiki.test.sql:144-153`의 ㉑㉒㉓이 정확히 이 동작을 단언하므로 **지금 pgTAP 18을 돌리면 3건이 실패해야 한다**. 즉 **0039 이후 18이 한 번도 실행되지 않았다**. 전 파일 회귀 부재(H-44 ⓑ)가 실제 회귀를 통과시킨 **첫 사례**다 — 그동안 "제약"으로만 적어 온 항목이 이번에 비용을 청구했다.
+
+**⚠️→✅ 0건 / ✅→⚠️ 3건 (전부 설계 인벤토리가 코드에 뒤처진 것)**
+
+| 항목 | 사유 |
+|---|---|
+| H-43 Maestro 흐름 구성 | 설계 §8.4.1은 **14흐름(01~05·07~15)**인데 `e2e.sh:31-35` iOS 스위트는 **15흐름**(`16-notification-inbox` 합류) — §8.4.1 표에 16행이 없다 |
+| H-45 vitest 파일 목록 | 설계 §8.4.3 "**18개 파일** / 113 passed" ↔ 실제 **26파일**. 8파일이 목록 밖 |
+| H-36 testID 계약 표 ↔ 코드 | **파손은 여전히 0**이지만 **코드에 있는데 §5.7에 없는 id가 12종+**(`post-video`·`comments-load-older`·`comment-delete-{id}`·`comment-report-{id}`·`shared-post(-close)`·`composer-back`·`time-sheet` 5종·`profile-check-failed`·`profile-check-retry`). 계약 표가 더 이상 코드의 색인이 아니다 |
+
+**설계 역동기화 백로그 (이번 사이클 신규)**
+- §4.1 머리말 `:473`("별도 RPC 없이 PostgREST + 0015 정책으로 동작한다")·표 `:479`가 §4 `:457`(`create_post` RPC)과 **정면 모순** — 코드는 RPC다(`feed-service.ts:206`·`shorts-service.ts:106`)
+- §6.1 에러 표는 10종인데 `domain/result.ts`는 **23종** — 0039가 만든 `INVALID_TIMEZONE`이 §3.4 `:381`에만 있고 §6.1엔 없다(클라는 이미 `result.ts:36,122` + 문구 `auth-service.ts:296`까지 구현)
+- §5.2.1 `:533` 스위처 렌더 조건 `hydrated && active` ↔ 코드 `!hydrated || (!active && cared.length === 0)`(`GlobalPetSwitcher.tsx:63` — #29가 바꾼 자리)
+- §2.2 `:87`(EF가 `post_media` 반환)·§3.2 `:343`(poster는 video-ingest가 생성)·§8.2 `:774`(poster 생성) — 셋 다 §4 `:465`·§5.6.3 `:617`이 이미 정정한 내용의 잔재
+- §5.6.6 `:641` 게시물 카드 "이미지(image만)" ↔ `CommentsModal.tsx:147-155`가 영상 렌더 · §5.6.3 `:613` "`activeIndex`만 재생" ↔ 실제 `isFocused && index === activeIndex`
+- §10 태소노미 미기재 — `analytics.ts`는 **55종**인데 §10은 약 31종(`queue_item_dropped`·`post_viewed`·`notifications_opened`·`short_edited` 등 누락)
+- §8.4.2 19행 `14` → **16**(v2.8.0 백로그 이월, 이번에도 미처리)
+- **§11.4 표·Version History에 0037~0041 행이 없다** — 본문은 인플레이스로 고쳤는데 이력을 안 남겨, 문서만 보면 이번 배치가 존재하지 않는다
+
+### 잔여 갭 목록 (v2.9.0 — 심각도·위치·조치)
+
+**🔴 High (3)**
+
+| # | 위치 | 무엇을 바꾸나 |
+|---|---|---|
+| G1 | `supabase/migrations/00000000000039_integrity_batch2.sql:98-107` | **코드** — 신규 마이그레이션(0042)으로 `tg_reports_triage`에 `elsif new.target_type = 'community_animal' then update community_animals set status='suspended' where id = new.target_id and status in ('active','inactive');` 복원. 0039는 이미 적용됐을 수 있으므로 직접 수정하지 말 것. 이후 `18_care_log_wiki.test.sql` 재실행으로 ㉑㉒㉓ green 확인 |
+| G2 | `supabase/tests/` 전 파일 회귀 부재 (H-44 ⓑ) | **프로세스** — G1이 통과한 이유가 이것이다. `supabase test db`의 docker 마운트를 풀거나 psql 루프로 30파일을 도는 스크립트를 CI에 넣는다. 최소 규칙: 마이그레이션이 `create or replace function`을 포함하면 **그 함수를 겨누는 테스트 파일을 필수 실행 목록에 추가** |
+| G3 | Batch 3 클라 12종 (I-22·I-24~I-34) | **검증** — 자동 검증도 QA 기록도 0. `docs/qa/device-qa-2026-09.md`에 항목별 수행 결과를 남기거나 Maestro 흐름 17(댓글 신고·삭제 · 공유 뷰어 · 돌봄 알림 시간 시트 · 동의 위치 행)을 신설한다. 계획서의 "실기기 확인"은 디스크에 근거가 없다 |
+
+**🟡 Medium (17)**
+
+| # | 위치 | 무엇을 바꾸나 |
+|---|---|---|
+| G4 | `supabase/functions/video-ingest/index.ts:64` | **코드** — `mp4.ts:98`이 계산하고 `mp4_test.ts:34`가 단언하는 `hasMdat`를 거부 조건에 합류(`!info.hasMdat` → `VIDEO_REJECTED`). 현재는 미디어 데이터 0바이트 MP4가 저장된다. 계획 §2 Batch 2의 "`mdat` 존재" 요구 미이행 |
+| G5 | `apps/mobile/src/services/queue-flush.ts:126` | **코드** — `flushQueue(store, queueFlushHandler, { batchSize: FLUSH_BATCH_SIZE })`에 `onDrop`이 없어 `offline-queue.ts:65-68`의 MAX_ATTEMPTS 폐기가 **무계측·무보고로 사라진다**. 사용자의 오프라인 미션 기록이 흔적 없이 버려지는 유일한 경로 |
+| G6 | `pawcket.design.md:473,479` | **설계** — "PostgREST" → `create_post` RPC로 고쳐 §4 `:457`과 일치시킨다 |
+| G7 | `pawcket.design.md:703-711` | **설계** — §6.1 표에 `INVALID_TIMEZONE` 등록(+ `result.ts` 23종과 정합) |
+| G8 | `pawcket.design.md:920-944`, `:947-953` | **설계** — §11.4에 0037~0041 행, Version History에 v2.2 행 추가. **본문만 고치고 이력을 안 남기면 다음 산정이 또 이 자리에서 막힌다** |
+| G9 | `pawcket.design.md:793-815` | **설계** — §8.4.1 14흐름 → **15흐름**, `16-notification-inbox` 행 추가 |
+| G10 | `pawcket.design.md:824` | **설계** — §8.4.2 헤더 22파일/246 → **30파일/329**, 19행 `14`→`16`, 23~30행 신설. **pgTAP 26은 설계 전체에 0회 등장한다** |
+| G11 | `pawcket.design.md:837-839` | **설계** — §8.4.3 18파일 → **26파일**, 실행 수치 갱신 |
+| G12 | `pawcket.design.md:686-697` | **설계** — §5.7 계약 표에 미기재 **25종+** 추가. 실측 목록: `post-video` · `comments-load-older` · `comment-delete-{id}` · `comment-report-{id}` · `shared-post(-close)` · `composer-back` · `profile-check-failed(-retry)` · `time-sheet(-hour-{h}/-minute-{m}/-clear/-save)` · `care-reminder` · `consent-switch-{location,location_third_party,media_ai_analysis}` · `animal-profile-name` · `animal-tab-daily` · `animal-{daily,care,info}` · `care-log-{sighted,med}` · `animal-edit-reject-{field}` · `animal-report` · `animal-composer-photo` · `pet-row-{i}-name`/`-undo-memorial` · `profile-new-pet-name-input`·`profile-add-{dog,cat}`·`profile-invite-code-input`·`profile-invite-accept`·`profile-settings-close`(§5.6.5 본문엔 있으나 표에 없다) |
+| G13 | `pawcket.design.md:87`, `:343`, `:774` | **설계** — poster는 video-ingest가 만들지 않는다(`index.ts:83-85`). §5.6.3 `:617` 기준으로 3곳 정정 |
+| G14 | `pawcket.design.md:533`, `:613`, `:641` | **설계** — 스위처 렌더 조건 · `isFocused` 정지 규약 · 상세 카드의 영상 렌더 반영 |
+| G15 | `pawcket.design.md:857-873` | **설계** — §10 태소노미를 `analytics.ts` 55종과 대조해 갱신 |
+| G16 | `supabase/migrations/00000000000037_xp_ledger_pet_key.sql:47-57` | **테스트** — 소급 적립 backfill에 assert 0. pgTAP 26에 "참가 행은 있고 원장이 없던 조합 → 소급 1행" 케이스 추가(`c.join_xp <> 0` 필터와 `created_at := cp.joined_at` 역날짜 기입이 무검증) |
+| G17 | `supabase/functions/video-ingest/index.ts:69` | **설계 또는 코드** — 코드는 `duration > 60.5`인데 설계 `:465`·`:85`는 `≤60s`. 관용 0.5s의 근거를 §4에 남기거나 60으로 조인다 |
+| G18 | `pawcket.design.md:467` | **설계** — push-dispatch 응답은 `{data:{sent:0, would_send}}`(`push-dispatch/index.ts:30`). `data` 봉투 누락 |
+| G24 | `pawcket.design.md:630` | **설계** — §5.6.5가 `profile-bell`을 "라벨 '알림 설정' → `ConsentSettingsScreen` Modal"로 기술하는데 **같은 문서 §5.6.7 `:674`가 이미 "종은 알림함을 연다"(0035)로 정정**했다. 코드는 `ProfileScreen.tsx:466-470`이 `NotificationInboxScreen`을 연다 — **문서가 자기 자신과 모순** |
+| G25 | `pawcket.design.md:689,696` | **설계** — §5.7에 **코드에 없는 선택자 2종**이 남아 있다. ① `pet-row-{i}-memorial` — '추모' 버튼이 커밋 `fe11047`에서 제거됐다(`ProfileScreen.tsx:935-953`에 `-name`·`-invite`·`-undo-memorial`만 존재) ② `onboarding-birthdate-input`이 **★(흐름 단언) 표기인데** §5.6.7 `:648`이 이미 드롭다운 3종으로 교체했다고 적고 있다. **흐름 01은 실제로 `onboarding-birth-{year,month,day}`를 쓰므로(`01-onboarding-signup.yaml:148-166`) 런타임 파손은 없다** — 계약 표만 죽은 선택자를 들고 있다(H-36의 "파손 0"은 유지) |
+
+**🔵 Low (7)**
+
+| # | 위치 | 무엇을 바꾸나 |
+|---|---|---|
+| G19 | `pawcket.design.md:98`, `:506` | **설계** — "AsyncStorage(활성 펫 persist)" → expo-sqlite KV. §5.2.1 `:516`이 이미 정정했고 `package.json`에 AsyncStorage 의존성이 없다 |
+| G20 | `pawcket.design.md:90` | **설계** — `https://pawcket.app` → `pawcketapp.com`(§5.6.1 `:600`과 불일치) |
+| G21 | `supabase/migrations/00000000000038_complete_routine_guard.sql:67` | **설계** — `elsif`가 `per_time`이 아니라 **모든 비-daily 스킴**에 걸린다. 설계 `:268`은 2분법으로 기술 — 스킴이 늘면 함정 |
+| G22 | `apps/mobile/src/features/auth/services/auth-service.ts:275` | **테스트** — `completeSignup`의 `p_birthdate` 직렬화를 겨누는 테스트가 0(유틸 자체는 `date.test.ts` 4건) |
+| G23 | `supabase/migrations/00000000000041_profiles_update_policy.sql:21` | **설계** — 트리거가 `before update of birthdate`(컬럼·UPDATE 한정)라 가입 시 설정은 통과한다. §3.4 `:380` 문구가 이 범위를 드러내지 않는다 |
+| G26 | `apps/mobile/src/features/care/services/care-service.ts:587` | **코드** — `clearCareReminder`가 RPC 오류를 무조건 `'NETWORK'`로 뭉갠다. 같은 파일 `:577`의 `setCareReminder`는 `codeFromRpcHint(...)`를 쓴다 — `NOT_CONTRIBUTOR` 같은 힌트가 해제 경로에서만 사라진다 |
+| G27 | `apps/mobile/src/features/pets/screens/ProfileScreen.tsx:262` | **코드** — 길동물 변형 ManageSheet의 '알림 설정' 행에 `testID`가 없다(펫 변형 `:322`에는 `profile-consents`가 있다). 설계 §5.6.5 `:634`·§5.7이 이 경로를 문서화해 둔 만큼 비대칭을 맞춘다 |
 
 ### Act-7 반영 내역 (v2.8.0 — 90.4% → 92.5%, ① 코드 축을 거의 비웠다)
 
@@ -473,9 +555,9 @@ F는 A~E의 롤업 성격이라 일부 중복 계상되며, F 제외 시 89항�
 
 ---
 
-## H. v2.1 보강 — 리디자인·길동물 1급 프로필·이름 규약·테스트 자산 (93.0% — ✅43 / ⚠️7 / 50항목)
+## H. v2.1 보강 — 리디자인·길동물 1급 프로필·이름 규약·테스트 자산 (91.0% — ✅41 / ⚠️9 / 50항목)
 
-Design v2.1이 신설한 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4를 코드와 1:1 대조했다. **v2.7.0에서 §5.6.7(로그인·온보딩 재디자인) 4항목(H-47~H-50)을 추가했다.** **v2.8.0(Act-7)에서 H-11·H-13·H-14가 ✅로 이동**했고, H-29·H-44·H-50은 절반이 닫히며 잔여 축이 ②로 넘어갔다.
+Design v2.1이 신설한 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4를 코드와 1:1 대조했다. **v2.7.0에서 §5.6.7(로그인·온보딩 재디자인) 4항목(H-47~H-50)을 추가했다.** **v2.8.0(Act-7)에서 H-11·H-13·H-14가 ✅로 이동**했고, H-29·H-44·H-50은 절반이 닫히며 잔여 축이 ②로 넘어갔다. **v2.9.0에서 H-36·H-43·H-45가 ✅→⚠️로 내려갔다** — 셋 다 파손이 아니라 **설계 인벤토리가 코드에 뒤처진 것**이다. (이전 판의 머리말 수치 93.0%·✅43/⚠️7은 §0 표의 94.0%·✅44/⚠️6과 어긋나 있었고, 이번에 §0 표 기준으로 정합화했다.)
 
 ### H-1. 이름 규약 §3.5 (✅9)
 
@@ -546,7 +628,7 @@ Design v2.1이 신설한 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4를 코
 
 | # | 항목 | 판정 | 근거 |
 |---|---|:--:|---|
-| H-36 | 계약 표 ↔ 코드 실재 | ✅ | 설계 표의 **162종 전부 코드에 존재**하고, **흐름이 참조하는데 코드에 없는 id 0건**(계약 파손 0). 탭·`backTestID`·`share-${key}` 등은 객체/템플릿 형태로 해소 |
+| H-36 | 계약 표 ↔ 코드 실재 | ⚠️ ▼ | **v2.9.0 — 코드에 있는데 §5.7에 없는 id 12종+**(`post-video`·`comments-load-older`·`comment-delete-{id}`·`comment-report-{id}`·`shared-post(-close)`·`composer-back`·`time-sheet(-hour-{h}/-minute-{m}/-clear/-save)`·`profile-check-failed`·`profile-check-retry`). 파손(흐름이 쓰는데 코드에 없는 id)은 여전히 0. 이하 v2.8.1 근거: | 설계 표의 **162종 전부 코드에 존재**하고, **흐름이 참조하는데 코드에 없는 id 0건**(계약 파손 0). 탭·`backTestID`·`share-${key}` 등은 객체/템플릿 형태로 해소 |
 | H-37 | 흐름 단언 커버리지 | ⚠️ | **115/162(71%)** — Act-7이 `edit-post-sheet`·`edit-post-input`·`edit-post-save`·`profile-edit`·`edit-profile-*`·`profile-bell`·`profile-invite-friend`·`profile-consents`·`short-upload` 9종을 합류시키고 `proof-skip` 1종을 잃어 순 +8. 미단언 47종 중 **①로 닫을 수 있는 것 15종**(프로필 헤더 6·댓글 입력 2·챌린지 선택 2·compose 시트 4·`home-greeting`·`discover-search-input`), 나머지(ShareSheet 8·숏폼 업로드 시트 5·care-nearby 3 등)는 ② |
 
 **계수 방법 주의**: 이번 재계수는 계약 162종을 하나의 전개 규칙(괄호·중괄호·템플릿)으로 펼쳐 흐름 16파일과 대조한 결과다. 같은 규칙으로는 Act-6 직후가 **107**이어서 v2.7.0의 "102"와 어긋난다(전개 규칙 차이). **절대값보다 +8이라는 방향이 근거**이고, 162라는 분모는 두 방법에서 동일하게 재현된다.
@@ -565,9 +647,9 @@ Design v2.1이 신설한 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4를 코
 
 | # | 항목 | 판정 | 근거 |
 |---|---|:--:|---|
-| H-43 | Maestro 흐름 구성·green | ✅ | `scripts/e2e.sh:31-35` iOS **14흐름**(01~05·07~15 — Act-7이 `15-profile-edit` 신설) / `:39-40` Android 6(01~06) / `qa-switcher`는 스위트 밖 — **2026-08-24 14/14 green**(전체 실행 11 + 순서 의존 13·14·15 재실행). 순서 의존은 `.maestro/README.md:493`에 규약화 |
-| H-44 | pgTAP 파일·plan 합계 | ⚠️ | 실측 **22파일 plan 246**(12가 6→8)과 설계 §8.4.2 헤더(`pawcket.design.md:790`)가 일치 — **역동기화 완료**. 잔여 ⓐ `:796`의 19행이 아직 `14`(실제 16 — 헤더 합계만 맞고 항목 행이 어긋난다) ⓑ `supabase test db` 전 파일 회귀가 docker 마운트로 막혀 12·22는 psql 개별 실행(②) |
-| H-45 | vitest 18파일 | ✅ | 설계가 나열한 18개 파일명 전수 일치 — **114 passed / 8 skipped**(H-11 폴백 테스트 합류) |
+| H-43 | Maestro 흐름 구성·green | ⚠️ ▼ | **v2.9.0 — 설계 §8.4.1은 14흐름인데 `scripts/e2e.sh:31-35` iOS 스위트는 15흐름**(`16-notification-inbox` 합류, §8.4.1 표에 행 없음). 2026-09 배치 UI를 단언하는 흐름 0건. 이하 v2.8.1 근거: | `scripts/e2e.sh:31-35` iOS **14흐름**(01~05·07~15 — Act-7이 `15-profile-edit` 신설) / `:39-40` Android 6(01~06) / `qa-switcher`는 스위트 밖 — **2026-08-24 14/14 green**(전체 실행 11 + 순서 의존 13·14·15 재실행). 순서 의존은 `.maestro/README.md:493`에 규약화 |
+| H-44 | pgTAP 파일·plan 합계 | ⚠️ | **v2.9.0 재실측 — 30파일 / plan 합계 329**(26·27·28·29·30 신설). 설계 §8.4.2 헤더는 여전히 22파일 246, 19행은 14(실제 16), 26은 설계 전체에 0회 등장. **ⓑ 전 파일 회귀 부재가 이번에 실제 회귀(G1)를 통과시켰다.** 이하 v2.8.1 근거: | 실측 **22파일 plan 246**(12가 6→8)과 설계 §8.4.2 헤더(`pawcket.design.md:790`)가 일치 — **역동기화 완료**. 잔여 ⓐ `:796`의 19행이 아직 `14`(실제 16 — 헤더 합계만 맞고 항목 행이 어긋난다) ⓑ `supabase test db` 전 파일 회귀가 docker 마운트로 막혀 12·22는 psql 개별 실행(②) |
+| H-45 | vitest 파일 목록 | ⚠️ ▼ | **v2.9.0 — 설계 §8.4.3 18파일 ↔ 실제 26파일**(`date`·`queue-flush`·`auth-service.profile`·`feed-paging`·`shorts-loop`·`video-trim`·`seen-store`·`relative-time` 합류). 이하 v2.8.1 근거: | 설계가 나열한 18개 파일명 전수 일치 — **114 passed / 8 skipped**(H-11 폴백 테스트 합류) |
 | H-46 | 실행 규약 문서화 | ✅ | `e2e.sh` + `.maestro/README.md`의 6항(리셋 SQL·세션 리셋 선종료·위치 권한·OTP 서버·부분 실행 시 01 선행·storage 제약)이 실제 스크립트와 일치 |
 
 ### H-10. 로그인·온보딩 재디자인 §5.6.7 (✅2 / ⚠️2) — v2.7.0 신설
@@ -583,7 +665,66 @@ Design v2.1이 신설한 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4를 코
 
 ---
 
-## 🔴 출시 차단 갭 (Plan §4.1 DoD 기준 — 잔여 4건)
+## I. 2026-09 외부 점검 — #13~#33 · 추가 4건 · 0037~0041 (63.8% — ✅17 / ⚠️17 / ❌6 / 40항목)
+
+[감사 계획서](../01-plan/features/pawcket-audit-2026-09.plan.md)의 Batch 1~3과 그것이 만든 마이그레이션 0037~0041·pgTAP 26~30을 설계 본문(§3.2·§3.4·§4·§4.1)과 1:1 대조했다. **#18(푸시 실발송)은 계획에서 제외돼 F의 FR-14로 남는다.**
+
+### I-1. 서버 무결성 — 0037~0041 · video-ingest (✅13 / ⚠️2 / ❌1)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| I-1 | #13 루틴 소속·active 검증 | ✅ | `0038:54-60`(소속 `FORBIDDEN` · 비활성 `INVALID_TRANSITION`) + `27_complete_routine_guard.test.sql:43-56` |
+| I-2 | #13 slot_key 스킴 검증 | ✅ | `0038:63-70`(`'daily'` \| `'per_time:HH:mm' ∈ slots`, `jsonb ?`) + `27:59-76` |
+| I-3 | #13 slot_date ±3일 창 | ✅ | `0038:73` `abs(p_slot_date - current_date) > 3` — **설계 §3.2 `:269`의 "±3일"과 숫자까지 일치** + `27:79-90`(−4/+4 거부, −3 허용) |
+| I-4 | #13 멱등키 흡수 선행(무회귀) | ✅ | `0038:47-51` → `:53+` + `27:98-106`(루틴 비활성화 뒤 재전송도 `is_new=false`) — **오프라인 큐 계약이 깨지지 않는다** |
+| I-5 | #17 유니크키 `(pet_id, source_type, source_id, reason)` | ✅ | `0037:42-44` + `26_xp_ledger_pet_key.test.sql:26-35`(옛 키 부재·새 키 존재) |
+| I-6 | #17 두 펫 동일 챌린지 → 원장 2행 | ✅ | `26:43-55`(2행 · 둘째 펫 join_xp · 재참가 멱등) |
+| I-7 | #17 소급 적립 backfill | ⚠️ | `0037:47-57` 구현 O, **assert 0**. `c.join_xp <> 0` 필터와 `created_at := cp.joined_at` 역날짜 기입이 무검증 |
+| I-8 | #22 `profiles_timezone_check` | ✅ | `0039:40-50`(`before insert or update of timezone`, hint `INVALID_TIMEZONE`) + `28_integrity_batch2.test.sql:20-37` |
+| I-9 | #22 `local_time_safe` 행 격리 | ✅ | `0039:28-34,70-71` + `28:65-71` — **깨진 행 1개가 `due_notifications` 전체를 죽이지 않는다** |
+| I-10 | #32 reports 정책 + triage 강제 | ✅ | `0039:88-90`(status/resolved_at/created_at) · `:111-117`(`status='open'`) + `28:77-83`. **계획서 §2의 `'pending'`이 stale이고 설계 §3.4 `:382`의 `'open'`이 맞다** |
+| I-11 | #27 `create_post` 원자성 | ✅ | `0039:122-129` — 인자명·순서·기본값·`security invoker`가 설계 §4 `:457`과 **문자 단위로 일치** + `28:88-105`(미디어 42501이면 게시물까지 롤백) |
+| I-12 | #20 `set_care_reminder` | ✅ | `0040:8-20`(invoker · DELETE+INSERT 1트랜잭션 · null 해제, `category='care_task' and user_id=auth.uid()` 스코프) + pgTAP 29(7) |
+| I-13 | 0041 profiles UPDATE 42P17 해소 + 생년월일 불변 | ✅ | `0041:19-27`(`profiles_birthdate_immutable`, P0001/`FORBIDDEN`) + pgTAP 30(7) |
+| I-14 | #31 MP4 박스 워크 | ✅ | `mp4.ts:32-112`(64bit size · `moov` 직속 `mvhd`만 · `trak/mdia/hdlr='vide'` 필수) + `mp4_test.ts` **7건** |
+| I-15 | #31 `mdat` 존재 검사 | ❌ | `mp4.ts:98`이 `hasMdat`를 계산하고 `mp4_test.ts:34`가 단언하는데 **`index.ts:64`는 `hasMoov`·`hasVideoTrack`만 본다** — 미디어 데이터가 0바이트인 MP4가 저장된다. 계획 §2 Batch 2 요구 미이행 + 설계 무언급 |
+| I-16 | #18 push-dispatch 정직화 | ⚠️ | `push-dispatch/index.ts:30`이 `{data:{sent:0, would_send}}` — 동작은 의도대로지만 설계 §4 `:467`은 `data` 봉투를 빠뜨렸다 |
+
+### I-2. 클라이언트 — Batch 1~3 (✅4 / ⚠️13 / ❌1)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| I-17 | #14 `hasProfile` user_id 필터 | ✅ | `auth-service.ts:54-65` + `auth-service.profile.test.ts:28-34`(필터 존재) · `:36-40`(무행 false) |
+| I-18 | #15 오류 → `null`(미확정) + 재시도 화면 | ⚠️ | 서비스 반환은 vitest `:42-47`로 닫혔으나 **`ProfileCheckFailedScreen`(5초 자동 재시도, `profile-check-failed`/`-retry`)은 흐름·테스트 0**. `App.tsx:106`의 `hasProfile !== true` 게이트도 미실행 |
+| I-19 | #16 `toLocalISODate` | ✅ | `domain/date.ts:7-12` + `date.test.ts` 4건(`toISOString` 발산 회귀 포함). 호출부 `auth-service.ts:275`는 코드 확인만 |
+| I-20 | #30 flush 배치 반복 + `later` + backoff | ✅ | `offline-queue.ts:24,58-61` · `queue-flush.ts:62,125-135,98-113` + vitest 4건(attempts 미소모 · 1.1s 타이머로 배수) |
+| I-21 | #30 attempts 소진 폐기 계측 | ❌ | `queue-flush.ts:126`이 `onDrop`을 넘기지 않아 `offline-queue.ts:65-68`의 MAX_ATTEMPTS 폐기가 **무계측·무보고**. `queue_item_dropped`는 hint 있는 도메인 오류에만 발화(`:69`) |
+| I-22 | #19 `TimeInputSheet` | ⚠️ | `components/TimeInputSheet.tsx`(시·분 Chip, `time-sheet`/`-hour-{h}`/`-minute-{m}`/`-clear`/`-save`) — `src/` 전체에 `Alert.prompt` 잔존 0으로 확인. **테스트·흐름 0** |
+| I-23 | #20 클라 RPC 배선 | ✅ | `care-service.ts:573,583`이 `set_care_reminder` 1회 호출 — 2요청 DELETE→INSERT 소실 위험 제거 + pgTAP 29 |
+| I-24 | #21 동의 관리 위치 계열 노출 | ⚠️ | `ConsentSettingsScreen.tsx:17-18`(`location`·`location_third_party`) — 실행 0 |
+| I-25 | #23 숏폼 신고 `result.ok` | ⚠️ | `ShortsScreen.tsx:232-237` 성공·실패 분기 — 실행 0 |
+| I-26 | #24 공유 뷰어 좋아요·저장·댓글·작성자 | ⚠️ | `SharedLinkViewer.tsx:136-190` — 실행 0이고 **설계에 파일 자체가 0회 등장** |
+| I-27 | #25 `PostVideo` 카드·상세 영상 | ⚠️ | `PostVideo.tsx:1-60` + `PostCard.tsx:87-92` · `CommentsModal.tsx:147-152` — 실행 0(로컬 storage 부재), 설계 무언급 |
+| I-28 | #26 프로필 그리드 keyset + 댓글 50 페이지 | ⚠️ | `ProfileScreen.tsx:110-122` · `PetPublicProfileModal.tsx:55-66` · `feed-service.ts:48`(`COMMENTS_PAGE_SIZE=50`) · `CommentsModal.tsx:161-173`(`comments-load-older`) — 실행 0 |
+| I-29 | #28 초대 클레임 코드 보존 + 재시도 | ⚠️ | `PendingInviteClaimer.tsx:56`(ok·`INVITE_SELF`·`INVITE_INVALID`만 삭제) · `:62`(재예약) — 실행 0 |
+| I-30 | #29 펫 없이 길동물만 돌봐도 전환기 | ⚠️ | `GlobalPetSwitcher.tsx:63` `!hydrated \|\| (!active && cared.length === 0)` — 실행 0. **설계 §5.2.1 `:533`은 아직 `hydrated && active`** |
+| I-31 | #33 댓글 신고·본인 삭제 | ⚠️ | `CommentsModal.tsx:62-87,187-208` + `feed-service.ts:367-371` — 실행 0 |
+| I-32 | 추가1 숏폼 `useIsFocused` | ⚠️ | `ShortsScreen.tsx:15,114,148` — 실행 0. 설계 §5.6.3 `:613`은 "`activeIndex`만 재생"에 머물러 있다 |
+| I-33 | 추가3 sqlite 폴백 Sentry + 1회 안내 | ⚠️ | `queue-singleton.ts:18-24`(폴백 + `reported`) + `TodayScreen.tsx:230-233`(1회 Alert) — **계획 §3-3이 약속한 "vitest로 폴백 분기 검증"이 미이행** |
+| I-34 | 추가4 인증샷 주체 고정 | ⚠️ | `TodayScreen.tsx:261`(`petId: pet.id`) → `PostEditorScreen.tsx:40-42,99`(`initial?.petId ?? activePetId`) — 실행 0. 설계 §5.6.1 `:598`의 `ComposeInitial`에 `petId`가 없다 |
+
+### I-3. 설계 동기화 · 회귀 (⚠️2 / ❌4)
+
+| # | 항목 | 판정 | 근거 |
+|---|---|:--:|---|
+| I-35 | §4.1이 `create_post`를 PostgREST로 기술 | ❌ | `:473`·`:479` ↔ §4 `:457` **자기모순**. 코드는 RPC(`feed-service.ts:206`·`shorts-service.ts:106`) |
+| I-36 | 화면 명세 stale 3종 | ⚠️ | §5.2.1 `:533` 렌더 조건 · §5.6.3 `:613` `activeIndex` · §5.6.6 `:641` "이미지(image만)" — 전부 코드가 앞섰다 |
+| I-37 | §6.1 에러 코드 표 | ❌ | 표 10종 ↔ `result.ts` **23종**. 0039가 만든 `INVALID_TIMEZONE`이 §6.1에 없다(§3.4 `:381`에만) |
+| I-38 | §11.4·Version History에 0037~0041 행 없음 | ❌ | 본문은 인플레이스 개정됐는데 이력은 v2.1(2026-08-23)에서 정지 — **문서 이력만 보면 이번 배치가 존재하지 않는다** |
+| I-39 | poster/post_media 잔재 | ⚠️ | §2.2 `:87` · §3.2 `:343` · §8.2 `:774` ↔ `video-ingest/index.ts:83-85`(서버 미생성) · `shorts-service.ts:103,132-147`(클라가 채운다) |
+| I-40 | **0039의 `tg_reports_triage` 회귀** | ❌ | `0039:84-109`가 `0027:373-377`의 `community_animal → suspended`를 잃었다 → **T1 위치 킬스위치 무력화**. `18:144-153` ㉑㉒㉓이 실패 상태여야 한다 |
+
+## 🔴 출시 차단 갭 (Plan §4.1 DoD 기준 — 잔여 5건)
 
 | # | 갭 | 성격 |
 |:--:|---|---|
@@ -599,6 +740,7 @@ Design v2.1이 신설한 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4를 코
 | 12 | 법무(OQ-1·OQ-3)·운영 모더레이션 가이드 미확정 | 코드 외 |
 | 13·14 | ~~퍼널 측정 불가~~·~~og-card text/html~~ → **해소(Act-5·v2.5.0)** | ✅ |
 | 15 | **신규 — EAS Free plan iOS 빌드 쿼터 소진(2026-09-01 리셋)**. 리디자인·길동물 1급 프로필·0031/0032가 전부 main에만 있고 **preview 바이너리에 없다** → 실기 QA 자체가 막혀 있고, 아래 "실기·외부 의존" 갭 전부가 이 한 건에 묶인다 | 외부(계정·비용) |
+| 16 | **신규(v2.9.0) — 0039가 0027의 T1 위치 킬스위치를 삭제**(`0039:84-109` ↔ `0027:373-377`). 길동물 `location_exposed` 신고가 `suspended`를 만들지 않아 좌표·동네 라벨 마스킹과 돌봄 로그 숨김이 동작하지 않는다(PRD §17.1). `18:144-153`이 실패 상태여야 한다 — **0039 이후 pgTAP 18 미실행의 증거** | 개발(즉시) |
 
 **Act-7은 🔴을 한 건도 움직이지 않았다** — 잔여 4건(#8 푸시 · #11 실계정 로그인·Apple revoke · #12 법무·운영 · #15 EAS 쿼터)은 전부 코드 밖이다. **#15의 리셋 예정일(2026-09-01)이 일주일 앞**이고, ②의 20건이 전부 그 뒤에 줄 서 있다.
 
@@ -638,7 +780,27 @@ Design v2.1이 신설한 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4를 코
 
 ---
 
-## 90% 게이트 — 통과 유지 (92.5%)
+## 90% 게이트 — 이탈 (86.5%)
+
+현재 **86.5%(179/207)**. 게이트 90%(186.3점)에 **-7.3점** 모자라고 v2.8.1(92.8%) 대비 **-6.3%p**다. 다만 **기존 167항목의 점수는 155 → 153.5로 -1.5점**뿐이다 — 하락의 본체는 신설 40항목이 25.5점(63.8%)에 그친 것이다.
+
+**이 숫자가 말하는 것.** 2026-09 배치는 서버를 pgTAP 5파일·51 assertion으로 굳혔지만(I-1의 ✅13/16), 클라 18항목 중 실행 근거를 가진 것은 **4개**다. 계획서가 "Batch 1·2·3 완료 + 실기기 확인"이라고 적은 것과 디스크가 보여주는 것의 차이가 정확히 이 간극이고, **"기록이 있다는 것도 근거가 아니다"(v2.8.0의 교훈)의 세 번째 변형**이다. 게다가 이번엔 검증 공백이 실제 비용을 청구했다 — **0039의 회귀(G1)는 pgTAP 18이 돌기만 했으면 즉시 잡혔다.**
+
+**90% 복귀 경로 (산술).** 186.3점까지 **+7.3점**이 필요하다.
+- ① G3(클라 12종)을 Maestro 흐름 또는 QA 기록으로 닫으면 **+6.0점**
+- ② G1 회귀 수정 + pgTAP 18 재실행 **+1.0점**
+- ③ G4·G5 코드 2건 **+2.0점**
+- ④ 설계 동기화 6건(G6~G15 · I-35~I-39 · H-36/43/44/45)은 **+3.0점**이고 **문서 편집만으로 닫힌다**
+
+①②③만으로 **92.9%**, ④까지면 **94.4%**다.
+
+**잔여 ⚠️42의 축 분류: ① 코드·흐름·문서 20 / ② 실기·외부 21 / ③ 법무·운영 1.** v2.8.1이 "① 코드 축이 사실상 비었다(잔여 2건)"고 쓴 상태는 **역전됐다** — 새 배치가 검증을 동반하지 않고 합류하면서 ①이 20건으로 다시 찼다. **역설적으로 이것은 좋은 소식이다**: 지난 사이클의 상한은 EAS 쿼터 뒤에 줄 서 있었지만, 이번 사이클의 상한은 **시뮬레이터와 텍스트 에디터 안에 있다.**
+
+**다음 행동**: G1(회귀 복원) → G2(전 파일 회귀 복구) → G3(흐름 17 신설) → G4·G5 → 설계 동기화 일괄. 설계 동기화는 **G8(이력 남기기)을 먼저** 하는 것이 순서다 — 본문만 고쳐 온 관행이 이번 산정에서 §11.4·Version History를 무용지물로 만들었다.
+
+---
+
+## 90% 게이트 — 이전 기록 (v2.8.1 시점 — 92.8%)
 
 현재 **92.8%(155/167, v2.8.1)**. 게이트 90%(150.3점)를 **+4.7점** 넘겼고 v2.7.0 대비 **+2.4%p**다(v2.8.0 시점 92.5%).
 
@@ -654,6 +816,7 @@ Design v2.1이 신설한 §3.5·§4.1·§5.2.1·§5.5~§5.7·§6.4·§8.4를 코
 
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
+| 2.9.0 | 2026-09-20 | **2026-09 외부 점검 반영 — 92.8% → 86.5%** (분모 167 → 207). 카테고리 I 40항목 신설(#13~#33·추가 4·0037~0041): ✅17/⚠️17/❌6. 서버는 pgTAP 26(7)·27(13)·28(15)·29(7)·30(7)로 굳었고(✅13/16), 클라 18항목 중 실행 근거는 4건뿐 — Batch 3 UI 12종이 테스트·흐름 0. **실측: pgTAP 30파일 plan 329 · vitest 26파일 · deno 7 · Maestro iOS 15흐름**. **🔴#16 신규 — 0039가 0027의 T1 위치 킬스위치(`community_animal → suspended`)를 삭제**, `18:144-153` ㉑㉒㉓이 실패 상태여야 하며 이는 0039 이후 pgTAP 18 미실행의 증거다(전 파일 회귀 부재가 청구한 첫 비용). H-36·H-43·H-45 ✅→⚠️(설계 인벤토리 stale: §5.7 미기재 12종+ · §8.4.1 14→15흐름 · §8.4.3 18→26파일). 설계 역동기화 9건(§4.1 create_post 자기모순 · §6.1 에러 10종↔코드 23종 · §5.2.1 렌더 조건 · poster 잔재 3곳 · §10 태소노미 · §11.4·Version History에 0037~0041 행 부재). 갭 27건(🔴3/🟡17/🔵7), 잔여 ⚠️42의 축은 ①20/②21/③1 — **① 축이 2건에서 20건으로 재충전** | gap-detector + 메인 세션 디스크 재확인 |
 | 2.8.1 | 2026-08-24 | **H-49 마감 — 92.5% → 92.8%** (✅144/⚠️22/❌1). v2.8.0이 지적한 기록↔디스크 불일치를 메인 세션이 해소: 흐름 01에 재전송 타이머·스팸함 카드 단언 추가(`:88-90`, 스팸 카드는 `(?s)` 정규식) 후 단독 재실행 green. 잔여 ① 1건(H-37 커버리지 15종), 코드 상한 93.1% | 메인 세션 |
 | 2.8.0 | 2026-08-24 | **Act-7 반영 — 90.4% → 92.5%** (분모 불변 167). ⚠️→✅ 7건: C-21 프로필 편집 왕복(신규 흐름 `15-profile-edit`) · H-13 `EditPostModal` 수정 왕복(흐름 08) · H-14 인증 게시 왕복(흐름 02가 `proof-confirm`을 탭해 게시·스트릭까지) · E-15·FR-22 스트릭 타임존 경계(`0033`이 `get_streak(p_pet_id, p_as_of)`로 재정의 + pgTAP 12 plan 8로 23:50/00:10 결정화) · H-11 별명 맵 폴백 vitest · C-25 설계 §5.3 역동기화. Maestro iOS **14흐름 green**(순서 의존 13·14·15는 지정 순서 재실행), pgTAP 22파일 plan 246, vitest 114. **Act-7 주장 1건이 파일에 없어 H-49는 ⚠️ 유지**(흐름 01 재전송·스팸 카드 단언 0건 — 기록과 디스크 불일치). 잔여 ⚠️23의 축: ①2 / ②20 / ③1 — **① 코드 축이 사실상 비었고 코드 상한은 93.1%**. 🔴 잔여 4건 불변, 배포 잔여 1건(0033 production 미적용) | gap-detector + 메인 세션 코드 재확인 |
 | 2.7.0 | 2026-08-23 | **Act-6 반영 — 86.8% → 90.4%, 90% 게이트 통과**. 분모 163 → 167(§5.6.7 로그인·온보딩 재디자인 4항목 신설, ✅2/⚠️2). ⚠️→✅ 13건: v2.6.0이 찾은 신규 결함 3건 전부 해소(스위처 `['pets']` throw+retry 2·`routine_proof_posted`가 실제 미션 라벨·`post-report` 상시 렌더 + `SharedLinkViewer` 실동작), pgTAP 22 신설 18 ok(`check_handle`·comments `author_pet_id` 정책·reports `target_type='pet'`·0019 숏폼 DDL)·19 확장 16 ok(별명 우선), 흐름 08에 챌린지 상세·목록 7종 + SwipeBack 제스처·흐름 02에 `proof-confirm`, ESLint가 services `ThrowStatement` 금지 + boundary에 `features/*/components/**` 합류. **실행이 실결함 1건 적발** — 형제 Modal로는 챌린지 상세가 열리지 않아 목록 Modal 안에 중첩(iOS). Maestro iOS 13/13 green. A·G 100%, 🔴 잔여 4건. 잔여 ⚠️30의 축 분류가 처음으로 ② 우위(①10 / ②19 / ③1) | gap-detector + 메인 세션 코드 재확인 |

@@ -10,13 +10,13 @@
     {
       "feature": "pawcket",
       "phase": "check",
-      "matchRate": 85.1,
+      "matchRate": 86.5,
       "iterationCount": 7,
       "analysisDoc": "docs/03-analysis/pawcket.analysis.md",
       "planDoc": "docs/01-plan/features/pawcket.plan.md",
       "designDoc": "docs/02-design/features/pawcket.design.md",
       "baseline": "docs/pawcket-PRD-v1.1.md",
-      "updatedAt": "2026-08-09T14:20:00.000Z",
+      "updatedAt": "2026-09-20T00:00:00.000Z",
       "matchRateHistory": [
         61,
         90,
@@ -24,14 +24,15 @@
         85.1,
         84.2,
         84.7,
-        85.1
+        85.1,
+        92.8,
+        86.5
       ],
-      "note": "v0.8 85.1% — E2E를 CI에 연결(scripts/e2e.sh 로컬·CI 공용, npm run e2e:{ios,android}, .github/workflows/e2e.yml Android 에뮬레이터). 로컬 확인: iOS 5/5, Android 2/2. 워크플로 자체는 git 원격이 없어 미실행. 90% 게이트는 FCM+cron 또는 소셜 2종 필요",
+      "note": "v2.9.0 86.5% — 2026-09 외부 점검(#13~#33) 반영으로 분모 167→207. 서버(0037~0041)는 pgTAP 26~30으로 굳었으나 Batch 3 클라 12종은 테스트·흐름 0. 🔴#16 신규: 0039가 0027의 T1 위치 킬스위치를 삭제(pgTAP 18 ㉑㉒㉓ 실패 상태여야 함). 90% 복귀는 클라 검증 +6.0점·회귀수정 +1.0점·코드 2건 +2.0점으로 가능(92.9%).",
       "gapSummary": {
-        "blocking": 6,
-        "blockingActionable": 3,
-        "qa": 12,
-        "backlog": 8
+        "high": 3,
+        "medium": 17,
+        "low": 7
       },
       "reportDoc": "docs/04-report/features/pawcket.report.md"
     },

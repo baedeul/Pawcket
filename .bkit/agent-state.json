@@ -1,14 +1,45 @@
 {
   "version": "1.0",
-  "enabled": false,
+  "enabled": true,
   "teamName": "",
   "feature": "pawcket",
   "pdcaPhase": "check",
   "orchestrationPattern": "leader",
   "ctoAgent": "opus",
-  "startedAt": "2026-08-26T16:00:10.602Z",
-  "lastUpdated": "2026-09-12T15:12:24.229Z",
-  "teammates": [],
+  "startedAt": "2026-09-19T16:15:52.533Z",
+  "lastUpdated": "2026-09-19T16:23:14.089Z",
+  "teammates": [
+    {
+      "name": "ad514ad2370a6afc1",
+      "role": "general-purpose",
+      "model": "sonnet",
+      "status": "completed",
+      "currentTask": null,
+      "taskId": null,
+      "startedAt": "2026-09-19T16:15:52.562Z",
+      "lastActivityAt": "2026-09-19T16:20:06.697Z"
+    },
+    {
+      "name": "a9a0bdd4ac3df4d05",
+      "role": "general-purpose",
+      "model": "sonnet",
+      "status": "completed",
+      "currentTask": null,
+      "taskId": null,
+      "startedAt": "2026-09-19T16:21:02.878Z",
+      "lastActivityAt": "2026-09-19T16:21:48.285Z"
+    },
+    {
+      "name": "afb0a7c5ac89645cf",
+      "role": "general-purpose",
+      "model": "sonnet",
+      "status": "completed",
+      "currentTask": null,
+      "taskId": null,
+      "startedAt": "2026-09-19T16:22:34.502Z",
+      "lastActivityAt": "2026-09-19T16:22:57.623Z"
+    }
+  ],
   "progress": {
     "totalTasks": 0,
     "completedTasks": 0,
