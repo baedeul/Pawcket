@@ -16,7 +16,7 @@ import { identify, initAnalytics, resetAnalytics } from '@/services/analytics';
 import { initSentry } from '@/lib/sentry';
 import { authService } from '@/features/auth/services/auth-service';
 import { routineService } from '@/features/routines/services/routine-service-instance';
-import { cancelScheduledFlush } from '@/services/queue-flush';
+import { cancelScheduledFlush, clearDroppedItems } from '@/services/queue-flush';
 import { OnboardingScreen, type OnboardingExit } from '@/features/auth/screens/OnboardingScreen';
 import { ProfileCheckFailedScreen } from '@/features/auth/screens/ProfileCheckFailedScreen';
 import { ActivePetProvider } from '@/features/pets/active-pet-context';
@@ -48,6 +48,7 @@ export default function App() {
     if (lastUserIdRef.current !== undefined && lastUserIdRef.current !== userId) {
       queryClient.clear();
       cancelScheduledFlush(); // 이전 계정의 큐 재시도 타이머를 끊는다 (#10)
+      clearDroppedItems(); // 이전 계정의 "전송하지 못한 기록" 배너 목록도 비운다 (Check v2.10 G28)
     }
     lastUserIdRef.current = userId;
   };
