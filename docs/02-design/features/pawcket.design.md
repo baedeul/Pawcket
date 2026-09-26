@@ -84,7 +84,8 @@
 [숏폼 업로드]
 영상 선택 → 클라 재인코딩(720p H.264 ≤60s — 메타데이터 소거)
  → video-ingest EF: JWT·rate limit·크기·길이 검증 + ★MP4 위치 atom 스캔(잔존 시 VIDEO_REJECTED)
- → Storage 저장 → post_media(media_type='video') 반환 → posts(kind='short') 생성
+ → Storage 저장 → `{storage_path, duration_seconds}` 반환 → 클라가 커버 프레임을 media-ingest로 올려 poster_path 확보
+ → `create_post` RPC(0039)가 posts(kind='short') + post_media(media_type='video', poster_path)를 한 트랜잭션으로 생성
 
 [공유 카드]
 게시물·프로필 공유 → https://pawcket.app/p/{id} | /@{handle}
@@ -614,7 +615,7 @@ PRD v2.3 전면 리디자인(시안 15장: 크림 배경·딥그린·코랄·민
 
 #### 5.6.3 숏폼 `ShortsScreen` + `ShortUploadSheet` (`features/shorts/`)
 
-- 검은 컨테이너(`backdrop` 없음) `FlatList pagingEnabled snapToInterval={높이} decelerationRate="fast"`, `itemVisiblePercentThreshold 60` → `activeIndex`만 재생. `expo-video` `useVideoPlayer`(기본 `muted=true`) · `short-video` 탭 → 음소거 토글(라벨 "소리 켜기/끄기"). 헤더 오버레이 "숏폼" + `short-upload` "영상 올리기"(ImagePicker videos, 우상단 스위처 자리 비움). 빈 상태 "아직 숏폼이 없어요. 우리 아이의 첫 순간을 영상으로 올려보세요!"
+- 검은 컨테이너(`backdrop` 없음) `FlatList pagingEnabled snapToInterval={높이} decelerationRate="fast"`, `itemVisiblePercentThreshold 60` → `activeIndex`만 재생, 탭 이탈 시 `useIsFocused()`가 false가 되어 정지(점검 추가 위험 1). `expo-video` `useVideoPlayer`(기본 `muted=true`) · `short-video` 탭 → 음소거 토글(라벨 "소리 켜기/끄기"). 헤더 오버레이 "숏폼" + `short-upload` "영상 올리기"(ImagePicker videos, 우상단 스위처 자리 비움). 빈 상태 "아직 숏폼이 없어요. 우리 아이의 첫 순간을 영상으로 올려보세요!"
 - **액션 레일**: `short-like`(라벨 `좋아요 N` — 카운트 포함, iOS 라벨 병합 규약) · `short-comments`(→ `CommentsModal` post 없이 댓글만) · `short-share`("이 영상 공유") · `short-report`("이 영상 신고") · 소유자 `short-menu`("내 영상 관리" → Alert "내 영상" → 삭제 = `feedService.deletePost`). 작성자 라벨 `{name} @{handle}`/"삭제된 프로필".
 - **`ShortEditorScreen`**(2026-09-02 — 트림·커버·음소거, `short-editor`): 갤러리 선택 뒤 곧바로 열리는 전체화면 Modal(`PostEditorScreen` 골격: `SwipeBack`·`Screen`·`ScreenHeader "영상 편집"`, 우측 `short-editor-next` "다음"). 미리보기는 `expo-video`(탭으로 재생/정지, 선택 구간 안에서만 루프 — `timeUpdate`로 끝에 닿으면 시작으로). **구간**: 12칸 프레임 스트립(`react-native-video-trim getFrameAt` 저해상 JPEG, 순차 추출) 위에 시작/끝 핸들(`short-editor-trim-start/end`, 44×44 터치, `PanResponder`)·선택 테두리(`primary`)·플레이헤드. 규칙은 순수 함수 `src/domain/video-trim.ts`(vitest 14): 3초 ≤ 길이 ≤ 60초, 상한에서 **움직인 핸들이 멈춘다**(반대 핸들을 끌고 가지 않음), 라벨 "0:03 – 0:48 · 45초"(상한이면 `coralText` "(최대 60초)"). **커버**: 같은 스트립을 탭/드래그(`short-editor-cover-strip`)해 `coverMs` 선택(항상 구간 안으로 clamp, 좌측 44×56 미리보기). **소리**: `Chip` green `short-editor-mute`("소리 끄기"↔"소리 끔"), 미리보기 `player.muted` 연동. 출력은 `ShortDraft{sourceUri,durationMs,range,mute,coverMs}` — **이 화면은 파일을 만들지 않는다**(FFmpeg는 업로드 시점 1회). 갤러리 선택기의 `videoMaxDuration`은 제거(긴 원본도 골라 60초로 자른다). 3단계(선택→편집→시트)는 `ShortComposeFlow`(`useShortCompose` 훅 + 렌더)가 잇고, 편집 Modal이 닫힌 250ms 뒤 시트를 연다(순서형 Modal 규약). 홈 FAB·숏폼 탭 진입점 모두 이 흐름.
 - **엔진**: `react-native-video-trim@8.2` — `src/lib/video-edit.ts`가 lazy import로 감싼다(`video-transcode.ts`와 같은 이유: 미포함 빌드 즉사 방지). `trimVideo`(정밀 트림 = 하드웨어 재인코딩, `removeAudio`로 음소거)·`extractFrame`·`probeDurationMs`·`discardTemp`. **FFmpeg-kit 관리자 포크(`ffmpeg-mobile-min`)를 번들해 앱 용량 +30~40MB** — 사용자 승인 결정(2026-09-02). 네이티브 의존이라 dev-client·EAS 재빌드 필수; `pod install`은 UTF-8 로케일이 아니면 오류 리포트 단계에서 Ruby가 죽는다(`LANG=en_US.UTF-8`).
@@ -690,8 +691,9 @@ SNS에서 콘텐츠가 끊기면 흥미가 즉시 떨어진다 — **본 것을 
 | 영역 | testID | 단언 흐름 |
 |---|---|---|
 | 탭바 | ★`tab-home` · ★`tab-today` · ★`tab-shorts` · ★`tab-discover` · ★`tab-profile` | 01~14 |
-| 온보딩 | ★`onboarding-title` · ★`-email-input` · ★`-otp-input` · ★`-login-submit` · ★`-profile-title` · ★`-displayname-input` · ★`-birthdate-input` · ★`-consent-tos`/★`-consent-privacy` · ★`-profile-submit` · ★`-pet-title` · ★`-pet-name-input` · ★`-handle-input` · ★`-species-dog` · ★`-pet-submit` · ★`-ready` · ★`-ready-start` | 01 |
+| 온보딩 | ★`onboarding-title` · ★`-email-input` · ★`-otp-input` · ★`-login-submit` · ★`-profile-title` · ★`-displayname-input` · `birth-year-sheet`/`birth-month-sheet`/`birth-day-sheet`(생년월일 3단 시트, 옛 ★`-birthdate-input`은 코드에 없음) · ★`-consent-tos`/★`-consent-privacy` · ★`-profile-submit` · ★`-pet-title` · ★`-pet-name-input` · ★`-handle-input` · ★`-species-dog` · ★`-pet-submit` · ★`-ready` · ★`-ready-start` | 01 |
 | 점검 대응·최근 추가 (v2.2) | `post-video` · `time-sheet` · `time-sheet-hour-{h}` · `time-sheet-minute-{m}` · `time-sheet-save` · `time-sheet-clear` · `profile-check-failed` · `profile-check-retry` · `shared-post` · `shared-post-close` · `care-reminder` | — (흐름 미사용; 15·16은 `profile-manage`·`profile-bell` 경유) |
+| 인벤토리 보강 (v2.2 — 코드 전수 207개 대조) | `onboarding-{kakao,google,apple}-signin` · `onboarding-consent-{media-ai,marketing}` · `onboarding-pet-{bio,breed,handle}-input` · `onboarding-pet-skip` · `onboarding-species-{sp}` · `handle-suggest-{sg}` · `edit-profile-{bio,handle,breed,save,close}` · `profile-tab-{key}` · `profile-post-{id}` · `profile-pet-level` · `profile-follower-count` · `pet-row-{index}(-name/-invite/-undo-memorial)` · `pet-switch-{id}` · `notification-row-{id}` · `consent-switch-{type}` · `report-reason-{reason}` · `report-block-author` · `share-{key}` · `composer-challenge-{slug}` · `short-upload-challenge-{slug}` · `short-editor-{preview,range-label,trim-start,trim-end}` · `comment-report-{id}` · `comment-delete-{id}` · `animal-{care,daily,info,report,composer,composer-body,composer-photo,composer-submit,profile-name}` · `animal-tab-{key}` · `animal-edit-{field}(-approve/-reject/-mine)` · `care-log-{kind}` · `candidate-{handle}(-same/-diff)` · `info-edit-{sheet,input,submit,cancel,clear}` | — (흐름 미사용 또는 라벨 텍스트로 탭) |
 | 오늘 | ★`routine-card-{0..4}` · ★`today-progress` · ★`today-xp-toast` · ★`today-streak` · ★`today-pet-name` · ★`today-offline-badge` · ★`proof-modal` · ★`proof-skip` · `proof-confirm` | 01·02·06·08 |
 | 홈·작성 | `home-greeting` · ★`home-search` · ★`home-search-close` · `home-challenges-all` · ★`compose-fab` · `compose-sheet` · `compose-photo`/`compose-video`/★`compose-text` · `compose-close` · ★`post-editor` · ★`composer-body-input` · `composer-add-photo` · ★`composer-challenge-open` · ★`challenge-select-sheet` · `challenge-select-search` · ★`composer-challenge-{slug}` · `challenge-select-confirm` · ★`composer-submit` · ★`publish-success` · ★`publish-home` · `publish-view` · ★`post-menu` · `post-share` · `post-report` · `share-sheet`/`share-{send,link,challenge,report,save}` · `edit-post-sheet`/`-input`/`-save`/`-cancel` | 08 |
 | 챌린지 | ★`challenge-join-{slug}` · `challenge-list(-back)` · `challenge-detail(-back/-join)` · `challenge-checkin(-photo/-text)` | 08 |
@@ -780,7 +782,7 @@ SNS에서 콘텐츠가 끊기면 흥미가 즉시 떨어진다 — **본 것을 
 - [ ] 챌린지: 기간 외 참가 `CHALLENGE_CLOSED`, 재참가 멱등(XP 재지급 없음), 비참가 펫의 챌린지 태그 게시 거부
 - [ ] For You: 차단한 보호자의 게시물 미노출, featured·공식 부스트 순서, keyset 중복·누락 없음
 - [x] 스트릭: 어제+오늘 완료=2, 하루 공백=1로 리셋, 가족이 완료해도 유지, 타임존 경계(23:50/00:10) — pgTAP 12 (0033 `p_as_of`)
-- [ ] 영상: 위치 atom 포함 MP4 → `VIDEO_REJECTED`, 61초·61MB 거부, 정상본 저장+poster 생성
+- [ ] 영상: 위치 atom·XMP GPS·loci 포함 MP4 → `VIDEO_REJECTED`, 61초·61MB·재생 트랙/mdat 없음 거부, 정상본 저장(poster는 클라 편집 화면이 media-ingest로 올린다)
 - [ ] **(승계)** 오프라인 재동기화(흐름 06)·EXIF·T1 숨김·계정 삭제 — 기존 시나리오 회귀
 
 ### 8.3 Maestro E2E 개정 계획
@@ -801,7 +803,7 @@ SNS에서 콘텐츠가 끊기면 흥미가 즉시 떨어진다 — **본 것을 
 
 #### 8.4.1 Maestro 흐름 (`.maestro/flows/*.yaml`, `scripts/e2e.sh`)
 
-iOS 스위트 14흐름 = 01~05·07~15 (`e2e.sh ios` FLOWS), Android 스위트 = 01~06 (`e2e.sh android`). 2026-08-23 실측 13/13 green(iOS 시뮬 + 로컬 Supabase) — **Act-7이 15(신규)를 추가하고 01·02·08을 확장했다. 15와 확장분은 아직 실기 재실행 전(다음 QA 사이클에서 확인)**.
+iOS 스위트 16흐름 = 01~05·07~16 (`e2e.sh ios` FLOWS), Android 스위트 = 01~06 (`e2e.sh android`). 2026-09-13 실측 16/16 green(iOS 시뮬 + 로컬 Supabase, 15는 단독 재실행) — 2026-08-23 13/13 — **Act-7이 15(신규)를 추가하고 01·02·08을 확장했다. 15와 확장분은 아직 실기 재실행 전(다음 QA 사이클에서 확인)**.
 
 | 흐름 | 목적(한 줄) | 비고 |
 |---|---|---|
@@ -852,7 +854,7 @@ iOS 스위트 14흐름 = 01~05·07~15 (`e2e.sh ios` FLOWS), Android 스위트 = 
 
 #### 8.4.3 vitest
 
-루트 `npm test`(vitest 2.x) — **113 passed / 8 skipped (121)**, 2026-08-23 실행. 테스트 파일 18개: 도메인 10(`animal-distance`·`deep-link`·`pet-handle`·`pet-lifecycle`·`pin-scatter`·`report-tiers`·`result`·`routine-slots`·`xp-level`·`xp-levels`) · 서비스 4(`auth-service.social`·`care-service`·`routine-service`·`session`) · lib 4(`offline-queue`·`uuid`·`media-ingest-exif.integration`·`video-og.integration`).
+루트 `npm test`(vitest 2.x) — **169 passed / 8 skipped (177)**, 2026-09-20 실행. 테스트 파일 26개(2026-08-23 기준 18개에 `date`·`video-trim`·`auth-service.profile`·`queue-flush`·`shorts-loop`·`feed-paging` 등 추가): 도메인 10(`animal-distance`·`deep-link`·`pet-handle`·`pet-lifecycle`·`pin-scatter`·`report-tiers`·`result`·`routine-slots`·`xp-level`·`xp-levels`) · 서비스 4(`auth-service.social`·`care-service`·`routine-service`·`session`) · lib 4(`offline-queue`·`uuid`·`media-ingest-exif.integration`·`video-og.integration`).
 
 ---
 
