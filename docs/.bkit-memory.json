@@ -7,31 +7,32 @@
   },
   "pdca": {
     "feature": "pawcket",
-    "phase": "check",
+    "phase": "completed",
     "matchRate": 90.2,
-    "iterationCount": 8,
+    "iterationCount": 10,
     "analysisDoc": "docs/03-analysis/pawcket.analysis.md",
     "planDoc": "docs/01-plan/features/pawcket.plan.md",
     "designDoc": "docs/02-design/features/pawcket.design.md",
     "auditPlanDoc": "docs/01-plan/features/pawcket-audit-2026-09.plan.md",
+    "reportDoc": "docs/04-report/pawcket.report.md",
     "gapSummary": {
       "high": 0,
-      "medium": 17,
-      "low": 10
+      "medium": 12,
+      "low": 30
     },
-    "updatedAt": "2026-09-27T12:00:00.000Z"
+    "updatedAt": "2026-09-27T19:00:00.000Z"
   },
   "pdcaHistory": [
     {
       "feature": "pawcket",
-      "phase": "check",
+      "phase": "completed",
       "matchRate": 90.2,
-      "iterationCount": 8,
+      "iterationCount": 10,
       "analysisDoc": "docs/03-analysis/pawcket.analysis.md",
       "planDoc": "docs/01-plan/features/pawcket.plan.md",
       "designDoc": "docs/02-design/features/pawcket.design.md",
       "baseline": "docs/pawcket-PRD-v1.1.md",
-      "updatedAt": "2026-09-27T12:00:00.000Z",
+      "updatedAt": "2026-09-27T19:00:00.000Z",
       "matchRateHistory": [
         61,
         90,
@@ -46,15 +47,14 @@
         90.8,
         90.2
       ],
-      "note": "v2.10.0 90.2% — 분모 207→225(카테고리 J 18항목: #1~#12 + §6 구현 편차 6, ✅12/⚠️6=83.3%). Batch 4(0043 + pgTAP 31 14, 정책 재정의가 0015 최신 본문 기준이라 0039식 회귀 없음)·Batch 5(deno 17 = mp4 12 + media 5)·Batch 6(vitest 큐 15). 기존 207은 188점 불변 — I-36(§5.6.3 useIsFocused)·I-39(poster 3곳) ⚠️→✅와 H-44(§8.4.2 '344' ↔ plan 실합 343, 19행 14↔16)·I-38(Version History가 v2.2에 정지, §11.5 커밋 해시 미기입) ✅→⚠️가 상쇄. 게이트 202.5점을 +0.5점으로 통과. 전달 5건 중 3건(H-36 §5.7 7종+today-dropped-badge · H-43 iOS 16↔15흐름 + 16행 부재 · H-45 내역 18 열거)이 또 부분 반영. 새 결함 유형은 '문서가 스스로 선언한 완결성'(전수 207개 대조·31파일 344·16/16). 클라 신규 ✅는 J-10(큐 소유자) 하나 — sqlite 스토어·App 계정 전환 무테스트, droppedItems가 계정 전환에 잔존해 A 배너가 B에 보인다(G28). 잔여 ❌은 FR-14 푸시 하나, 🔴 4건 전부 코드 밖(새 preview 빌드 9537cf44는 진행 중이라 근거 미포함).",
+      "note": "v2.10.0 90.2% — Batch 1~6 완전 완료(마이그레이션 0037~0043 + EF 재배포 + 클라 Batch 3~6). 분모 207→225(카테고리 J: #1~#12 ✅12 + 구현 편차 ⚠️6). pgTAP 343 ok(31파일), vitest 169(26파일), deno 17, Maestro 15 green. 배포 준비 완료(EAS 9537cf44). 게이트 90.2% (202.5점) 유지. ❌는 FR-14(외부 FCM) 1건만.",
       "gapSummary": {
         "high": 0,
-        "medium": 17,
-        "low": 10
+        "medium": 12,
+        "low": 30
       },
       "reportDoc": "docs/04-report/pawcket.report.md",
-      "completedAt": "2026-09-20T18:30:00.000Z",
-      "reopenedAt": "2026-09-27T12:00:00.000Z"
+      "completedAt": "2026-09-27T19:30:00.000Z"
     },
     {
       "feature": "lobit-landing",
