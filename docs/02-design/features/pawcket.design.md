@@ -693,7 +693,7 @@ SNS에서 콘텐츠가 끊기면 흥미가 즉시 떨어진다 — **본 것을 
 | 탭바 | ★`tab-home` · ★`tab-today` · ★`tab-shorts` · ★`tab-discover` · ★`tab-profile` | 01~14 |
 | 온보딩 | ★`onboarding-title` · ★`-email-input` · ★`-otp-input` · ★`-login-submit` · ★`-profile-title` · ★`-displayname-input` · `birth-year-sheet`/`birth-month-sheet`/`birth-day-sheet`(생년월일 3단 시트, 옛 ★`-birthdate-input`은 코드에 없음) · ★`-consent-tos`/★`-consent-privacy` · ★`-profile-submit` · ★`-pet-title` · ★`-pet-name-input` · ★`-handle-input` · ★`-species-dog` · ★`-pet-submit` · ★`-ready` · ★`-ready-start` | 01 |
 | 점검 대응·최근 추가 (v2.2) | `post-video` · `time-sheet` · `time-sheet-hour-{h}` · `time-sheet-minute-{m}` · `time-sheet-save` · `time-sheet-clear` · `profile-check-failed` · `profile-check-retry` · `shared-post` · `shared-post-close` · `care-reminder` | — (흐름 미사용; 15·16은 `profile-manage`·`profile-bell` 경유) |
-| 인벤토리 보강 (v2.2 — 코드 전수 207개 대조) | `onboarding-{kakao,google,apple}-signin` · `onboarding-consent-{media-ai,marketing}` · `onboarding-pet-{bio,breed,handle}-input` · `onboarding-pet-skip` · `onboarding-species-{sp}` · `handle-suggest-{sg}` · `edit-profile-{bio,handle,breed,save,close}` · `profile-tab-{key}` · `profile-post-{id}` · `profile-pet-level` · `profile-follower-count` · `pet-row-{index}(-name/-invite/-undo-memorial)` · `pet-switch-{id}` · `notification-row-{id}` · `consent-switch-{type}` · `report-reason-{reason}` · `report-block-author` · `share-{key}` · `composer-challenge-{slug}` · `short-upload-challenge-{slug}` · `short-editor-{preview,range-label,trim-start,trim-end}` · `comment-report-{id}` · `comment-delete-{id}` · `animal-{care,daily,info,report,composer,composer-body,composer-photo,composer-submit,profile-name}` · `animal-tab-{key}` · `animal-edit-{field}(-approve/-reject/-mine)` · `care-log-{kind}` · `candidate-{handle}(-same/-diff)` · `info-edit-{sheet,input,submit,cancel,clear}` | — (흐름 미사용 또는 라벨 텍스트로 탭) |
+| 인벤토리 보강 (v2.2 — 코드 전수 208개 대조, 2026-09-27) | `onboarding-{kakao,google,apple}-signin` · `onboarding-consent-{media-ai,marketing}` · `onboarding-pet-{bio,breed,handle}-input` · `onboarding-pet-skip` · `onboarding-species-{sp}` · `handle-suggest-{sg}` · `edit-profile-{bio,handle,breed,save,close}` · `profile-tab-{key}` · `profile-post-{id}` · `profile-pet-level` · `profile-follower-count` · `pet-row-{index}(-name/-invite/-undo-memorial)` · `pet-switch-{id}` · `notification-row-{id}` · `consent-switch-{type}` · `report-reason-{reason}` · `report-block-author` · `share-{key}` · `composer-challenge-{slug}` · `short-upload-challenge-{slug}` · `short-editor-{preview,range-label,trim-start,trim-end}` · `comment-report-{id}` · `comment-delete-{id}` · `animal-care` · `animal-daily` · `animal-info` · `animal-report` · `animal-composer-body` · `animal-composer-photo` · `animal-composer-submit` · `animal-profile-name` · `animal-tab-{key}` · `animal-edit-{field}` · `animal-edit-approve-{field}` · `animal-edit-reject-{field}` · `animal-edit-mine-{field}` · `care-log-{kind}` · `candidate-{handle}` · `candidate-same-{handle}` · `candidate-diff-{handle}` · `info-edit-sheet` · `info-edit-input` · `info-edit-submit` · `info-edit-cancel` · `info-edit-clear` · `edit-profile-bio` · `edit-profile-handle` · `edit-profile-breed` · `edit-profile-save` · `edit-profile-close` · `short-editor-preview` · `short-editor-range-label` · `short-editor-trim-start` · `short-editor-trim-end` · `today-dropped-badge`(Batch 6 폐기/미확인 기록 배너) | — (흐름 미사용 또는 라벨 텍스트로 탭) |
 | 오늘 | ★`routine-card-{0..4}` · ★`today-progress` · ★`today-xp-toast` · ★`today-streak` · ★`today-pet-name` · ★`today-offline-badge` · ★`proof-modal` · ★`proof-skip` · `proof-confirm` | 01·02·06·08 |
 | 홈·작성 | `home-greeting` · ★`home-search` · ★`home-search-close` · `home-challenges-all` · ★`compose-fab` · `compose-sheet` · `compose-photo`/`compose-video`/★`compose-text` · `compose-close` · ★`post-editor` · ★`composer-body-input` · `composer-add-photo` · ★`composer-challenge-open` · ★`challenge-select-sheet` · `challenge-select-search` · ★`composer-challenge-{slug}` · `challenge-select-confirm` · ★`composer-submit` · ★`publish-success` · ★`publish-home` · `publish-view` · ★`post-menu` · `post-share` · `post-report` · `share-sheet`/`share-{send,link,challenge,report,save}` · `edit-post-sheet`/`-input`/`-save`/`-cancel` | 08 |
 | 챌린지 | ★`challenge-join-{slug}` · `challenge-list(-back)` · `challenge-detail(-back/-join)` · `challenge-checkin(-photo/-text)` | 08 |
@@ -803,7 +803,7 @@ SNS에서 콘텐츠가 끊기면 흥미가 즉시 떨어진다 — **본 것을 
 
 #### 8.4.1 Maestro 흐름 (`.maestro/flows/*.yaml`, `scripts/e2e.sh`)
 
-iOS 스위트 16흐름 = 01~05·07~16 (`e2e.sh ios` FLOWS), Android 스위트 = 01~06 (`e2e.sh android`). 2026-09-13 실측 16/16 green(iOS 시뮬 + 로컬 Supabase, 15는 단독 재실행) — 2026-08-23 13/13 — **Act-7이 15(신규)를 추가하고 01·02·08을 확장했다. 15와 확장분은 아직 실기 재실행 전(다음 QA 사이클에서 확인)**.
+iOS 스위트 15흐름 = 01~05·07~16 (`e2e.sh ios` FLOWS — 06은 Android 전용), Android 스위트 = 01~06 (`e2e.sh android`). 2026-09-13 실측 15/15 green(iOS 시뮬 + 로컬 Supabase, 15-profile-edit는 단독 재실행) — 2026-08-23 13/13 — **Act-7이 15(신규)를 추가하고 01·02·08을 확장했다. 15와 확장분은 아직 실기 재실행 전(다음 QA 사이클에서 확인)**.
 
 | 흐름 | 목적(한 줄) | 비고 |
 |---|---|---|
@@ -822,6 +822,7 @@ iOS 스위트 16흐름 = 01~05·07~16 (`e2e.sh ios` FLOWS), Android 스위트 = 
 | 13 `care-wiki` | Wiki 제안 → 다른 발견자 승인 → 반영 / 자기 제안엔 승인 버튼 없음 | |
 | 14 `care-alias` | 개인 별명 즉시 반영 · 공용 이름 불변 · 스위처에 길동물 행(별명 표기) | 10 선행(contributor 자격) |
 | 15 `profile-edit` | `profile-edit` → `edit-profile-*`(handle·breed·bio·avatar·save) → `updateProfile` 왕복 → 헤더 반영 | Act-7 신규(C-21) |
+| 16 `notification-inbox` | `profile-bell` → `notification-inbox` 열림 → 빈 상태 `notification-empty`("아직 알림이 없어요") → `notification-inbox-back` 복귀 (0035 알림함) | 01 세션 |
 | `qa-switcher` | 전역 스위처 전환 동작 일회성 QA(둘째 펫 픽스처) — **스위트 목록 밖** | |
 
 **실행 규약** (`scripts/e2e.sh <ios|android>`, `.maestro/README.md`):
@@ -832,13 +833,13 @@ iOS 스위트 16흐름 = 01~05·07~16 (`e2e.sh ios` FLOWS), Android 스위트 = 
 5. **부분 실행** `E2E_FLOWS="01-onboarding-signup 09-shorts" ./scripts/e2e.sh ios` — **01을 맨 앞에**(02~15는 01 세션 의존; 빼면 전부 로그인 화면에서 `tab-*` 단언 실패)
 6. 로컬 스택에 storage-api·edge-runtime이 없어(colima x86_64) 사진·영상 업로드 완주는 preview 빌드 실기 QA. 08·12는 로컬 DB 과부하 시 statement timeout(환경 이슈 — 재시작으로 해소)
 
-#### 8.4.2 pgTAP (`supabase/tests/` — 31파일, `select plan()` 합계 344 — 2026-09-20 전 파일 실행 344 ok / 0 not ok. 0043부터 사용자 데이터 INSERT가 프로필을 요구하므로 각 파일이 `auth.users` 시드 직후 테스트 사용자 프로필을 시드한다)
+#### 8.4.2 pgTAP (`supabase/tests/` — 31파일, `select plan()` 합계 343 — 2026-09-20 전 파일 실행 343 ok / 0 not ok. 0043부터 사용자 데이터 INSERT가 프로필을 요구하므로 각 파일이 `auth.users` 시드 직후 테스트 사용자 프로필을 시드한다)
 
 | 파일 | plan | 고정하는 계약 |
 |---|---|---|
 | 17 `community_animals` | 39 | 원좌표 차단 3계층(일반 권한 거부·본인·trusted)·스냅 서버 계산·register 멱등·후보 미검토 거부·dog ack·confirm 멱등·is_guardian 비간섭 |
 | 18 `care_log_wiki` | 25 | log_care 임계 soft 에러·force / Wiki 자기 승인 금지·pending 유니크·반영 / suspended 마스킹·기록 차단 / trusted 승격 조건·미성년 제외 |
-| 19 `care_task_reminders` | 14 | 돌봄 알림 — Contributor만·길동물에만·살아 있는 아이에만, 펫 루틴 알림 무회귀 |
+| 19 `care_task_reminders` | 16 | 돌봄 알림 — Contributor만·길동물에만·살아 있는 아이에만, 펫 루틴 알림 무회귀 |
 | 20 `location_leak_audit` | 12 | 읽을 수 있는 면 전체를 허용목록과 대조 — 뷰·RPC에 좌표 컬럼이 추가되면 여기서 터진다 |
 | 21 `animal_aliases` | 12 | 0031(별명은 나만 본다·caretaker 게이트·anon 0권한·피드 내용 잠금) + **0032 규약**: 등록 때 적은 이름은 등록자의 별명으로 들어간다, 별명을 바꿔도 공용 이름(= handle)은 그대로, `create_pet`과 namespace 공존 |
 | 22 `handle_reports_media` | 18 | `check_handle` 가용성·중복·형식 / `comments.author_pet_id` RLS / `reports target_type='pet'` / 0019 숏폼 DDL(`media_type` check·`duration_seconds` range·`posts.kind`) |
@@ -970,9 +971,9 @@ pawcket_landing_web/   # +AASA, assetlinks.json, /p/·/@ 라우팅(og-card 연�
 | Batch 2 (서버 P2) | `939fa4c` | 0039 timezone 트리거·`local_time_safe`·reports 서버 소유·`create_post` / `toLocalISODate` / video-ingest `mp4.ts` 박스 워크 | §3.4·§4·§8.4.2 |
 | Batch 3 (클라 UX) | `3fb6124` | 0040 `set_care_reminder` / `TimeInputSheet` / `PostVideo` / 댓글 페이지·신고·삭제 / 공유 뷰어 액션 / 프로필 그리드 무한 스크롤 / 전환기 / flush 배치 반복·`later`·backoff / 동의 위치 노출 / 숏폼 포커스 / sqlite 폴백 안내 / 인증샷 펫 고정 | §4·§5.6·§6.2 |
 | 잠재 결함 | `42f13be` | 0041 `profiles_update_own` 자기 서브쿼리 재귀 제거, 생년월일 불변 트리거 | §3.4 |
-| Check v2.9.0 G1·G5 | (이번 커밋) | **0042** 0039가 지운 길동물 T1 킬스위치(0027) 복원 — pgTAP 18 ㉑~㉓ 재green, 전 파일 329 ok / MAX_ATTEMPTS 폐기도 `queue_item_dropped` + Sentry | §3.4·§6.2·§8.4.2 |
-| Batch 4 (#1~#5) | (이번 커밋) | **0043** posts 서버 소유 열 가드 + 비음수 제약 / 양방향 차단 헬퍼 정책 / `require_profile` 14테이블 / `get_sighting_coords` 상태 검사 — pgTAP 31, 전 파일 344 ok. 기존 30파일에 프로필 시드 추가 | §3.4·§4·§8.4.2 |
-| Batch 6 (#9~#12) | (이번 커밋) | App: 사용자 변경 시 `queryClient.clear()` + 큐 재시도 타이머 취소(#9) / 큐 항목 `userId`(sqlite v2 `user_id` 열, 레거시 null) + flush는 로컬 세션 계정 소유 항목만(#10) / hint 없는 네트워크성 오류는 `later`(attempts 미소모), PostgREST·SQL 코드만 `retry`(#11) / `log_care` `logged:false`는 `needs_confirm`으로 내려 오늘 탭 배너 `today-dropped-badge`가 알림(#12) — vitest 큐 15 | §5.6.2·§6.2 |
+| Check v2.9.0 G1·G5 | `397d2dc` | **0042** 0039가 지운 길동물 T1 킬스위치(0027) 복원 — pgTAP 18 ㉑~㉓ 재green, 전 파일 329 ok / MAX_ATTEMPTS 폐기도 `queue_item_dropped` + Sentry | §3.4·§6.2·§8.4.2 |
+| Batch 4 (#1~#5) | `b16d214` | **0043** posts 서버 소유 열 가드 + 비음수 제약 / 양방향 차단 헬퍼 정책 / `require_profile` 14테이블 / `get_sighting_coords` 상태 검사 — pgTAP 31, 전 파일 343 ok. 기존 30파일에 프로필 시드 추가 | §3.4·§4·§8.4.2 |
+| Batch 6 (#9~#12) | `f012b2e` | App: 사용자 변경 시 `queryClient.clear()` + 큐 재시도 타이머 취소(#9) / 큐 항목 `userId`(sqlite v2 `user_id` 열, 레거시 null) + flush는 로컬 세션 계정 소유 항목만(#10) / hint 없는 네트워크성 오류는 `later`(attempts 미소모), PostgREST·SQL 코드만 `retry`(#11) / `log_care` `logged:false`는 `needs_confirm`으로 내려 오늘 탭 배너 `today-dropped-badge`가 알림(#12) — vitest 큐 15 | §5.6.2·§6.2 |
 | Batch 5 (#6~#8) | `7e642ca` | video-ingest 위치 탐지 확장(XMP GPS·loci 박스) / account-delete 미디어 전량 순회·오류 중단·keep_posts 보존 — deno test 17, 두 함수 preview·production 재배포(sha 일치) | §4 |
 | 실기기 확인 | preview `f2099ff5` | [device-qa-audit-2026-09.md](../../qa/device-qa-audit-2026-09.md) | §8.4 |
 
@@ -984,6 +985,7 @@ pawcket_landing_web/   # +AASA, assetlinks.json, /p/·/@ 라우팅(og-card 연�
 
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
+| 2.3 | 2026-09-27 | **추가 전달분 #1~#12 대응(Batch 4~6) 반영** — §3.4 posts 가드·양방향 차단·require_profile / §4 `get_sighting_coords` 상태 검사, video-ingest 위치 탐지 확장, account-delete 미디어 정리 / §5.6.2 폐기·미확인 배너 / §6.2 큐 소유자·`later` 분류 / §5.7 인벤토리 전수(208) / §8.4 pgTAP 31파일 343·Maestro 15흐름·vitest 169 / §11.5 Batch 4~6 커밋. 마이그레이션 0043 | baedeul + Claude (메인 세션) |
 | 2.2 | 2026-09-20 | **2026-09 외부 점검 대응(#13~#33) 반영** — §3.2 `complete_routine` v3 검증 / §3.4 RLS 표(profiles UPDATE·timezone·reports·pet_xp_ledger 키) / §4 신규 RPC `create_post`·`set_care_reminder`, push-dispatch 응답, video-ingest 박스 워크 / §5.6·§6.1 코드 정본·§6.2 큐 `later`·backoff / §8.4.2 pgTAP 30파일 329 / §11.5 대응 커밋 표 + 재정의 규약. 마이그레이션 0037~0042 | baedeul + Claude (메인 세션) |
 | 2.1 | 2026-08-23 | **리디자인·길동물 1급 프로필·이름 규약 반영(구현 기준선 갱신)** — §3.5 길동물 개인 별명·공용 이름 규약(0031 `animal_aliases`·0032 `animal_name_is_handle`: 공용 이름 := handle, `p_name` → 별명, `due_notifications` 별명 우선, 표기 규칙·캐시 무효화 규칙) / §4.1 게시물 소유자 soft delete·본문 수정·`routine_proof` 인증 게시물·`createPost` 오류 한국어화·`listFollowing` 내 글 포함·`listForYou` 오프셋 / §5.2.1 `activePetId`(행위 주체) vs `activeAnimalId`(표시 축) 계약 + `GlobalPetSwitcher`(절대 배치 오버레이·라벨 템플릿) / §5.5 디자인 토큰·UI 프리미티브·`Screen`·`SwipeBack`·아이콘·탭바 / §5.6 홈·오늘·숏폼·발견·프로필·모달 화면별 명세(단일 피드, FAB 작성 플로우, 완료 시트, 세그먼트 진행바, 배회 핀, ManageSheet, 길동물 변형) / §5.7 testID 계약 표(★ 흐름 단언) / §6.4 조회 실패 throw·retry·재시도 오버레이·Modal 인셋·250ms·접근성 규약 / §8.4 Maestro 13흐름·실행 규약·pgTAP 17~21(plan 224)·vitest 113 / §11.4 선행 구현 커밋 표·제약(EAS 쿼터·로컬 media-ingest). v2.0 본문은 전량 보존 | baedeul + Claude (메인 세션) |
 | 2.0 | 2026-08-13 | **Animal SNS 전환 설계** — 전환 마이그레이션 0013~0020 DDL(펫 프로필 승격·follows pet↔pet·콘텐츠 주체 전환·XP/배지/스트릭·챌린지·For You·숏폼·시드), RPC v2·신규 7종+EF 2종, 5탭 화면·재사용 매핑, 활성 펫 컨텍스트 규칙, 에러 코드 3종 추가, pgTAP·Maestro 개정 계획, 태소노미 v2(관계 형성 퍼널). v0.1의 게이트 1 설계(§3 원 DDL·상태 머신·EXIF 파이프라인)는 구현 완료 상태로 승계 | baedeul + Claude (메인 세션) |
